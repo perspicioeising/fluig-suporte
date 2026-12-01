@@ -25,10 +25,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // O color-scheme real é definido por [data-theme] no globals.css (claro/escuro).
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0f1115" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f7f9" },
-  ],
+  themeColor: "#1d0e2d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

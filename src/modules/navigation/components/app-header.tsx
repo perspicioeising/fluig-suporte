@@ -19,13 +19,13 @@ function PageTitle() {
 
   return (
     <nav aria-label="Você está em" className="flex min-w-0 items-center gap-2 text-sm">
-      <Icon className="size-4 shrink-0 text-accent" aria-hidden />
+      <Icon className="size-4 shrink-0 text-chrome-accent" aria-hidden />
       {isChild ? (
         <>
-          <Link href={item.href} className="truncate text-muted hover:text-foreground">
+          <Link href={item.href} className="truncate text-chrome-muted hover:text-chrome-foreground">
             {item.label}
           </Link>
-          <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />
+          <ChevronRight className="size-3.5 shrink-0 text-chrome-muted" aria-hidden />
           <span aria-current="page" className="truncate font-medium">Detalhe</span>
         </>
       ) : (
@@ -40,14 +40,14 @@ export function AppHeader({ email }: { email: string }) {
   const initial = email.trim().charAt(0).toUpperCase() || "?";
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:px-6">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-chrome-border bg-chrome px-4 text-chrome-foreground md:px-6">
       <button
         type="button"
         onClick={toggleMobileOpen}
         aria-controls={SIDEBAR_ID}
         aria-expanded={mobileOpen}
         aria-label="Abrir menu"
-        className="-ml-1.5 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground lg:hidden"
+        className="-ml-1.5 rounded-md p-1.5 text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground lg:hidden"
       >
         <Menu className="size-5" aria-hidden />
       </button>
@@ -58,18 +58,18 @@ export function AppHeader({ email }: { email: string }) {
         <ThemeToggle />
         <span
           aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-semibold text-accent"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#753399] to-[#b92f72] text-xs font-semibold text-white"
         >
           {initial}
         </span>
-        <span className="hidden max-w-56 truncate text-sm text-muted md:block" title={email}>
+        <span className="hidden max-w-56 truncate text-sm text-chrome-muted md:block" title={email}>
           {email}
         </span>
         <form action={logout}>
           <button
             type="submit"
             title="Sair"
-            className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground"
           >
             <LogOut className="size-4" aria-hidden />
             <span className="hidden sm:inline">Sair</span>

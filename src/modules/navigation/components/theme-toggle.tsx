@@ -15,14 +15,15 @@ export function ThemeToggle() {
   }, [theme]);
 
   const isDark = theme === "dark";
+  const label = isDark ? "Mudar para tema claro" : "Mudar para tema escuro";
 
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      title={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
-      aria-label={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
-      className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground"
+      title={label}
+      aria-label={label}
+      className="rounded-md p-1.5 text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground"
     >
       {isDark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>

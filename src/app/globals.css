@@ -1,35 +1,63 @@
 @import "tailwindcss";
 
 /*
- * Tema de ferramenta técnica (inspirado em Postman / VS Code).
+ * Identidade visual TOTVS.
+ *
+ * Marca institucional: ciano #00DBFF, roxo noturno #1D0E2D, off-white #F5F5F5, branco.
+ * PO UI (produtos): brand-01 #753399 (hover #5B1C7D), brand-02 #B92F72, brand-03 #FFD464.
+ *
  * Escuro é o padrão; claro em <html data-theme="light">. Um script inline no <head>
  * marca data-theme antes da primeira pintura, então não há "flash" ao carregar.
+ *
+ * Camadas:
+ *  - conteúdo: background / surface / surface-2 / border / foreground / muted
+ *  - acento: ciano no escuro, roxo brand-01 no claro (ciano sobre branco não tem contraste)
+ *  - chrome: sidebar e cabeçalho, sempre em roxo noturno nos dois temas
+ *  - semânticas: success / warning / danger (severidades), secondary (links)
  */
 :root {
-  --background: #0f1115;
-  --surface: #161a21;
-  --surface-2: #1d222b;
-  --border: #2a303b;
-  --foreground: #e6e9ef;
-  --muted: #8b94a5;
-  --accent: #ff6c37;
-  --accent-foreground: #ffffff;
+  --background: #1d0e2d;
+  --surface: #271440;
+  --surface-2: #331c54;
+  --border: #46296d;
+  --foreground: #f5f5f5;
+  --muted: #ad9fc4;
+  --accent: #00dbff;
+  --accent-foreground: #1d0e2d;
+  --secondary: #ee6aa8;
   --success: #3ecf8e;
-  --danger: #f04b4b;
+  --warning: #ffd464;
+  --danger: #ff6b6b;
+
+  --chrome: #150a22;
+  --chrome-2: #26143d;
+  --chrome-border: #35204f;
+  --chrome-foreground: #f5f5f5;
+  --chrome-muted: #b5a7cb;
+  --chrome-accent: #00dbff;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --background: #f6f7f9;
+  --background: #f5f5f5;
   --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --border: #d5dae2;
-  --foreground: #1b1f27;
-  --muted: #5c6473;
-  --accent: #e2561d;
+  --surface-2: #efebf4;
+  --border: #ddd5e6;
+  --foreground: #1d0e2d;
+  --muted: #655877;
+  --accent: #753399;
   --accent-foreground: #ffffff;
-  --success: #15935f;
-  --danger: #d23434;
+  --secondary: #b92f72;
+  --success: #12805a;
+  --warning: #8a5a00;
+  --danger: #c62f3b;
+
+  --chrome: #1d0e2d;
+  --chrome-2: #331c54;
+  --chrome-border: #3a2358;
+  --chrome-foreground: #f5f5f5;
+  --chrome-muted: #b5a7cb;
+  --chrome-accent: #00dbff;
   color-scheme: light;
 }
 
@@ -42,8 +70,16 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-secondary: var(--secondary);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-chrome: var(--chrome);
+  --color-chrome-2: var(--chrome-2);
+  --color-chrome-border: var(--chrome-border);
+  --color-chrome-foreground: var(--chrome-foreground);
+  --color-chrome-muted: var(--chrome-muted);
+  --color-chrome-accent: var(--chrome-accent);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

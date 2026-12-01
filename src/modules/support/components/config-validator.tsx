@@ -12,7 +12,7 @@ const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   alta: "border-danger/40 bg-danger/10 text-danger",
-  media: "border-accent/40 bg-accent/10 text-accent",
+  media: "border-warning/40 bg-warning/10 text-warning",
   baixa: "border-border bg-surface-2 text-muted",
 };
 const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };

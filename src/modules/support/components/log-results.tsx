@@ -14,7 +14,7 @@ import { SolutionLink, useSolutions } from "./solution-link";
 const LEVEL_STYLE: Record<LogLevel, string> = {
   FATAL: "text-danger",
   ERROR: "text-danger",
-  WARN: "text-accent",
+  WARN: "text-warning",
   INFO: "text-muted",
   DEBUG: "text-muted",
   TRACE: "text-muted",
@@ -22,7 +22,7 @@ const LEVEL_STYLE: Record<LogLevel, string> = {
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   alta: "border-danger/40 bg-danger/10 text-danger",
-  media: "border-accent/40 bg-accent/10 text-accent",
+  media: "border-warning/40 bg-warning/10 text-warning",
   baixa: "border-border bg-surface-2 text-muted",
 };
 const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
@@ -221,7 +221,7 @@ function AvailabilityCard({ result }: { result: AnalysisResult }) {
             <span className="font-mono tabular-nums text-muted">{formatLogTime(r.epochMs)}</span>
             <span className="text-xs">reinício · linha {r.line}</span>
             {r.downtimeMs != null && (
-              <span className="rounded border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning">
                 fora por ~{formatDuration(r.downtimeMs)}
               </span>
             )}
@@ -234,7 +234,7 @@ function AvailabilityCard({ result }: { result: AnalysisResult }) {
                 parada registrada antes (possível manutenção)
               </span>
             ) : (
-              <span className="rounded border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">
+              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning">
                 sem parada limpa antes (possível queda abrupta)
               </span>
             )}
