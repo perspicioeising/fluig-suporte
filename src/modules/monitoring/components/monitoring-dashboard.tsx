@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Check, Copy, FileText, RefreshCw } from "lucide-react";
+import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { refreshMonitoring } from "../actions";
 import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
-import { AlertsPanel, GaugeGrid, KpiGrid, Panel, PoolsPanel, ServerPanel, StatusBanner } from "./monitoring-parts";
+import { AlertsPanel, GaugeGrid, KpiGrid, PoolsPanel, ServerPanel, StatusBanner } from "./monitoring-parts";
 
 type Environment = { id: string; name: string };
 

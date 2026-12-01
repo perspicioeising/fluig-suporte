@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Package, Search } from "lucide-react";
+import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import type { Artifact, MonitoringSnapshot } from "../analysis";
-import { Panel } from "./monitoring-parts";
+
 
 type Group = "apps" | "core" | "system";
 
