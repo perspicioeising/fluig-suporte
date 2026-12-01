@@ -9,4 +9,4 @@ export const SIDEBAR_STORAGE_KEY = "fis:sidebar";
  */
 export const SIDEBAR_INIT_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(
   SIDEBAR_STORAGE_KEY,
-)})==="collapsed")document.documentElement.setAttribute("data-sidebar","collapsed")}catch(e){}})()`;
+)})!=="expanded")document.documentElement.setAttribute("data-sidebar","collapsed")}catch(e){document.documentElement.setAttribute("data-sidebar","collapsed")}})()`;

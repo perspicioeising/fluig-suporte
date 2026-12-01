@@ -5,7 +5,7 @@ import { LoaderCircle, ScrollText, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { formatBytes } from "../format";
-import { LogResults } from "./log-results";
+import { LogResults, type SearchRequest } from "./log-results";
 import type { FocusRequest } from "./log/events-explorer";
 
 type Phase = "idle" | "reading" | "done" | "error";
@@ -18,18 +18,22 @@ export function LogAnalyzer({
   onResult,
   initialResult = null,
   focus = null,
+  search = null,
 }: {
   onResult?: (r: AnalysisResult | null) => void;
   /** Resultado restaurado (sessionStorage) para reexibir ao voltar à tela. */
   initialResult?: AnalysisResult | null;
   /** Pedido para abrir um evento por linha no explorador (citações da IA). */
   focus?: FocusRequest;
+  /** Pedido de busca por texto no explorador (paleta de comandos). */
+  search?: SearchRequest;
 } = {}) {
   const [phase, setPhase] = useState<Phase>(initialResult ? "done" : "idle");
   const [progress, setProgress] = useState<Progress>({ bytesRead: 0, total: 0 });
   const [result, setResult] = useState<AnalysisResult | null>(initialResult);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,6 +43,7 @@ export function LogAnalyzer({
     setResult(null);
     setError(null);
     setProgress({ bytesRead: 0, total: file.size });
+    setFile(file);
     const controller = new AbortController();
     abortRef.current = controller;
     const t0 = performance.now();
@@ -162,7 +167,7 @@ export function LogAnalyzer({
               Analisar outro arquivo
             </button>
           </div>
-          <LogResults result={result} focus={focus} />
+          <LogResults result={result} focus={focus} search={search} file={file} />
         </>
       )}
     </div>

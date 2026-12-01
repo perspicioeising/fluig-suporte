@@ -44,7 +44,7 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
 
   if (environments.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center">
+      <div className="rounded-xl border border-border bg-surface p-8 text-center">
         <p className="font-medium">Nenhum ambiente Basic disponível</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted">
           O monitoramento do Fluig não aceita OAuth nem token. Cadastre um ambiente ativo com usuário e senha de

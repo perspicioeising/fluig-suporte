@@ -18,9 +18,10 @@ const SERVER_STATE: SidebarState = { collapsed: false, mobileOpen: false };
 
 function readCollapsed(): boolean {
   try {
-    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "collapsed";
+    // Sem preferência salva, começa recolhida (só ícones): mais largura para o conteúdo.
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "expanded";
   } catch {
-    return false;
+    return true;
   }
 }
 

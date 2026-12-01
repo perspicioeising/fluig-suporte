@@ -45,7 +45,7 @@ export function SupportDiagnosis({
 
   if (!logResult && configs.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
         Analise um <strong>server.log</strong> na aba Logs e/ou valide arquivos de configuração na aba Configurações.
         As evidências aparecem aqui para correlação e diagnóstico com IA.
       </p>

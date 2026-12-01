@@ -18,7 +18,7 @@ export function ModulePlaceholder({
         <h1 className="text-2xl font-semibold">{item.label}</h1>
         <p className="text-sm text-muted">{item.description}</p>
       </div>
-      <div className="flex items-center gap-3 rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-6 text-sm text-muted">
         <Construction className="size-5 text-accent" aria-hidden />
         Módulo planejado para a {phase}.
       </div>

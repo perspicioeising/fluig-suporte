@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, History, Moon, PanelLeft, Search, Sun, type LucideIcon } from "lucide-react";
+import { Bug, CornerDownLeft, History, Moon, PanelLeft, Search, Sun, TextSearch, type LucideIcon } from "lucide-react";
+import { loadAnalysis } from "@/modules/support/persistence";
+import { requestLogSearch } from "../log-search-bridge";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "../nav-items";
 import { toggleCollapsed } from "../sidebar-store";
@@ -10,7 +12,7 @@ import { toggleTheme, useTheme } from "../theme-store";
 
 type Command = {
   id: string;
-  group: "Ir para" | "Ações";
+  group: "Ir para" | "Ações" | "No log analisado";
   label: string;
   hint: string;
   icon: LucideIcon;
@@ -47,6 +49,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const returnFocus = useRef<HTMLElement | null>(null);
+  // Padrões de erro do log desta aba (sessionStorage), lidos ao abrir a paleta.
+  const [logGroups, setLogGroups] = useState<{ signature: string; label: string; term: string; count: number; level: string }[]>([]);
 
   const commands: Command[] = useMemo(() => {
     const go = (href: string) => () => router.push(href);
@@ -58,8 +62,34 @@ export function CommandPalette() {
       icon: item.icon,
       run: go(item.href),
     }));
+    const searchLog = (term: string) => () => requestLogSearch(term, (href) => router.push(href));
+    const fromLog: Command[] = logGroups.map((g) => ({
+      id: `log:${g.signature}`,
+      group: "No log analisado",
+      label: g.label,
+      hint: `${g.level} · ${g.count.toLocaleString("pt-BR")} ocorrência(s)`,
+      icon: Bug,
+      keywords: g.term,
+      run: searchLog(g.term),
+    }));
+    const freeText: Command[] =
+      logGroups.length > 0 && query.trim().length >= 2
+        ? [
+            {
+              id: "log:free",
+              group: "No log analisado",
+              label: `Buscar “${query.trim()}” nos eventos do log`,
+              hint: "Abre o Explorador já filtrado por este texto.",
+              icon: TextSearch,
+              keywords: query,
+              run: searchLog(query.trim()),
+            },
+          ]
+        : [];
     return [
+      ...freeText,
       ...nav,
+      ...fromLog,
       {
         id: "/historico",
         group: "Ir para",
@@ -88,7 +118,7 @@ export function CommandPalette() {
         run: toggleCollapsed,
       },
     ];
-  }, [router, theme]);
+  }, [router, theme, logGroups, query]);
 
   const results = useMemo(
     () =>
@@ -100,7 +130,21 @@ export function CommandPalette() {
     [commands, query],
   );
 
+  function refreshLogGroups() {
+    const groups = loadAnalysis()?.logResult?.summary.errorGroups ?? [];
+    setLogGroups(
+      groups.slice(0, 40).map((g) => ({
+        signature: g.signature,
+        label: g.exception ?? g.sample.slice(0, 90),
+        term: g.exception ?? g.sample.slice(0, 60),
+        count: g.count,
+        level: g.level,
+      })),
+    );
+  }
+
   function show() {
+    refreshLogGroups();
     returnFocus.current = document.activeElement as HTMLElement | null;
     setQuery("");
     setActive(0);
@@ -125,6 +169,7 @@ export function CommandPalette() {
         e.preventDefault();
         setOpen((v) => {
           if (!v) {
+            refreshLogGroups();
             returnFocus.current = document.activeElement as HTMLElement | null;
             setQuery("");
             setActive(0);
@@ -184,7 +229,7 @@ export function CommandPalette() {
                   setQuery(e.target.value);
                   setActive(0);
                 }}
-                placeholder="Ir para uma tela ou executar uma ação…"
+                placeholder="Ir para uma tela, buscar um erro do log ou executar uma ação…"
                 aria-label="Buscar comando"
                 role="combobox"
                 aria-expanded="true"

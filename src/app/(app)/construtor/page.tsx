@@ -117,7 +117,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<RawSearc
               .map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
           />
         ) : (
-          <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+          <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
             {entryId
               ? "Entrada não encontrada."
               : "Selecione uma entrada na lista (ou abra uma API no catálogo e use a aba \"Código\") para ver os exemplos."}

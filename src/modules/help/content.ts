@@ -407,15 +407,21 @@ Mostra os eventos retidos (erros, avisos e eventos relevantes, até 5.000) com:
 - **Agrupar por padrão:** ocorrências equivalentes ficam juntas, da mais frequente para a menos.
 - **Filtros** em chips e facetas (nível, origem), mais busca por texto na mensagem e no stack trace.
 - **Painel de detalhe** ao selecionar um evento, sem abrir modal.
+- **Ver contexto:** no detalhe, lê as linhas antes e depois do evento direto do arquivo, no navegador (precisa do arquivo selecionado nesta sessão). **Copiar para ticket** gera um texto pronto com mensagem, stack trace e contexto.
+- **Reinícios** aparecem como marcas no histograma, e cada padrão mostra uma barra com o percentual do total.
 - **Atalhos:** / busca, j/k navegam, e alterna erros, g alterna agrupamento, Esc fecha o detalhe.
 
 ### Assistente de IA do log
 
 O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador. Há limite de uso por usuário (12 por minuto, 200 por dia) e é preciso haver créditos na conta Anthropic do servidor.
 
+### Exportar a investigação
+
+Na barra acima das abas, **Copiar relatório** e **Baixar .md** geram o relatório técnico (ambiente, achados e correlações) para anexar ao ticket.
+
 ### Paleta de comandos
 
-**Ctrl+K** (ou **Cmd+K**) abre a paleta para ir a qualquer tela, inclusive as ferramentas avançadas que não aparecem no menu.
+**Ctrl+K** (ou **Cmd+K**) abre a paleta para ir a qualquer tela (inclusive as ferramentas avançadas que não aparecem no menu) e para buscar um erro do log já analisado: escolha um padrão da lista ou digite um texto e o Explorador abre já filtrado. O menu lateral começa recolhido (só ícones); Ctrl+B expande.
 
 ### Aba Configurações
 

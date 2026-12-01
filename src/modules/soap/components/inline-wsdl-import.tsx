@@ -41,7 +41,7 @@ export function InlineWsdlImport({
   const [mode, setMode] = useState<"env" | "file">(activeEnvs.length > 0 ? "env" : "file");
 
   return (
-    <section aria-label="Importar WSDL" className="space-y-3 rounded-lg border border-dashed border-border bg-surface p-4">
+    <section aria-label="Importar WSDL" className="space-y-3 rounded-lg border border-border bg-surface p-4">
       <div>
         <p className="text-sm">
           Para testar <span className="font-mono">{serviceName}</span> aqui, importe o WSDL do serviço. O endpoint, a

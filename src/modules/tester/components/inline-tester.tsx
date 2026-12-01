@@ -90,7 +90,7 @@ export function InlineTester({
 
   if (activeEnvs.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-border bg-surface p-4 text-sm text-muted">
+      <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
         Para testar aqui, cadastre e ative um ambiente Fluig em{" "}
         <Link href="/configuracoes" className="text-accent hover:underline">Configurações</Link>.
       </p>

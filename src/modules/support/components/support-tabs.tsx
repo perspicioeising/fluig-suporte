@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
+import { Check, ClipboardCopy, Download, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
@@ -11,6 +11,9 @@ import type { EvidencePackage } from "../evidence";
 import { LogAnalyzer } from "./log-analyzer";
 import { LogChatPanel } from "./log-chat-panel";
 import type { FocusRequest } from "./log/events-explorer";
+import type { SearchRequest } from "./log-results";
+import { buildReport } from "../report";
+import { PENDING_SEARCH_KEY, SEARCH_EVENT } from "@/modules/navigation/log-search-bridge";
 import { ConfigValidator } from "./config-validator";
 import { SupportDiagnosis } from "./support-diagnosis";
 
@@ -28,7 +31,29 @@ export function SupportTabs() {
 
   const [chatOpen, setChatOpen] = useState(false);
   const [focus, setFocus] = useState<FocusRequest>(null);
+  const [search, setSearch] = useState<SearchRequest>(null);
+  const [exported, setExported] = useState(false);
   const chat = useLogChat();
+
+  // Busca pedida pela paleta Ctrl+K (já na tela ou deixada para quando a tela abrir).
+  useEffect(() => {
+    const apply = (term: string) => {
+      setTab("logs");
+      setSearch((prev) => ({ term, nonce: (prev?.nonce ?? 0) + 1 }));
+    };
+    try {
+      const pending = sessionStorage.getItem(PENDING_SEARCH_KEY);
+      if (pending) {
+        sessionStorage.removeItem(PENDING_SEARCH_KEY);
+        apply(pending);
+      }
+    } catch {
+      /* sem storage: ignora */
+    }
+    const onSearch = (e: Event) => apply(String((e as CustomEvent<string>).detail ?? ""));
+    window.addEventListener(SEARCH_EVENT, onSearch);
+    return () => window.removeEventListener(SEARCH_EVENT, onSearch);
+  }, []);
 
   // Persiste a análise ao mudar, para não perder ao navegar para outra rota e voltar.
   useEffect(() => {
@@ -67,13 +92,34 @@ export function SupportTabs() {
 
   const closeChat = useCallback(() => setChatOpen(false), []);
 
-  // Sinaliza na aba Diagnóstico quantas evidências já existem.
-  const evidenceCount = (logResult ? 1 : 0) + (configs.length > 0 ? 1 : 0);
+  function reportMarkdown() {
+    return buildReport({ pkg, diagnosisMarkdown: null, diagnosisSources: [] });
+  }
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(reportMarkdown());
+      setExported(true);
+      setTimeout(() => setExported(false), 1600);
+    } catch {
+      /* sem permissão de clipboard */
+    }
+  }
+
+  function downloadReport() {
+    const url = URL.createObjectURL(new Blob([reportMarkdown()], { type: "text/markdown;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `relatorio-fluig-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
 
   const tabs: TabItem<Tab>[] = [
     { id: "logs", label: "Logs (server.log)", icon: ScrollText },
     { id: "config", label: "Configurações", icon: Settings2 },
-    { id: "diag", label: "Diagnóstico", icon: Stethoscope, count: evidenceCount || undefined },
+    { id: "diag", label: "Diagnóstico", icon: Stethoscope },
   ];
 
   return (
@@ -83,6 +129,25 @@ export function SupportTabs() {
           <Tabs label="Tipo de análise" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />
           <div className="flex items-center gap-1">
             {hasData && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void copyReport()}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+                  title="Copia o relatório técnico (Markdown) para colar no ticket"
+                >
+                  {exported ? <Check className="size-3.5 text-success" aria-hidden /> : <ClipboardCopy className="size-3.5" aria-hidden />}
+                  {exported ? "Copiado" : "Copiar relatório"}
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadReport}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+                  title="Baixa o relatório técnico em Markdown"
+                >
+                  <Download className="size-3.5" aria-hidden />
+                  Baixar .md
+                </button>
               <button
                 type="button"
                 onClick={clearAll}
@@ -92,6 +157,7 @@ export function SupportTabs() {
                 <Trash2 className="size-3.5" aria-hidden />
                 Limpar análise
               </button>
+              </>
             )}
             {logResult && !chatOpen && (
               <button
@@ -108,7 +174,7 @@ export function SupportTabs() {
 
         {/* Mantém montado para não perder a análise já feita ao alternar. */}
         <div hidden={tab !== "logs"}>
-          <LogAnalyzer key={`log-${epoch}`} onResult={setLogResult} initialResult={restored?.logResult ?? null} focus={focus} />
+          <LogAnalyzer key={`log-${epoch}`} onResult={setLogResult} initialResult={restored?.logResult ?? null} focus={focus} search={search} />
         </div>
         <div hidden={tab !== "config"}>
           <ConfigValidator key={`cfg-${epoch}`} onResults={setConfigs} initialFiles={restored?.configs ?? []} />

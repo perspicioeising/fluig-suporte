@@ -157,7 +157,7 @@ export function TesterWorkspace({
 
   if (environments.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
         Nenhum ambiente cadastrado. Cadastre um ambiente Fluig em{" "}
         <Link href="/configuracoes" className="text-accent hover:underline">
           Configurações

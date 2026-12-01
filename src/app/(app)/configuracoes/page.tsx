@@ -38,7 +38,7 @@ async function EnvironmentList() {
 
   if (environments.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
         Nenhum ambiente cadastrado ainda.
       </p>
     );

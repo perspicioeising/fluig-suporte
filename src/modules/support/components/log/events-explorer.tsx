@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Layers, List, Search, SearchX, X } from "lucide-react";
+import { Check, ClipboardList, Copy, Layers, List, Rows3, Search, SearchX, X } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { signatureOf, type TimelineBucket } from "../../log-analysis";
 import type { LogEvent, LogLevel } from "../../log-parser";
 import type { AnalysisResult } from "../../stream-reader";
 import { formatLogTime } from "../../format";
+import { readLineRange, type LineContext } from "../../context-reader";
 import { LEVEL_STYLE } from "./log-styles";
 
 /** Pedido de foco vindo de fora (ex.: citação da IA): abre o evento da linha indicada. */
 export type FocusRequest = { line: number; nonce: number } | null;
 /** Pedido externo de filtro por nível (usado pelos KPIs do resumo). */
-export type PresetRequest = { mode: "todos" | "erros" | "avisos"; nonce: number } | null;
+export type PresetRequest = { mode: "todos" | "erros" | "avisos"; term?: string; nonce: number } | null;
 
 type Mode = "todos" | "erros" | "avisos";
 type Range = [number, number] | null;
@@ -160,30 +161,73 @@ function VolumeHistogram({
 
 /* ----------------------------------- detalhe ----------------------------------- */
 
+/** Texto pronto para colar em um ticket: identificação, mensagem, stack trace (limitado) e contexto. */
+function buildTicketText(event: LogEvent, row: Row, fileName: string, context: LineContext | null): string {
+  const L: string[] = [];
+  L.push(`**${event.level}** em \`${event.category || "—"}\` (linha ${event.line} de ${fileName})`);
+  L.push(`Horário: ${event.timestamp}${row.count > 1 ? ` · ${row.count.toLocaleString("pt-BR")} ocorrências deste padrão` : ""}`);
+  L.push("", event.message);
+  if (event.detail) {
+    const lines = event.detail.split("\n");
+    L.push("", "Stack trace:", "```", ...lines.slice(0, 40), ...(lines.length > 40 ? [`… (+${lines.length - 40} linhas)`] : []), "```");
+  }
+  if (context) {
+    L.push("", "Contexto no log:", "```", ...context.lines.map((l, i) => `${context.startLine + i}: ${l}`), "```");
+  }
+  return L.join("\n");
+}
+
+const CONTEXT_BEFORE = 8;
+const CONTEXT_AFTER = 8;
+
 function DetailPanel({
   row,
   event,
+  file,
+  fileName,
   onPick,
   onClose,
   onFilterCategory,
 }: {
   row: Row;
   event: LogEvent;
+  file: File | null;
+  fileName: string;
   onPick: (line: number) => void;
   onClose: () => void;
   onFilterCategory: (c: string) => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"raw" | "ticket" | null>(null);
+  const [context, setContext] = useState<LineContext | null>(null);
+  const [ctxState, setCtxState] = useState<"idle" | "loading" | "error">("idle");
 
-  async function copy() {
+  async function copy(kind: "raw" | "ticket") {
+    const text =
+      kind === "raw"
+        ? `${event.timestamp} ${event.level} [${event.category}] ${event.message}${event.detail ? `\n${event.detail}` : ""}`
+        : buildTicketText(event, row, fileName, context);
     try {
-      await navigator.clipboard.writeText(`${event.timestamp} ${event.level} [${event.category}] ${event.message}${event.detail ? `\n${event.detail}` : ""}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      setTimeout(() => setCopied(null), 1400);
     } catch {
       /* sem permissão de clipboard: o texto continua selecionável */
     }
   }
+
+  async function loadContext() {
+    if (!file) return;
+    setCtxState("loading");
+    try {
+      const extra = event.detail ? event.detail.split("\n").length : 0;
+      const from = Math.max(1, event.line - CONTEXT_BEFORE);
+      setContext(await readLineRange(file, from, event.line + extra + CONTEXT_AFTER));
+      setCtxState("idle");
+    } catch {
+      setCtxState("error");
+    }
+  }
+  const eventEnd = event.line + (event.detail ? event.detail.split("\n").length : 0);
 
   const others = row.events.slice(0, MAX_OCCURRENCES);
 
@@ -223,15 +267,52 @@ function DetailPanel({
         <p className="text-xs text-muted">Este evento não tem stack trace.</p>
       )}
 
+      {context && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted">Contexto no arquivo (linhas {context.startLine}–{context.startLine + context.lines.length - 1})</p>
+          <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed">
+            {context.lines.map((l, i) => {
+              const n = context.startLine + i;
+              const inEvent = n >= event.line && n <= eventEnd;
+              return (
+                <span key={n} className={cn("block whitespace-pre-wrap", inEvent ? "bg-accent/10 text-foreground" : "text-muted")}>
+                  <span className="mr-2 inline-block w-14 text-right tabular-nums opacity-60 select-none">{n}</span>
+                  {l}
+                </span>
+              );
+            })}
+          </pre>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => void copy()}
+          onClick={() => void copy("ticket")}
+          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
+        >
+          {copied === "ticket" ? <Check className="size-3.5" aria-hidden /> : <ClipboardList className="size-3.5" aria-hidden />}
+          {copied === "ticket" ? "Copiado" : "Copiar para ticket"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void copy("raw")}
           className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface"
         >
-          {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-          {copied ? "Copiado" : "Copiar"}
+          {copied === "raw" ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+          {copied === "raw" ? "Copiado" : "Copiar bruto"}
         </button>
+        {!context && (
+          <button
+            type="button"
+            onClick={() => void loadContext()}
+            disabled={!file || ctxState === "loading"}
+            title={file ? "Lê as linhas antes e depois direto do arquivo, no navegador" : "Selecione o arquivo novamente nesta sessão para ver o contexto"}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface disabled:opacity-50"
+          >
+            <Rows3 className="size-3.5" aria-hidden />
+            {ctxState === "loading" ? "Lendo…" : "Ver contexto"}
+          </button>
+        )}
         {event.category && (
           <button
             type="button"
@@ -243,6 +324,8 @@ function DetailPanel({
         )}
       </div>
 
+      {ctxState === "error" && <p className="text-xs text-danger">Não foi possível ler o arquivo. Selecione-o novamente.</p>}
+      {!file && !context && <p className="text-[11px] text-muted">Para ver as linhas ao redor, selecione o arquivo novamente (a análise foi restaurada sem ele).</p>}
       {others.length > 1 && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted">Outras ocorrências retidas ({row.events.length})</p>
@@ -277,7 +360,18 @@ function DetailPanel({
  * categoria e texto, e abre o detalhe num painel lateral. Atalhos: / busca, j/k navega, Enter abre,
  * e alterna só erros, g alterna agrupar, Esc fecha.
  */
-export function EventsExplorer({ result, focus, preset = null }: { result: AnalysisResult; focus: FocusRequest; preset?: PresetRequest }) {
+export function EventsExplorer({
+  result,
+  focus,
+  preset = null,
+  file = null,
+}: {
+  result: AnalysisResult;
+  focus: FocusRequest;
+  preset?: PresetRequest;
+  /** Arquivo desta sessão (permite ler as linhas ao redor do evento). Null quando a análise foi restaurada. */
+  file?: File | null;
+}) {
   const { keptErrorEvents: events, truncatedEvents } = result;
   const { timeline, bucketMs, errorGroups } = result.summary;
 
@@ -355,6 +449,7 @@ export function EventsExplorer({ result, focus, preset = null }: { result: Analy
   if (preset && preset.nonce !== seenPreset) {
     setSeenPreset(preset.nonce);
     setMode(preset.mode);
+    setTerm(preset.term ?? "");
     setCategory(null);
     setRange(null);
     setSel(null);
@@ -534,7 +629,7 @@ export function EventsExplorer({ result, focus, preset = null }: { result: Analy
       <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
         {/* Lista virtualizada */}
         {rows.length === 0 ? (
-          <div className="grid place-items-center gap-2 rounded-lg border border-dashed border-border py-12 text-center">
+          <div className="grid place-items-center gap-2 rounded-lg border border-border py-12 text-center">
             <SearchX className="size-6 text-muted" aria-hidden />
             <p className="text-sm font-medium">Nenhum evento com esses filtros</p>
             <p className="max-w-xs text-xs text-muted">Amplie o período no histograma, remova a categoria ou busque outro termo.</p>
@@ -610,6 +705,8 @@ export function EventsExplorer({ result, focus, preset = null }: { result: Analy
             key={selectedEvent.line}
             row={selectedRow}
             event={selectedEvent}
+            file={file}
+            fileName={result.fileName}
             onPick={(line) => sel && setSel({ key: sel.key, line })}
             onClose={() => setSel(null)}
             onFilterCategory={(c) => setCategory(c)}

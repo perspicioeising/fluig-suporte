@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "../stream-reader";
 import type { LogLevel } from "../log-parser";
 import { SLOW_SOLUTION_ID } from "../solutions-types";
-import { formatBytes, formatLogTime } from "../format";
+import { formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
 import { AvailabilityCard } from "./log/availability-card";
 import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/events-explorer";
@@ -70,12 +70,25 @@ function Kpi({
 
 type Tab = "geral" | "explorador" | "ambiente";
 
+/** Pedido externo de busca por texto (vem da paleta Ctrl+K). */
+export type SearchRequest = { term: string; nonce: number } | null;
+
 /**
  * Resultado da análise de um server.log em abas: visão geral (o que exige atenção), explorador de
  * eventos (histograma, agrupamento, filtros e detalhe) e ambiente. `focus` abre um evento por linha
  * (usado pelas citações da IA).
  */
-export function LogResults({ result, focus = null }: { result: AnalysisResult; focus?: FocusRequest }) {
+export function LogResults({
+  result,
+  focus = null,
+  search = null,
+  file = null,
+}: {
+  result: AnalysisResult;
+  focus?: FocusRequest;
+  search?: SearchRequest;
+  file?: File | null;
+}) {
   const { summary, findings } = result;
   const counts = summary.counts;
   const solutions = useSolutions({
@@ -86,6 +99,12 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
   const [tab, setTab] = useState<Tab>("geral");
   const [seenNonce, setSeenNonce] = useState(0);
   const [preset, setPreset] = useState<PresetRequest>(null);
+  const [seenSearch, setSeenSearch] = useState(0);
+  if (search && search.nonce !== seenSearch) {
+    setSeenSearch(search.nonce);
+    setPreset((p) => ({ mode: "todos", term: search.term, nonce: (p?.nonce ?? 0) + 1 }));
+    setTab("explorador");
+  }
   const openExplorer = (mode: "todos" | "erros" | "avisos") => {
     setPreset((p) => ({ mode, nonce: (p?.nonce ?? 0) + 1 }));
     setTab("explorador");
@@ -105,10 +124,8 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
-        <span className="font-medium text-foreground">{result.fileName}</span>
-        <span>{formatBytes(result.fileSize)}</span>
         <span><strong className="tabular-nums text-foreground">{summary.totalEvents.toLocaleString("pt-BR")}</strong> eventos</span>
         {summary.firstEpochMs !== null && summary.lastEpochMs !== null && (
           <span>{formatLogTime(summary.firstEpochMs)} → {formatLogTime(summary.lastEpochMs)}</span>
@@ -141,7 +158,7 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
             <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
           </>
         )}
-        {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} />}
+        {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} />}
         {tab === "ambiente" && (
           <Panel title="Ambiente (detectado no BootStrap)" icon={Server}>
             <dl className="grid gap-x-6 gap-y-1.5 text-sm @xl/main:grid-cols-2">

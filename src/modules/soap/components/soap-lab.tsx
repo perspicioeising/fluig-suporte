@@ -82,7 +82,7 @@ export function SoapLab({
 
       <div className="min-w-0 space-y-4">
         {!selectedWsdl ? (
-          <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
+          <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
             Selecione um WSDL na lista ou importe um novo para ver suas operações.
           </p>
         ) : (
