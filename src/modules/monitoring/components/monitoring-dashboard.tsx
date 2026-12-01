@@ -10,6 +10,8 @@ import { refreshMonitoring } from "../actions";
 import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { ServicesPanel } from "./services-panel";
+import { TrendPanel } from "./trend-panel";
+import type { TrendResult } from "../history";
 import {
   AttentionPanel,
   DatabasePanel,
@@ -82,6 +84,7 @@ export function MonitoringDashboard({
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
   const [history, setHistory] = useState<{ envId: string; points: Point[] }>({ envId: "", points: [] });
+  const [trend, setTrend] = useState<{ envId: string; data: TrendResult | null }>({ envId: "", data: null });
   const [auto, setAuto] = useState(0);
   const [pending, startTransition] = useTransition();
 
@@ -95,6 +98,7 @@ export function MonitoringDashboard({
           : { envId: id, snapshot: prev.envId === id ? prev.snapshot : null, error: res.error },
       );
       if (res.ok) {
+        setTrend({ envId: id, data: res.trend ?? null });
         setHistory((prev) => ({
           envId: id,
           points: [...(prev.envId === id ? prev.points : []), toPoint(res.snapshot)].slice(-MAX_POINTS),
@@ -220,6 +224,7 @@ export function MonitoringDashboard({
                 <KpiGrid snapshot={snapshot} series={series} />
                 <AttentionPanel alerts={snapshot.alerts} />
                 <ServicesPanel services={snapshot.services} error={snapshot.servicesError} />
+                {trend.envId === envId && trend.data && <TrendPanel trend={trend.data} />}
               </>
             )}
             {tab === "recursos" && (

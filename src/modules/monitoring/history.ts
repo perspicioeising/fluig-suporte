@@ -1,0 +1,102 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { MonitoringSnapshot } from "./analysis";
+import { pointFromSnapshot, type TrendPoint } from "./trend";
+
+/** Coletas manuais mais próximas que isso não são gravadas (a atualização automática roda a cada 30 s). */
+const MIN_INTERVAL_MS = 15 * 60_000;
+const HISTORY_DAYS = 30;
+const MAX_POINTS = 500;
+
+export type TrendResult = { available: true; points: TrendPoint[] } | { available: false; reason: string };
+
+/** Tabela ausente (migration 0008 não aplicada): o resto do Monitoramento continua funcionando. */
+function isMissingTable(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "42P01" || error.code === "PGRST205" || /monitoring_snapshots/.test(error.message ?? ""));
+}
+
+const MISSING = "O histórico de métricas não está ativo: aplique a migration 20261201000008_monitoring_snapshots.sql no Supabase.";
+
+type Row = {
+  collected_at: string;
+  status: TrendPoint["status"];
+  heap_used: number | null;
+  heap_max: number | null;
+  memory_used: number | null;
+  memory_total: number | null;
+  disk_used: number | null;
+  disk_total: number | null;
+  log_size: number | null;
+  connected_users: number | null;
+  threads: number | null;
+  alerts: number;
+  services_failing: number | null;
+};
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+function toPoint(r: Row): TrendPoint {
+  return {
+    at: Date.parse(r.collected_at),
+    status: r.status,
+    heapUsed: num(r.heap_used),
+    heapMax: num(r.heap_max),
+    memoryUsed: num(r.memory_used),
+    memoryTotal: num(r.memory_total),
+    diskUsed: num(r.disk_used),
+    diskTotal: num(r.disk_total),
+    logSize: num(r.log_size),
+    users: num(r.connected_users),
+    threads: num(r.threads),
+    alerts: r.alerts,
+    servicesFailing: num(r.services_failing),
+  };
+}
+
+/** Grava a coleta (com intervalo mínimo por ambiente) e devolve o histórico dos últimos 30 dias. */
+export async function recordAndLoadTrend(
+  supabase: SupabaseClient,
+  env: { id: string; workspace_id: string },
+  snapshot: MonitoringSnapshot,
+  source: "manual" | "agendada" = "manual",
+): Promise<TrendResult> {
+  const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+  const { data, error } = await supabase
+    .from("monitoring_snapshots")
+    .select("collected_at, status, heap_used, heap_max, memory_used, memory_total, disk_used, disk_total, log_size, connected_users, threads, alerts, services_failing")
+    .eq("environment_id", env.id)
+    .gte("collected_at", since)
+    .order("collected_at", { ascending: true })
+    .limit(MAX_POINTS);
+  if (error) return isMissingTable(error) ? { available: false, reason: MISSING } : { available: false, reason: "Não foi possível ler o histórico de métricas." };
+
+  const points = ((data ?? []) as Row[]).map(toPoint);
+  const current = pointFromSnapshot(snapshot);
+  const last = points[points.length - 1];
+  if (!last || current.at - last.at >= MIN_INTERVAL_MS) {
+    const { error: insertError } = await supabase.from("monitoring_snapshots").insert({
+      workspace_id: env.workspace_id,
+      environment_id: env.id,
+      collected_at: new Date(current.at).toISOString(),
+      status: current.status,
+      heap_used: current.heapUsed,
+      heap_max: current.heapMax,
+      memory_used: current.memoryUsed,
+      memory_total: current.memoryTotal,
+      disk_used: current.diskUsed,
+      disk_total: current.diskTotal,
+      log_size: current.logSize,
+      connected_users: current.users,
+      threads: current.threads,
+      alerts: current.alerts,
+      services_failing: current.servicesFailing,
+      source,
+    });
+    // Sem permissão de gravar (ex.: viewer) o histórico ainda é exibido.
+    if (!insertError) points.push(current);
+  } else {
+    // Dentro do intervalo mínimo: mostra o ponto atual sem gravar.
+    points.push(current);
+  }
+  return { available: true, points };
+}

@@ -458,6 +458,14 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 - **Artefatos:** aplicativos, core e sistema instalados, com busca por nome ou md5. Útil para achar widgets/layouts customizados e comparar ambientes.
 - **Resumo:** texto em Markdown pronto para copiar e colar no atendimento.
 
+### Serviços de apoio
+
+O app consulta **GET /environment/api/v2/monitors** (API Environment oficial) e mostra o estado de Solr, servidor de licenças, e-mail, tempo real, OpenOffice, Analytics, Viewer e MS Office. Serviço **em falha** gera alerta; **não monitorado** significa que o Fluig não tem o serviço configurado.
+
+### Tendência e projeção de disco
+
+Cada coleta (no máximo uma a cada 15 minutos por ambiente) e a rotina diária guardam só números agregados: disco, diretório de logs, heap, memória, usuários, threads e quantidade de alertas, por até 30 dias. O painel **Tendência** mostra a evolução e estima **em quantos dias o disco enche**, por regressão linear do espaço usado. A projeção aparece com pelo menos 3 coletas cobrindo 6 horas. É uma estimativa: rotação de logs e limpezas mudam a curva.
+
 ### healthCheck
 
 O app consulta **GET /healthCheck**, que não exige autenticação e responde 200 quando o Fluig está de pé. A pílula no topo mostra **Online** ou **Fora do ar** com o código HTTP e a latência. Latência acima de 2 s vira alerta.

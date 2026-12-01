@@ -10,6 +10,7 @@ import {
   type RunnableEnvironment,
 } from "@/modules/environments/runtime";
 import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./analysis";
+import { recordAndLoadTrend, type TrendResult } from "./history";
 
 /** Endpoints do Fluig usados pelo painel (todos GET, somente leitura). */
 const REPORT_PATH = "/monitoring/api/v1/statistics/report";
@@ -26,7 +27,7 @@ const SESSION_TTL_MS = 10 * 60_000;
 const MAX_CACHED_SESSIONS = 50;
 
 export type MonitoringOutcome =
-  | { ok: true; snapshot: MonitoringSnapshot; environmentName: string; durationMs: number }
+  | { ok: true; snapshot: MonitoringSnapshot; environmentName: string; durationMs: number; trend?: TrendResult }
   | { ok: false; status: number; error: string };
 
 type Failure = { ok: false; status: number; error: string };
@@ -261,5 +262,14 @@ export async function fetchMonitoringReport(environmentId: string): Promise<Moni
   const loaded = await loadCredentials(env);
   if (!loaded.ok) return loaded;
 
-  return collectReport(env, loaded.credentials);
+  const outcome = await collectReport(env, loaded.credentials);
+  if (!outcome.ok) return outcome;
+  // Histórico de métricas (RLS da sessão do usuário). Falha aqui nunca derruba a coleta.
+  let trend: TrendResult;
+  try {
+    trend = await recordAndLoadTrend(found.ctx.supabase, env, outcome.snapshot);
+  } catch {
+    trend = { available: false, reason: "Não foi possível ler o histórico de métricas." };
+  }
+  return { ...outcome, trend };
 }
