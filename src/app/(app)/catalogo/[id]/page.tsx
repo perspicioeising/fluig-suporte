@@ -8,6 +8,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { parseExamples } from "@/modules/catalog/queries";
 import { KindBadge, MethodBadge } from "@/modules/catalog/components/kind-badge";
 import { EntryTabs } from "@/modules/catalog/components/entry-tabs";
+import { TranslatedText } from "@/modules/catalog/components/translated-text";
 import type { CatalogEntry, CatalogParameter } from "@/modules/catalog/types";
 import { getBuilderEntry } from "@/modules/builder/queries";
 import { listEnvironments } from "@/modules/environments/queries";
@@ -76,7 +77,7 @@ async function EntryDetail({ params }: { params: Promise<{ id: string }> }) {
 
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight break-all">{entry.name}</h1>
-          {entry.summary && <p className="max-w-3xl text-sm text-muted">{entry.summary}</p>}
+          {entry.summary && <TranslatedText original={entry.summary} translated={entry.summary_pt} className="max-w-3xl text-sm text-muted" />}
         </div>
 
         {path && (
@@ -103,7 +104,7 @@ async function EntryDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="space-y-4">
           {entry.description && entry.description !== entry.summary && !entry.tags?.includes(entry.description) && entry.description.length > 20 && (
             <Block title="Descrição">
-              <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{entry.description}</p>
+              <TranslatedText original={entry.description} translated={entry.description_pt} className="whitespace-pre-line text-sm leading-relaxed text-muted" />
             </Block>
           )}
 
@@ -206,7 +207,7 @@ function ParametersBlock({ title, items, groupByLocation = false }: { title: str
                   </div>
                   <div className="min-w-0 space-y-0.5">
                     {p.data_type && <p className="font-mono text-[11px] break-all text-muted">{p.data_type}</p>}
-                    {p.description && <p className="text-sm">{p.description}</p>}
+                    {p.description && <TranslatedText original={p.description} translated={p.description_pt} className="text-sm" />}
                     {!p.description && !p.data_type && <p className="text-xs text-muted">Sem descrição na documentação.</p>}
                   </div>
                 </li>

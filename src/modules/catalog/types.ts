@@ -23,6 +23,9 @@ export type CatalogEntry = {
   path: string | null;
   summary: string | null;
   description: string | null;
+  /** Tradução automática (migration 11); ausente se ainda não traduzido ou já em português. */
+  summary_pt?: string | null;
+  description_pt?: string | null;
   min_version: string | null;
   max_version: string | null;
   is_deprecated: boolean;
@@ -40,6 +43,7 @@ export type CatalogParameter = {
   data_type: string | null;
   is_required: boolean;
   description: string | null;
+  description_pt?: string | null;
   example: string | null;
   position: number;
 };

@@ -2,7 +2,7 @@
  * Importação da documentação oficial do Fluig para o catálogo.
  *
  * Uso:
- *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|topics|all [--dry-run] [--limit=N] [--dir=documentos]
+ *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|topics|translate|all [--dry-run] [--limit=N] [--dir=documentos]
  *
  * --dry-run  baixa e interpreta, mas NÃO grava no banco.
  * --limit=N  (rest-old, sdk) processa só os N primeiros itens.
@@ -17,6 +17,7 @@ import { ingestRestNew, REST_NEW_SOURCE_SLUG } from "./rest-new";
 import { ingestRestOld, REST_OLD_SOURCE_SLUG } from "./rest-old";
 import { ingestSdk, SDK_SOURCE } from "./sdk-javadoc";
 import { ingestTdnLocal, SOAP_SOURCE_SLUG } from "./tdn-local";
+import { translateCatalog } from "./translate";
 
 type Job = {
   key: string;
@@ -67,6 +68,10 @@ async function main() {
     { key: "central", label: "Central de Atendimento TOTVS (artigos públicos do Fluig)", sourceSlug: "", run: () => ingestCentralHelp(limit) },
   ];
 
+  if (source === "translate") {
+    await translateCatalog(null, { limit, dryRun });
+    return;
+  }
   if (source === "topics") {
     const n = await backfillTopics(getAdminClient());
     console.log(`Assuntos recalculados em ${n} entradas.`);

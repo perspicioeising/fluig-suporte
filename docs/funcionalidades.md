@@ -35,7 +35,8 @@ Navegação: menu lateral recolhido por padrão (só ícones, `Ctrl+B` expande),
   - Esquerda: aba Documentação, aba Testar (REST) e aba Código.
   - Direita (recolhível): aba Assistente (IA com sugestões da própria API) e aba Diagnóstico.
 - Um erro na aba Testar abre o Diagnóstico com o resumo preenchido.
-- "Assunto" é uma classificação do próprio Studio e não da documentação oficial.
+- "Assunto" é uma classificação do próprio app e não da documentação oficial.
+- **Textos em português:** a documentação oficial do REST e do SDK é publicada quase toda em inglês. Resumos, descrições e descrições de parâmetros recebem tradução automática (marcada como "tradução automática", com opção de ver o original). A busca procura nos dois idiomas. Para gerar ou atualizar: `npm run ingest -- --source=translate` (requer a migration 20261202000011 e créditos na conta Anthropic; só traduz o que é novo ou mudou).
 
 ## 2. Testar e gerar código
 

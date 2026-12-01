@@ -25,12 +25,25 @@ export function searchTerms(q: string | undefined): string[] {
     .slice(0, 6);
 }
 
+/**
+ * Colunas de tradução existem? (migration 11 é aplicada manualmente.) Só o "sim" fica guardado:
+ * enquanto a migration não existir, cada consulta testa de novo e passa a usar assim que for aplicada.
+ */
+let translationsAvailable = false;
+async function hasTranslations(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
+  if (translationsAvailable) return true;
+  const probe = await supabase.from("catalog_entries").select("summary_pt").limit(1);
+  translationsAvailable = !probe.error;
+  return translationsAvailable;
+}
+
 export async function searchEntries({ q, kind, method, topic, group, page }: CatalogSearch) {
   const supabase = await createClient();
+  const pt = await hasTranslations(supabase);
 
   let query = supabase
     .from("catalog_entries")
-    .select(ENTRY_COLUMNS, { count: "exact" })
+    .select(pt ? `${ENTRY_COLUMNS}, summary_pt` : ENTRY_COLUMNS, { count: "exact" })
     .order("name", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
@@ -42,7 +55,7 @@ export async function searchEntries({ q, kind, method, topic, group, page }: Cat
   // ilike ignora maiúsculas/minúsculas; cada termo pode estar no nome, caminho ou resumo.
   for (const term of searchTerms(q)) {
     const pattern = `%${term}%`;
-    query = query.or(`name.ilike.${pattern},path.ilike.${pattern},summary.ilike.${pattern}`);
+    query = query.or(`name.ilike.${pattern},path.ilike.${pattern},summary.ilike.${pattern}${pt ? `,summary_pt.ilike.${pattern}` : ""}`);
   }
 
   const { data, count, error } = await query;
@@ -78,12 +91,13 @@ export async function getEntry(id: string) {
   if (!z.uuid().safeParse(id).success) return null;
 
   const supabase = await createClient();
+  const pt = await hasTranslations(supabase);
 
   const [entryRes, paramsRes] = await Promise.all([
-    supabase.from("catalog_entries").select(ENTRY_COLUMNS).eq("id", id).maybeSingle(),
+    supabase.from("catalog_entries").select(pt ? `${ENTRY_COLUMNS}, summary_pt, description_pt` : ENTRY_COLUMNS).eq("id", id).maybeSingle(),
     supabase
       .from("catalog_parameters")
-      .select("id, direction, location, name, data_type, is_required, description, example, position")
+      .select(`id, direction, location, name, data_type, is_required, description, example, position${pt ? ", description_pt" : ""}`)
       .eq("entry_id", id)
       .order("position", { ascending: true }),
   ]);

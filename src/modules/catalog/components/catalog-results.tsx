@@ -57,7 +57,7 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
                 <p className="font-mono text-xs text-muted">{entry.path}</p>
               )}
               {entry.summary && (
-                <p className="text-sm text-muted">{entry.summary}</p>
+                <p className="text-sm text-muted">{entry.summary_pt || entry.summary}</p>
               )}
             </Link>
           </li>
