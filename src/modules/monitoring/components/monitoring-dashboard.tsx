@@ -1,21 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
-import { Check, Copy, FileText, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { Boxes, Check, Copy, Database, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { refreshMonitoring } from "../actions";
 import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
-import { AlertsPanel, GaugeGrid, KpiGrid, PoolsPanel, ServerPanel, StatusBanner } from "./monitoring-parts";
+import {
+  AttentionPanel,
+  DatabasePanel,
+  GaugeGrid,
+  HealthPill,
+  KpiGrid,
+  LicensesPanel,
+  MonitoringSkeleton,
+  PoolsPanel,
+  ServerInfoPanel,
+  StatusBanner,
+  type Series,
+} from "./monitoring-parts";
+
+export const MONITORING_TABS = ["geral", "recursos", "banco", "licencas", "artefatos", "resumo"] as const;
+export type MonitoringTab = (typeof MONITORING_TABS)[number];
 
 type Environment = { id: string; name: string };
 
-type View = {
-  envId: string;
-  snapshot: MonitoringSnapshot | null;
-  error: string | null;
-};
+type View = { envId: string; snapshot: MonitoringSnapshot | null; error: string | null };
+
+/** Uma coleta resumida, guardada na sessão da tela para desenhar sparklines e a variação. */
+type Point = { users: number | null; oldGen: number | null; threads: number | null; health: number | null };
+const MAX_POINTS = 30;
 
 const AUTO_OPTIONS = [
   { label: "Manual", seconds: 0 },
@@ -24,17 +40,46 @@ const AUTO_OPTIONS = [
   { label: "A cada 5 min", seconds: 300 },
 ];
 
-const field = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm";
+const field = "rounded-md border border-border bg-surface px-3 py-2 text-sm transition-colors hover:border-accent/50";
+
+function toPoint(s: MonitoringSnapshot): Point {
+  const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
+  return {
+    users: s.connectedUsers,
+    oldGen: heap ? Math.round(heap.pct) : null,
+    threads: s.threads.count,
+    health: s.health ? s.health.durationMs : null,
+  };
+}
+
+const pick = (points: Point[], key: keyof Point) => points.flatMap((p) => (p[key] === null ? [] : [p[key] as number]));
+
+/** Mantém ?env= e ?aba= na URL (sem recarregar), para o link da tela poder ser compartilhado. */
+function syncUrl(env: string, tab: MonitoringTab) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("env", env);
+  url.searchParams.set("aba", tab);
+  window.history.replaceState(null, "", url);
+}
 
 /**
- * Painel de monitoramento: coleta o relatório do ambiente escolhido (somente leitura), mostra
- * a situação geral, indicadores, medidores, alertas, pools e artefatos. Atualização manual ou
- * automática; em falha, mantém o último resultado visível junto do erro.
+ * Visão única do ambiente: situação geral, KPIs com histórico, alertas por severidade, recursos,
+ * banco e pools, licenças, artefatos e resumo para o atendimento. Atualização manual ou automática;
+ * em falha, mantém o último resultado visível junto do erro.
  */
-export function MonitoringDashboard({ environments }: { environments: Environment[] }) {
-  const firstId = environments[0]?.id ?? "";
-  const [envId, setEnvId] = useState(firstId);
+export function MonitoringDashboard({
+  environments,
+  initialEnvId,
+  initialTab,
+}: {
+  environments: Environment[];
+  initialEnvId: string;
+  initialTab: MonitoringTab;
+}) {
+  const [envId, setEnvId] = useState(initialEnvId);
+  const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
+  const [history, setHistory] = useState<{ envId: string; points: Point[] }>({ envId: "", points: [] });
   const [auto, setAuto] = useState(0);
   const [pending, startTransition] = useTransition();
 
@@ -47,13 +92,19 @@ export function MonitoringDashboard({ environments }: { environments: Environmen
           ? { envId: id, snapshot: res.snapshot, error: null }
           : { envId: id, snapshot: prev.envId === id ? prev.snapshot : null, error: res.error },
       );
+      if (res.ok) {
+        setHistory((prev) => ({
+          envId: id,
+          points: [...(prev.envId === id ? prev.points : []), toPoint(res.snapshot)].slice(-MAX_POINTS),
+        }));
+      }
     });
   }, []);
 
   // Primeira coleta ao abrir a tela.
   useEffect(() => {
-    load(firstId);
-  }, [load, firstId]);
+    load(initialEnvId);
+  }, [load, initialEnvId]);
 
   // Atualização automática.
   useEffect(() => {
@@ -66,10 +117,33 @@ export function MonitoringDashboard({ environments }: { environments: Environmen
   const snapshot = view.envId === envId ? view.snapshot : null;
   const error = view.envId === envId ? view.error : null;
 
+  const series: Series = useMemo(() => {
+    const points = history.envId === envId ? history.points : [];
+    return {
+      users: pick(points, "users"),
+      oldGen: pick(points, "oldGen"),
+      threads: pick(points, "threads"),
+      health: pick(points, "health"),
+    };
+  }, [history, envId]);
+
+  const totalArtifacts = snapshot
+    ? snapshot.artifacts.apps.length + snapshot.artifacts.core.length + snapshot.artifacts.system.length
+    : undefined;
+
+  const tabs: TabItem<MonitoringTab>[] = [
+    { id: "geral", label: "Visão geral", icon: LayoutDashboard, count: snapshot?.alerts.length || undefined },
+    { id: "recursos", label: "Recursos", icon: Gauge },
+    { id: "banco", label: "Banco e pools", icon: Database },
+    { id: "licencas", label: "Licenças", icon: KeyRound },
+    { id: "artefatos", label: "Artefatos", icon: Boxes, count: totalArtifacts },
+    { id: "resumo", label: "Resumo", icon: FileText },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Barra de controle */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm shadow-black/5">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-3">
         <div className="space-y-1">
           <label htmlFor="mon-env" className="block text-xs font-medium text-muted">Ambiente</label>
           <select
@@ -77,6 +151,7 @@ export function MonitoringDashboard({ environments }: { environments: Environmen
             value={envId}
             onChange={(e) => {
               setEnvId(e.target.value);
+              syncUrl(e.target.value, tab);
               load(e.target.value);
             }}
             className={cn(field, "min-w-48")}
@@ -100,42 +175,67 @@ export function MonitoringDashboard({ environments }: { environments: Environmen
           type="button"
           onClick={() => load(envId)}
           disabled={pending || !envId}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
         >
           <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
           {pending ? "Coletando..." : "Atualizar"}
         </button>
 
-        {snapshot && (
-          <p className="ml-auto text-xs text-muted" aria-live="polite">
-            Coletado às {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR")}
-          </p>
-        )}
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {snapshot && <HealthPill health={snapshot.health} />}
+          {snapshot && (
+            <p className="text-xs text-muted" aria-live="polite">
+              Coletado às {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR")}
+            </p>
+          )}
+        </div>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger animate-fade-in">
           {error}
         </p>
       )}
 
-      {!snapshot && !error && (
-        <p role="status" className="rounded-xl border border-dashed border-border bg-surface p-6 text-sm text-muted">
-          {pending ? "Coletando o relatório do ambiente..." : "Escolha um ambiente e clique em Atualizar."}
-        </p>
-      )}
+      {!snapshot && !error && <MonitoringSkeleton />}
 
       {snapshot && (
-        <div className={cn("space-y-4 transition-opacity", pending && "opacity-70")}>
-          <StatusBanner snapshot={snapshot} />
-          <KpiGrid snapshot={snapshot} />
-          <AlertsPanel alerts={snapshot.alerts} />
-          <GaugeGrid gauges={snapshot.gauges} />
-          <PoolsPanel pools={snapshot.pools} statsOff={snapshot.poolStatsOff} />
-          <ServerPanel snapshot={snapshot} />
-          <ArtifactsPanel artifacts={snapshot.artifacts} />
-          <SummaryCard markdown={buildMonitoringSummary(snapshot, envName)} />
-        </div>
+        <>
+          <Tabs
+            label="Seções do monitoramento"
+            items={tabs}
+            value={tab}
+            onChange={(next) => {
+              setTab(next);
+              syncUrl(envId, next);
+            }}
+          />
+
+          <div key={tab} className={cn("space-y-4 animate-fade-in", pending && "opacity-70 transition-opacity")}>
+            {tab === "geral" && (
+              <>
+                <StatusBanner snapshot={snapshot} />
+                <KpiGrid snapshot={snapshot} series={series} />
+                <AttentionPanel alerts={snapshot.alerts} />
+              </>
+            )}
+            {tab === "recursos" && (
+              <>
+                <GaugeGrid gauges={snapshot.gauges} />
+                <ServerInfoPanel snapshot={snapshot} />
+              </>
+            )}
+            {tab === "banco" && (
+              <>
+                <DatabasePanel snapshot={snapshot} />
+                <PoolsPanel pools={snapshot.pools} statsOff={snapshot.poolStatsOff} />
+              </>
+            )}
+            {tab === "licencas" && <LicensesPanel licenses={snapshot.licenses} error={snapshot.licenseError} />}
+            {tab === "artefatos" && <ArtifactsPanel artifacts={snapshot.artifacts} />}
+            {tab === "resumo" && <SummaryCard markdown={buildMonitoringSummary(snapshot, envName)} />}
+          </div>
+        </>
       )}
     </div>
   );
@@ -163,7 +263,7 @@ function SummaryCard({ markdown }: { markdown: string }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
         >
           {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
           {copied ? "Copiado" : "Copiar"}
@@ -173,7 +273,7 @@ function SummaryCard({ markdown }: { markdown: string }) {
       <textarea
         readOnly
         value={markdown}
-        rows={10}
+        rows={14}
         onFocus={(e) => e.currentTarget.select()}
         aria-label="Resumo do monitoramento"
         className="w-full resize-y rounded-md border border-border bg-surface-2 p-3 font-mono text-xs"

@@ -9,13 +9,17 @@ import {
   type Credentials,
   type RunnableEnvironment,
 } from "@/modules/environments/runtime";
-import { analyzeReport, type MonitoringSnapshot } from "./analysis";
+import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./analysis";
 
-/** Endpoint de estatísticas do Fluig (somente leitura). */
+/** Endpoints do Fluig usados pelo painel (todos GET, somente leitura). */
 const REPORT_PATH = "/monitoring/api/v1/statistics/report";
+const LICENSE_PATH = "/license/api/v1/licenses";
+const HEALTH_PATH = "/healthCheck";
 /** Login do portal (formulário j_security_check); devolve os cookies de sessão. */
 const LOGIN_PATH = "/portal/j_security_check";
+
 const TIMEOUT_MS = 20_000;
+const HEALTH_TIMEOUT_MS = 8_000;
 const SESSION_TTL_MS = 10 * 60_000;
 const MAX_CACHED_SESSIONS = 50;
 
@@ -50,12 +54,12 @@ function cookieHeaderFrom(setCookie: string | undefined): string {
   return [...new Set(pairs)].join("; ");
 }
 
-async function login(base: URL, credentials: { username: string; password: string }): Promise<{ ok: true; cookie: string } | Failure> {
+async function login(url: URL, credentials: { username: string; password: string }): Promise<{ ok: true; cookie: string } | Failure> {
   const body = `j_username=${encodeURIComponent(credentials.username)}&j_password=${encodeURIComponent(credentials.password)}`;
   let res: SafeResponse;
   try {
     res = await safeRequest({
-      url: base,
+      url,
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html", "User-Agent": "FluigIntegrationStudio/1.0" },
       body,
@@ -80,7 +84,7 @@ async function login(base: URL, credentials: { username: string; password: strin
   return { ok: true, cookie };
 }
 
-async function getReport(url: URL, cookie: string): Promise<SafeResponse> {
+function getWithCookie(url: URL, cookie: string): Promise<SafeResponse> {
   return safeRequest({
     url,
     method: "GET",
@@ -89,7 +93,7 @@ async function getReport(url: URL, cookie: string): Promise<SafeResponse> {
   });
 }
 
-/** Resposta utilizável = 200 com corpo JSON. Qualquer outra coisa pede novo login (sessão vencida). */
+/** 200 com corpo JSON; qualquer outra coisa devolve undefined (sessão vencida, erro, página de login). */
 function parseJson(res: SafeResponse): unknown | undefined {
   if (res.status !== 200) return undefined;
   try {
@@ -100,9 +104,39 @@ function parseJson(res: SafeResponse): unknown | undefined {
 }
 
 /**
- * Coleta o relatório de um ambiente já autorizado. Separada de `fetchMonitoringReport` para ser
- * testável sem sessão de usuário. O endpoint só responde com a sessão do portal (OAuth1 devolve
- * 403 e Basic puro, 500), então faz login com o usuário e a senha do ambiente (autenticação Basic).
+ * GET /healthCheck: público (sem autenticação), responde 200 com corpo vazio quando o Fluig está
+ * de pé. Serve como verificação de disponibilidade e de latência.
+ */
+export async function probeHealth(env: Pick<RunnableEnvironment, "base_url">): Promise<HealthProbe> {
+  const built = buildTargetUrl(env, HEALTH_PATH);
+  if (!built.ok) return { ok: false, status: null, durationMs: 0, error: built.error };
+  const started = Date.now();
+  try {
+    const res = await safeRequest({
+      url: built.url,
+      method: "GET",
+      headers: { Accept: "*/*", "User-Agent": "FluigIntegrationStudio/1.0" },
+      timeoutMs: HEALTH_TIMEOUT_MS,
+      maxBytes: 64 * 1024,
+    });
+    return { ok: res.status >= 200 && res.status < 300, status: res.status, durationMs: Date.now() - started };
+  } catch (error) {
+    return { ok: false, status: null, durationMs: Date.now() - started, error: friendlyNetworkError(error) };
+  }
+}
+
+function licenseErrorFor(res: SafeResponse | null): string | null {
+  if (!res) return "Não foi possível consultar as licenças.";
+  if (res.status === 401 || res.status === 403) return "O usuário do ambiente não tem permissão para consultar licenças.";
+  if (res.status === 404) return "Este Fluig não expõe a API de licenças.";
+  return `A consulta de licenças respondeu HTTP ${res.status}.`;
+}
+
+/**
+ * Coleta a visão do ambiente. Separada de `fetchMonitoringReport` para ser testável sem sessão de
+ * usuário. O relatório e as licenças só respondem com a sessão do portal (OAuth1 devolve 403 e Basic
+ * puro, 500), então faz login com o usuário e a senha do ambiente (autenticação Basic) e busca
+ * ambos em paralelo. O healthCheck roda ao lado, sem autenticação.
  */
 export async function collectReport(
   env: Pick<RunnableEnvironment, "id" | "name" | "base_url" | "auth_type">,
@@ -119,37 +153,50 @@ export async function collectReport(
 
   const reportUrl = buildTargetUrl(env, REPORT_PATH);
   if (!reportUrl.ok) return reportUrl;
+  const licenseUrl = buildTargetUrl(env, LICENSE_PATH);
+  if (!licenseUrl.ok) return licenseUrl;
   const loginUrl = buildTargetUrl(env, LOGIN_PATH);
   if (!loginUrl.ok) return loginUrl;
 
   const started = Date.now();
+  const healthPromise = probeHealth(env);
   const cacheKey = `${env.id}:${credentials.username}`;
-  let json: unknown;
+
+  let reportJson: unknown;
+  let licenseRes: SafeResponse | null = null;
 
   try {
     // 1. Tenta a sessão em cache.
     const cached = sessions.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      const res = await getReport(reportUrl.url, cached.cookie);
-      json = parseJson(res);
-      if (json === undefined) sessions.delete(cacheKey);
+      const [report, license] = await Promise.all([
+        getWithCookie(reportUrl.url, cached.cookie),
+        getWithCookie(licenseUrl.url, cached.cookie).catch(() => null),
+      ]);
+      reportJson = parseJson(report);
+      licenseRes = license;
+      if (reportJson === undefined) sessions.delete(cacheKey);
     }
 
     // 2. Sem sessão válida: faz login e consulta de novo.
-    if (json === undefined) {
+    if (reportJson === undefined) {
       const session = await login(loginUrl.url, credentials);
       if (!session.ok) return session;
-      const res = await getReport(reportUrl.url, session.cookie);
-      json = parseJson(res);
-      if (json === undefined) {
-        if (res.status === 401 || res.status === 403) {
+      const [report, license] = await Promise.all([
+        getWithCookie(reportUrl.url, session.cookie),
+        getWithCookie(licenseUrl.url, session.cookie).catch(() => null),
+      ]);
+      licenseRes = license;
+      reportJson = parseJson(report);
+      if (reportJson === undefined) {
+        if (report.status === 401 || report.status === 403) {
           return {
             ok: false,
-            status: res.status,
+            status: report.status,
             error: "O usuário do ambiente não tem permissão para ver o monitoramento. Use um usuário administrador do Fluig.",
           };
         }
-        if (res.status === 404) {
+        if (report.status === 404) {
           return {
             ok: false,
             status: 404,
@@ -158,12 +205,13 @@ export async function collectReport(
         }
         return {
           ok: false,
-          status: res.status >= 400 ? res.status : 502,
-          error: res.status === 200
-            ? res.truncated
-              ? "A resposta do monitoramento é maior que o limite aceito."
-              : "A resposta do monitoramento não é um JSON válido."
-            : `O ambiente respondeu HTTP ${res.status} ao consultar o monitoramento.`,
+          status: report.status >= 400 ? report.status : 502,
+          error:
+            report.status === 200
+              ? report.truncated
+                ? "A resposta do monitoramento é maior que o limite aceito."
+                : "A resposta do monitoramento não é um JSON válido."
+              : `O ambiente respondeu HTTP ${report.status} ao consultar o monitoramento.`,
         };
       }
       rememberSession(cacheKey, session.cookie);
@@ -172,14 +220,22 @@ export async function collectReport(
     return { ok: false, status: 502, error: friendlyNetworkError(error) };
   }
 
+  const licenseJson = licenseRes ? parseJson(licenseRes) : undefined;
+  const health = await healthPromise;
+
   try {
-    return { ok: true, snapshot: analyzeReport(json), environmentName: env.name, durationMs: Date.now() - started };
+    const snapshot = analyzeReport(reportJson, Date.now(), {
+      license: licenseJson,
+      licenseError: licenseJson === undefined ? licenseErrorFor(licenseRes) : null,
+      health,
+    });
+    return { ok: true, snapshot, environmentName: env.name, durationMs: Date.now() - started };
   } catch {
     return { ok: false, status: 502, error: "A resposta não tem o formato esperado do relatório de monitoramento." };
   }
 }
 
-/** Valida sessão e papel do usuário do app, carrega as credenciais do ambiente e coleta o relatório. */
+/** Valida sessão e papel do usuário do app, carrega as credenciais do ambiente e coleta a visão. */
 export async function fetchMonitoringReport(environmentId: string): Promise<MonitoringOutcome> {
   const found = await getRunnableEnvironment(environmentId);
   if (!found.ok) return found;

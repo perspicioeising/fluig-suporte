@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, Plug, Wrench, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Plug, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ADVANCED_NAV_ITEMS, PRIMARY_NAV_ITEMS, type NavItem } from "../nav-items";
+import { PRIMARY_NAV_ITEMS, type NavItem } from "../nav-items";
 import {
   DESKTOP_QUERY,
   applyCollapsedAttribute,
@@ -70,10 +70,6 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
 export function Sidebar() {
   const pathname = usePathname();
   const { collapsed, mobileOpen } = useSidebarState();
-  // Accordion já abre se a rota atual for uma ferramenta avançada.
-  const advancedActive = ADVANCED_NAV_ITEMS.some(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
   const closeRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -185,44 +181,6 @@ export function Sidebar() {
             ))}
           </ul>
         </nav>
-
-        {/* Ferramentas avançadas: também acessíveis dentro do catálogo. Seção recolhível no rodapé. */}
-        <div className="shrink-0 border-t border-chrome-border px-3 py-2 lg:sidebar-collapsed:px-2">
-          {/* Recolhida (só ícones): mostra um traço e os ícones direto, sem accordion. */}
-          <div aria-hidden className="mx-auto mb-1 hidden h-px w-8 bg-chrome-border lg:sidebar-collapsed:block" />
-          <ul className="hidden space-y-0.5 lg:sidebar-collapsed:block">
-            {ADVANCED_NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.href}
-                item={item}
-                active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-                onNavigate={() => setMobileOpen(false)}
-              />
-            ))}
-          </ul>
-
-          {/* Expandida/gaveta: accordion "Ferramentas avançadas" (aberto se a rota ativa é uma delas). */}
-          <details className="group/adv lg:sidebar-collapsed:hidden" open={advancedActive}>
-            <summary
-              className="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 text-sm text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground"
-              title="Ferramentas avançadas"
-            >
-              <Wrench className="size-4.5 shrink-0" aria-hidden />
-              <span className="truncate">Ferramentas avançadas</span>
-              <ChevronDown className="ml-auto size-4 shrink-0 transition-transform group-open/adv:rotate-180" aria-hidden />
-            </summary>
-            <ul className="mt-0.5 space-y-0.5">
-              {ADVANCED_NAV_ITEMS.map((item) => (
-                <NavLink
-                  key={item.href}
-                  item={item}
-                  active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-                  onNavigate={() => setMobileOpen(false)}
-                />
-              ))}
-            </ul>
-          </details>
-        </div>
 
         {/* Recolher / expandir (desktop) */}
         <div className="hidden shrink-0 border-t border-chrome-border p-2 lg:block">

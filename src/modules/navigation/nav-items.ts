@@ -35,7 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/catalogo",
-    label: "Catalogos",
+    label: "Catálogo",
     description: "Catálogo pesquisável de APIs REST, SOAP e SDK.",
     icon: BookOpen,
   },

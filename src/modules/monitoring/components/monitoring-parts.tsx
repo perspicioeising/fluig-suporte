@@ -1,9 +1,14 @@
 import {
-  Clock,
+  ArrowDown,
+  ArrowUp,
   CircleCheck,
   Cpu,
   Database,
   HardDrive,
+  HeartPulse,
+  Info,
+  KeyRound,
+  MemoryStick,
   OctagonAlert,
   Server,
   TriangleAlert,
@@ -11,74 +16,203 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Sparkline } from "@/components/ui/sparkline";
 import { cn } from "@/lib/utils";
 import type { Severity } from "@/modules/support/known-issues";
-import type { Gauge, MonitoringAlert, MonitoringSnapshot, MonitoringStatus, PoolInfo } from "../analysis";
+import type {
+  Gauge,
+  HealthProbe,
+  LicenseItem,
+  MonitoringAlert,
+  MonitoringSnapshot,
+  MonitoringStatus,
+  PoolInfo,
+} from "../analysis";
 import { formatBytes, formatInt, formatPct, formatUptime } from "../format";
 
-/* ---------------------------- faixa de situação ---------------------------- */
+/** Séries curtas (últimas coletas) para sparklines e variação. */
+export type Series = { users: number[]; oldGen: number[]; threads: number[]; health: number[] };
+
+/* ---------------------------- situação e healthCheck ---------------------------- */
 
 const STATUS_STYLE: Record<MonitoringStatus, { box: string; icon: LucideIcon; iconClass: string; title: string }> = {
-  ok: { box: "border-success/40 bg-success/10", icon: CircleCheck, iconClass: "text-success", title: "Ambiente saudável" },
-  atencao: { box: "border-warning/40 bg-warning/10", icon: TriangleAlert, iconClass: "text-warning", title: "Requer atenção" },
-  critico: { box: "border-danger/40 bg-danger/10", icon: OctagonAlert, iconClass: "text-danger", title: "Situação crítica" },
+  ok: { box: "border-success/30 bg-success/10", icon: CircleCheck, iconClass: "text-success", title: "Ambiente saudável" },
+  atencao: { box: "border-warning/30 bg-warning/10", icon: TriangleAlert, iconClass: "text-warning", title: "Requer atenção" },
+  critico: { box: "border-danger/30 bg-danger/10", icon: OctagonAlert, iconClass: "text-danger", title: "Situação crítica" },
 };
+
+const SEVERITY_ICON: Record<Severity, LucideIcon> = { alta: OctagonAlert, media: TriangleAlert, baixa: Info };
+const SEVERITY_TEXT: Record<Severity, string> = { alta: "text-danger", media: "text-warning", baixa: "text-muted" };
+const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
 
 export function StatusBanner({ snapshot }: { snapshot: MonitoringSnapshot }) {
   const style = STATUS_STYLE[snapshot.status];
   const Icon = style.icon;
-  const n = snapshot.alerts.length;
+  const count = (s: Severity) => snapshot.alerts.filter((a) => a.severity === s).length;
+  const chips = (["alta", "media", "baixa"] as Severity[]).filter((s) => count(s) > 0);
+
   return (
-    <div role="status" className={cn("flex items-center gap-3 rounded-xl border p-4", style.box)}>
-      <Icon className={cn("size-8 shrink-0", style.iconClass)} aria-hidden />
-      <div className="min-w-0">
+    <div role="status" className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-4 animate-fade-in", style.box)}>
+      <Icon className={cn("size-7 shrink-0", style.iconClass)} aria-hidden />
+      <div className="min-w-0 flex-1">
         <p className="text-base font-semibold">{style.title}</p>
         <p className="text-sm text-muted">
-          {n === 0 ? "Nenhum alerta pelas regras atuais." : `${n} ${n === 1 ? "alerta encontrado" : "alertas encontrados"} pelas regras atuais.`}
+          {snapshot.alerts.length === 0
+            ? "Nenhum alerta pelas regras atuais."
+            : `${snapshot.alerts.length} ${snapshot.alerts.length === 1 ? "ponto" : "pontos"} para avaliar, do mais grave ao menos grave.`}
         </p>
       </div>
+      {chips.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map((s) => {
+            const SIcon = SEVERITY_ICON[s];
+            return (
+              <span key={s} className={cn("inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs", SEVERITY_TEXT[s])}>
+                <SIcon className="size-3.5" aria-hidden />
+                {count(s)} {SEVERITY_LABEL[s].toLowerCase()}
+              </span>
+            );
+          })}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Pílula do healthCheck: ponto pulsante + latência. Texto sempre presente (não depende só da cor). */
+export function HealthPill({ health }: { health: HealthProbe | null }) {
+  if (!health) return null;
+  const up = health.ok;
+  return (
+    <span
+      title={up ? "GET /healthCheck respondeu 200" : "GET /healthCheck não respondeu como saudável"}
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium",
+        up ? "border-success/30 bg-success/10 text-success" : "border-danger/30 bg-danger/10 text-danger",
+      )}
+    >
+      <span aria-hidden className={cn("size-2 rounded-full bg-current", up && "animate-pulse-dot")} />
+      {up ? "Online" : "Fora do ar"}
+      <span className="font-normal text-muted tabular-nums">
+        {health.status !== null ? `HTTP ${health.status} · ` : ""}
+        {formatInt(health.durationMs)} ms
+      </span>
+    </span>
   );
 }
 
 /* ---------------------------------- KPIs ---------------------------------- */
 
-function Kpi({ icon: Icon, label, value, hint }: { icon: LucideIcon; label: string; value: string; hint?: string }) {
+function Delta({ series, unit = "" }: { series: number[]; unit?: string }) {
+  if (series.length < 2) return null;
+  const d = series[series.length - 1] - series[series.length - 2];
+  if (d === 0) return <span className="text-xs text-muted">sem variação</span>;
+  const Icon = d > 0 ? ArrowUp : ArrowDown;
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm shadow-black/5">
+    <span className="inline-flex items-center gap-0.5 text-xs text-muted tabular-nums">
+      <Icon className="size-3" aria-hidden />
+      {formatInt(Math.abs(Math.round(d * 10) / 10))}
+      {unit} vs. coleta anterior
+    </span>
+  );
+}
+
+function Kpi({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  series,
+  unit,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint?: string;
+  series?: number[];
+  unit?: string;
+}) {
+  return (
+    <div className="group rounded-xl border border-border bg-surface p-4 transition-colors duration-150 hover:border-accent/40 animate-fade-in">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">{label}</p>
-        <span className="grid size-8 place-items-center rounded-lg bg-accent/10 text-accent">
+        <p className="flex items-center gap-1.5 text-sm text-muted">
           <Icon className="size-4" aria-hidden />
-        </span>
+          {label}
+        </p>
+        {series && <Sparkline values={series} className="text-accent" width={72} height={24} />}
       </div>
-      <p className="mt-1 truncate text-2xl font-semibold tabular-nums" title={value}>{value}</p>
-      <p className="truncate text-xs text-muted" title={hint}>{hint ?? " "}</p>
+      <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums" title={value}>{value}</p>
+      <div className="min-h-4 truncate text-xs text-muted" title={hint}>
+        {series && series.length >= 2 ? <Delta series={series} unit={unit} /> : (hint ?? " ")}
+      </div>
     </div>
   );
 }
 
-export function KpiGrid({ snapshot }: { snapshot: MonitoringSnapshot }) {
-  const { connectedUsers, runtime, threads, database } = snapshot;
-  const dbLabel = database.name ?? "—";
-  const dbHint = database.version ? database.version.replace(/ - Production$/i, "") : undefined;
+export function KpiGrid({ snapshot, series }: { snapshot: MonitoringSnapshot; series: Series }) {
+  const { connectedUsers, threads, health } = snapshot;
+  const oldGen = snapshot.gauges.find((g) => g.id === "old-gen") ?? snapshot.gauges.find((g) => g.id === "heap");
   return (
-    <div className="grid gap-4 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
-      <Kpi icon={Users} label="Usuários conectados" value={connectedUsers !== null ? formatInt(connectedUsers) : "—"} />
+    <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
+      <Kpi icon={Users} label="Usuários conectados" value={connectedUsers !== null ? formatInt(connectedUsers) : "—"} series={series.users} />
       <Kpi
-        icon={Clock}
-        label="Serviço ativo há"
-        value={runtime.uptimeMs !== null ? formatUptime(runtime.uptimeMs) : "—"}
-        hint={runtime.startedAt ? `desde ${new Date(runtime.startedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}` : undefined}
+        icon={MemoryStick}
+        label={oldGen?.label ?? "Heap"}
+        value={oldGen ? formatPct(oldGen.pct) : "—"}
+        hint={oldGen ? `${formatBytes(oldGen.used)} de ${formatBytes(oldGen.max)}` : undefined}
+        series={series.oldGen}
+        unit=" p.p."
       />
       <Kpi
         icon={Cpu}
         label="Threads"
         value={threads.count !== null ? formatInt(threads.count) : "—"}
-        hint={threads.peak !== null ? `pico ${formatInt(threads.peak)}${threads.daemon !== null ? ` · ${formatInt(threads.daemon)} daemon` : ""}` : undefined}
+        hint={threads.peak !== null ? `pico ${formatInt(threads.peak)}` : undefined}
+        series={series.threads}
       />
-      <Kpi icon={Database} label="Banco de dados" value={dbLabel} hint={dbHint} />
+      <Kpi
+        icon={HeartPulse}
+        label="healthCheck"
+        value={health ? `${formatInt(health.durationMs)} ms` : "—"}
+        hint={health ? (health.ok ? "respondeu 200" : "falhou") : undefined}
+        series={series.health}
+        unit=" ms"
+      />
     </div>
+  );
+}
+
+/* -------------------------------- atenção -------------------------------- */
+
+export function AttentionPanel({ alerts }: { alerts: MonitoringAlert[] }) {
+  return (
+    <Panel title="Precisa de atenção" icon={TriangleAlert}>
+      {alerts.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <CircleCheck className="size-4 text-success" aria-hidden />
+          Nada fora do esperado em memória, disco, logs, pools, licenças e healthCheck.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {alerts.map((a) => {
+            const Icon = SEVERITY_ICON[a.severity];
+            return (
+              <li key={a.id} className="flex gap-3 rounded-lg border border-border bg-surface-2 p-3 animate-fade-in">
+                <Icon className={cn("mt-0.5 size-4 shrink-0", SEVERITY_TEXT[a.severity])} aria-hidden />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    {a.title}
+                    <span className={cn("ml-2 text-xs font-normal", SEVERITY_TEXT[a.severity])}>{SEVERITY_LABEL[a.severity]}</span>
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted">{a.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -91,10 +225,10 @@ function gaugeColor(pct: number) {
   return "bg-accent";
 }
 
-export function GaugeCard({ gauge }: { gauge: Gauge }) {
+function GaugeCard({ gauge }: { gauge: Gauge }) {
   const pct = Math.round(gauge.pct);
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm shadow-black/5">
+    <div className="rounded-xl border border-border bg-surface p-4 animate-fade-in">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm text-muted">{gauge.label}</p>
         <p className="text-lg font-semibold tabular-nums">{formatPct(gauge.pct)}</p>
@@ -105,7 +239,7 @@ export function GaugeCard({ gauge }: { gauge: Gauge }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-2"
+        className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
       >
         <div
           className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", gaugeColor(gauge.pct))}
@@ -120,48 +254,13 @@ export function GaugeCard({ gauge }: { gauge: Gauge }) {
 }
 
 export function GaugeGrid({ gauges }: { gauges: Gauge[] }) {
-  if (gauges.length === 0) return null;
+  if (gauges.length === 0) return <p className="text-sm text-muted">O relatório não trouxe medidores de memória ou disco.</p>;
   return (
-    <div className="grid gap-4 @md/main:grid-cols-2 @5xl/main:grid-cols-3">
+    <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-3">
       {gauges.map((g) => (
         <GaugeCard key={g.id} gauge={g} />
       ))}
     </div>
-  );
-}
-
-/* --------------------------------- alertas --------------------------------- */
-
-const SEVERITY_STYLE: Record<Severity, string> = {
-  alta: "border-danger/40 bg-danger/10 text-danger",
-  media: "border-warning/40 bg-warning/10 text-warning",
-  baixa: "border-border bg-surface-2 text-muted",
-};
-const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
-
-export function AlertsPanel({ alerts }: { alerts: MonitoringAlert[] }) {
-  return (
-    <Panel title={`Alertas (${alerts.length})`} icon={TriangleAlert}>
-      {alerts.length === 0 ? (
-        <p className="text-sm text-muted">
-          Nada fora do esperado nas regras atuais (memória da JVM, disco, logs, pools de conexão e banco).
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {alerts.map((a) => (
-            <li key={a.id} className="rounded-lg border border-border bg-surface-2 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", SEVERITY_STYLE[a.severity])}>
-                  {SEVERITY_LABEL[a.severity]}
-                </span>
-                <span className="text-sm font-medium">{a.title}</span>
-              </div>
-              <p className="mt-1.5 text-sm text-muted">{a.detail}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
   );
 }
 
@@ -176,7 +275,8 @@ export function PoolsPanel({ pools, statsOff }: { pools: PoolInfo[]; statsOff: b
   return (
     <Panel title="Pools de conexão" icon={Database}>
       {statsOff && (
-        <p className="rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs">
+        <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-xs">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
           Todas as contagens vieram zeradas: provavelmente a estatística de pool está desligada no datasource, então estes
           números não indicam ociosidade.
         </p>
@@ -211,6 +311,51 @@ export function PoolsPanel({ pools, statsOff }: { pools: PoolInfo[]; statsOff: b
   );
 }
 
+/* -------------------------------- licenças -------------------------------- */
+
+export function LicensesPanel({ licenses, error }: { licenses: LicenseItem[]; error: string | null }) {
+  return (
+    <Panel title="Licenças e usuários" icon={KeyRound}>
+      {licenses.length === 0 ? (
+        <p className="text-sm text-muted">{error ?? "A API de licenças não retornou dados para este ambiente."}</p>
+      ) : (
+        <ul className="space-y-3">
+          {licenses.map((l, i) => {
+            const total = l.total ?? 0;
+            const active = l.activeUsers ?? 0;
+            const over = l.remaining !== null && l.remaining < 0;
+            const pct = total > 0 ? Math.min(100, (active / total) * 100) : over ? 100 : 0;
+            return (
+              <li key={l.tenantId ?? i} className="rounded-lg border border-border bg-surface-2 p-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm font-medium">Tenant {l.tenantId ?? "?"}</p>
+                  <p className="text-xs text-muted tabular-nums">
+                    {formatInt(active)} ativos · {formatInt(total)} licenças ·{" "}
+                    <span className={cn(over && "font-medium text-warning")}>
+                      {over ? `excedente de ${formatInt(-(l.remaining ?? 0))}` : `${formatInt(l.remaining ?? 0)} restantes`}
+                    </span>
+                  </p>
+                </div>
+                <div
+                  role="meter"
+                  aria-label={`Uso de licenças do tenant ${l.tenantId ?? "?"}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(pct)}
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-surface"
+                >
+                  <div className={cn("h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none", over ? "bg-warning" : gaugeColor(pct))} style={{ width: `${Math.max(2, pct)}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="text-xs text-muted">Fonte: GET /license/api/v1/licenses (somente leitura).</p>
+    </Panel>
+  );
+}
+
 /* -------------------------------- servidor -------------------------------- */
 
 function Row({ label, value }: { label: string; value: string | null }) {
@@ -222,33 +367,53 @@ function Row({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-export function ServerPanel({ snapshot }: { snapshot: MonitoringSnapshot }) {
-  const { os, database, runtime } = snapshot;
+export function ServerInfoPanel({ snapshot }: { snapshot: MonitoringSnapshot }) {
+  const { os, runtime } = snapshot;
   const bytes = (n: number | null) => (n === null ? null : formatBytes(n));
   return (
-    <div className="grid gap-4 @2xl/main:grid-cols-2">
-      <Panel title="Servidor" icon={Server}>
-        <dl>
-          <Row label="Núcleos / arquitetura" value={os.cores !== null ? `${os.cores}${os.arch ? ` · ${os.arch}` : ""}` : os.arch} />
-          <Row label="Memória (livre / total)" value={os.memFree !== null && os.memTotal !== null ? `${formatBytes(os.memFree)} / ${formatBytes(os.memTotal)}` : null} />
-          <Row label="Disco (livre / total)" value={os.diskFree !== null && os.diskTotal !== null ? `${formatBytes(os.diskFree)} / ${formatBytes(os.diskTotal)}` : null} />
-          <Row label="Diretório de logs" value={bytes(os.logSize)} />
-          <Row label="Diretório temporário" value={bytes(os.tempSize)} />
-          <Row label="Heap máximo (JVM)" value={bytes(os.heapMax)} />
-          <Row label="Servidor ligado há" value={runtime.systemUptimeSec !== null ? formatUptime(runtime.systemUptimeSec * 1000) : null} />
-        </dl>
-      </Panel>
-      <Panel title="Banco de dados" icon={HardDrive}>
-        <dl>
-          <Row label="Produto" value={database.name} />
-          <Row label="Versão" value={database.version} />
-          <Row label="Driver JDBC" value={database.driver ? `${database.driver}${database.driverVersion ? ` ${database.driverVersion}` : ""}` : null} />
-          <Row label="Tamanho" value={database.sizeError ? "indisponível" : null} />
-        </dl>
-        {database.sizeError && (
-          <p className="text-xs text-muted">O monitor retornou: {database.sizeError.replace(/\s+/g, " ")}</p>
-        )}
-      </Panel>
+    <Panel title="Servidor" icon={Server}>
+      <dl>
+        <Row label="Núcleos / arquitetura" value={os.cores !== null ? `${os.cores}${os.arch ? ` · ${os.arch}` : ""}` : os.arch} />
+        <Row label="Memória (livre / total)" value={os.memFree !== null && os.memTotal !== null ? `${formatBytes(os.memFree)} / ${formatBytes(os.memTotal)}` : null} />
+        <Row label="Disco (livre / total)" value={os.diskFree !== null && os.diskTotal !== null ? `${formatBytes(os.diskFree)} / ${formatBytes(os.diskTotal)}` : null} />
+        <Row label="Diretório de logs" value={bytes(os.logSize)} />
+        <Row label="Diretório temporário" value={bytes(os.tempSize)} />
+        <Row label="Heap máximo (JVM)" value={bytes(os.heapMax)} />
+        <Row label="Serviço ativo há" value={runtime.uptimeMs !== null ? formatUptime(runtime.uptimeMs) : null} />
+        <Row label="Servidor ligado há" value={runtime.systemUptimeSec !== null ? formatUptime(runtime.systemUptimeSec * 1000) : null} />
+      </dl>
+    </Panel>
+  );
+}
+
+export function DatabasePanel({ snapshot }: { snapshot: MonitoringSnapshot }) {
+  const { database } = snapshot;
+  return (
+    <Panel title="Banco de dados" icon={HardDrive}>
+      <dl>
+        <Row label="Produto" value={database.name} />
+        <Row label="Versão" value={database.version} />
+        <Row label="Driver JDBC" value={database.driver ? `${database.driver}${database.driverVersion ? ` ${database.driverVersion}` : ""}` : null} />
+        <Row label="Tamanho" value={database.sizeError ? "indisponível" : null} />
+      </dl>
+      {database.sizeError && <p className="text-xs text-muted">O monitor retornou: {database.sizeError.replace(/\s+/g, " ")}</p>}
+    </Panel>
+  );
+}
+
+/* -------------------------------- esqueleto -------------------------------- */
+
+/** Esqueleto da primeira coleta: reserva o espaço do layout final (sem saltos). */
+export function MonitoringSkeleton() {
+  return (
+    <div role="status" aria-label="Coletando o relatório do ambiente" className="space-y-4">
+      <Skeleton className="h-[76px] rounded-xl" />
+      <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[112px] rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-40 rounded-xl" />
     </div>
   );
 }

@@ -3,9 +3,8 @@
 import { useMemo, useState } from "react";
 import { Package, Search } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
-import { cn } from "@/lib/utils";
+import { Tabs } from "@/components/ui/tabs";
 import type { Artifact, MonitoringSnapshot } from "../analysis";
-
 
 type Group = "apps" | "core" | "system";
 
@@ -36,23 +35,12 @@ export function ArtifactsPanel({ artifacts }: { artifacts: MonitoringSnapshot["a
 
   return (
     <Panel title="Artefatos instalados" icon={Package}>
-      <div role="tablist" aria-label="Tipo de artefato" className="flex flex-wrap gap-1 border-b border-border">
-        {GROUPS.map((g) => (
-          <button
-            key={g.id}
-            role="tab"
-            aria-selected={group === g.id}
-            onClick={() => setGroup(g.id)}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-2 text-sm text-muted hover:text-foreground",
-              group === g.id && "border-b-2 border-accent font-medium text-foreground",
-            )}
-          >
-            {g.label}
-            <span className="rounded-full bg-surface-2 px-1.5 text-[11px] tabular-nums">{artifacts[g.id].length}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Tipo de artefato"
+        items={GROUPS.map((g) => ({ id: g.id, label: g.label, count: artifacts[g.id].length }))}
+        value={group}
+        onChange={setGroup}
+      />
 
       <p className="text-xs text-muted">{active.hint}</p>
 
@@ -69,7 +57,9 @@ export function ArtifactsPanel({ artifacts }: { artifacts: MonitoringSnapshot["a
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-sm text-muted">{list.length === 0 ? "Nenhum artefato informado nesta categoria." : `Nenhum artefato contém “${term.trim()}”.`}</p>
+        <p className="text-sm text-muted">
+          {list.length === 0 ? "Nenhum artefato informado nesta categoria." : `Nenhum artefato contém “${term.trim()}”.`}
+        </p>
       ) : (
         <>
           <ul className="divide-y divide-border">

@@ -41,7 +41,7 @@ O **Fluig Integration Studio** é uma ferramenta para desenvolvedores e analista
 | **Webservices SOAP** | Importa WSDLs, mostra serviços e operações, monta envelopes e testa chamadas SOAP. |
 | **Assistente IA** | Responde perguntas com base na documentação oficial importada, citando as fontes. |
 | **Diagnóstico** | Analisa um erro de integração e sugere causas, validações e próximos passos. |
-| **Monitoramento** | Saúde do ambiente Fluig em tempo real: memória da JVM, disco, logs, pools de conexão, banco e artefatos, com alertas por regra. |
+| **Monitoramento** | Saúde do ambiente Fluig: healthCheck, memória da JVM, disco, logs, pools, banco, licenças e artefatos, com alertas por severidade. |
 | **Análise** | Investiga o server.log e os arquivos de configuração: indisponibilidade/reinícios, problemas conhecidos, lentidão, busca e diagnóstico com IA. |
 | **Histórico** | Todas as execuções REST e SOAP do workspace, com filtros, detalhe, reabertura no API Tester e exclusão dos seus registros. |
 | **Configurações** | Cadastro dos ambientes Fluig e das credenciais. |
@@ -140,7 +140,7 @@ O **Dashboard** é a tela inicial depois do login. Ele mostra:
 
 Use-o para navegar; as ações acontecem nos módulos.
 
-A barra lateral (ou a barra superior, em telas pequenas) dá acesso aos módulos principais: **Dashboard**, **APIs Fluig**, **Webservices SOAP**, **Histórico**, **Configurações** e **Ajuda**. No rodapé dela, a seção recolhível **Ferramentas avançadas** reúne **Construtor**, **API Tester**, **Assistente IA** e **Diagnóstico** — esses quatro também ficam embutidos no detalhe de cada API (em **APIs Fluig**), que é o lugar onde você vê, testa, gera código, pergunta ao assistente e diagnostica sem trocar de tela. O botão **Sair** fica no canto superior direito. No desktop dá para recolher a barra lateral (atalho **Ctrl/⌘ + B**). No cabeçalho também há o botão de **tema claro/escuro** (ícone de sol/lua); a escolha fica salva no navegador e, na primeira visita, segue a preferência do seu sistema.
+A barra lateral (ou a barra superior, em telas pequenas) dá acesso aos módulos principais: **Dashboard**, **APIs Fluig**, **Webservices SOAP**, **Histórico**, **Configurações** e **Ajuda**. Construtor, API Tester, Laboratório SOAP, Assistente IA e Diagnóstico ficam **embutidos no detalhe de cada API** (em **Catálogo**), que é o lugar onde você vê, testa, gera código, pergunta ao assistente e diagnostica sem trocar de tela. O botão **Sair** fica no canto superior direito. No desktop dá para recolher a barra lateral (atalho **Ctrl/⌘ + B**). No cabeçalho também há o botão de **tema claro/escuro** (ícone de sol/lua); a escolha fica salva no navegador e, na primeira visita, segue a preferência do seu sistema.
 `,
   },
   {
@@ -418,30 +418,37 @@ O resultado é salvo no **armazenamento da sessão do navegador**: se você nave
     title: "Monitoramento do ambiente",
     summary: "Ver a saúde de um ambiente Fluig (memória, disco, logs, pools, banco e artefatos) com alertas.",
     body: md`
-O **Monitoramento** mostra a situação de um ambiente Fluig a partir do relatório de estatísticas do próprio Fluig. A consulta é **somente leitura**.
+O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, sem poluição: abas por assunto e alertas ordenados por severidade. Todas as consultas são **somente leitura**.
 
 ### Requisitos
 
-- Um ambiente **ativo** com autenticação **Basic** (usuário e senha) em **Configurações**. O relatório do Fluig só responde com a **sessão do portal**; por isso o app entra com o usuário e a senha do ambiente. OAuth e token não funcionam nesse endpoint e esses ambientes não aparecem na lista.
-- O usuário precisa ser **administrador** do Fluig. Sem permissão, o app informa que o usuário não pode ver o monitoramento.
+- Um ambiente **ativo** com autenticação **Basic** (usuário e senha) em **Configurações**. O relatório e as licenças do Fluig só respondem com a **sessão do portal**; por isso o app entra com o usuário e a senha do ambiente. OAuth e token não funcionam nesses endpoints, e esses ambientes não aparecem na lista.
+- O usuário precisa ser **administrador** do Fluig. Sem permissão, o app informa o motivo.
 
-### O que a tela mostra
+### Abas
 
-- **Situação geral:** saudável, requer atenção ou crítica, conforme os alertas.
-- **Indicadores:** usuários conectados, tempo de serviço ativo, threads (com o pico) e o banco de dados.
-- **Alertas por regra:** heap (Old Gen) e Metaspace a partir de 80% (atenção) e 90% (crítico), pouco espaço em disco, diretório de logs muito grande, pouca memória livre no servidor, pool de conexões perto do limite, pools com estatística zerada, tamanho do banco indisponível e reinício recente.
-- **Medidores** de heap, Metaspace, memória do servidor e disco.
-- **Pools de conexão**, dados do **servidor** e do **banco**.
-- **Artefatos instalados** (aplicativos, core e sistema), com busca por nome ou md5. Útil para achar widgets e layouts customizados e comparar ambientes.
-- **Resumo para o atendimento:** texto pronto para copiar e colar.
+- **Visão geral:** situação (saudável, atenção ou crítica), KPIs com mini-gráfico e variação em relação à coleta anterior (usuários, heap, threads, latência do healthCheck) e o bloco **Precisa de atenção**, do mais grave ao menos grave. Cada alerta traz ícone e rótulo de severidade, não só cor.
+- **Recursos:** medidores de heap (Old Gen e total), Metaspace, memória do servidor e disco, mais os dados do servidor (diretório de logs, temporário, tempo ativo).
+- **Banco e pools:** produto, versão e driver do banco, e os pools de conexão. Quando todos vêm zerados, o app avisa que a estatística de pool provavelmente está desligada.
+- **Licenças:** usuários ativos, total e restantes por tenant (GET /license/api/v1/licenses). Usuários acima do total geram alerta.
+- **Artefatos:** aplicativos, core e sistema instalados, com busca por nome ou md5. Útil para achar widgets/layouts customizados e comparar ambientes.
+- **Resumo:** texto em Markdown pronto para copiar e colar no atendimento.
 
-### Atualização
+### healthCheck
 
-Use **Atualizar** ou escolha a atualização automática (30 s, 1 min ou 5 min). Se uma coleta falhar, o último resultado continua na tela junto da mensagem de erro. O app reaproveita a sessão do portal por alguns minutos, para não abrir um login novo a cada atualização.
+O app consulta **GET /healthCheck**, que não exige autenticação e responde 200 quando o Fluig está de pé. A pílula no topo mostra **Online** ou **Fora do ar** com o código HTTP e a latência. Latência acima de 2 s vira alerta.
+
+### Alertas por regra
+
+Heap (Old Gen) e Metaspace a partir de 80% (atenção) e 90% (crítico); pouco espaço em disco; diretório de logs muito grande; pouca memória livre no servidor; pool de conexões perto do limite; pools com estatística zerada; tamanho do banco indisponível; usuários acima das licenças; healthCheck fora do ar ou lento; reinício recente.
+
+### Atualização e compartilhamento
+
+Use **Atualizar** ou a atualização automática (30 s, 1 min ou 5 min). Se uma coleta falhar, o último resultado continua na tela junto do erro. O ambiente e a aba escolhidos ficam na **URL**, então você pode compartilhar o link da tela. O app reaproveita a sessão do portal por alguns minutos para não abrir um login novo a cada atualização.
 
 ### Limites
 
-Os alertas são fatos observados no relatório, não diagnóstico de causa. Quando os pools aparecem zerados, em geral a estatística de pool está desligada no datasource, e não que o pool esteja ocioso. Para investigar a causa de uma queda ou lentidão, use a tela **Logs e Configurações**.
+Os alertas são fatos observados no relatório, não diagnóstico de causa. Para investigar a causa de uma queda ou lentidão, use **Logs e Configurações**.
 `,
   },
   {

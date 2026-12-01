@@ -10,7 +10,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default function DashboardPage() {
-  const modules = NAV_ITEMS.filter((item) => item.href !== "/dashboard");
+  const modules = NAV_ITEMS.filter((item) => item.href !== "/dashboard" && !item.advanced);
 
   return (
     <div className="space-y-8">

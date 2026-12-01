@@ -126,6 +126,54 @@ describe("monitoramento: limiares", () => {
   });
 });
 
+describe("monitoramento: licenças e healthCheck", () => {
+  // Resposta real de /license/api/v1/licenses no 200qa.
+  const LICENSE = { items: [{ tenantId: 1, activeUsers: 109, totalLicenses: 0, remainingLicenses: -109 }], hasNext: false };
+
+  test("usuários ativos sem licença geram alerta médio", () => {
+    const snap = analyzeReport({}, NOW, { license: LICENSE });
+    assert.equal(snap.licenses.length, 1);
+    assert.equal(snap.licenses[0].activeUsers, 109);
+    const a = snap.alerts.find((x) => x.id === "license-over-1");
+    assert.equal(a?.severity, "media");
+    assert.match(a?.detail ?? "", /nenhuma licença cadastrada/);
+  });
+
+  test("excedente de licenças informa o tamanho do excesso", () => {
+    const snap = analyzeReport({}, NOW, {
+      license: { items: [{ tenantId: 1, activeUsers: 120, totalLicenses: 100, remainingLicenses: -20 }] },
+    });
+    assert.match(snap.alerts.find((x) => x.id === "license-over-1")?.detail ?? "", /excedente de 20/);
+  });
+
+  test("poucas licenças restantes é alerta baixo; folga normal não alerta", () => {
+    const low = analyzeReport({}, NOW, { license: { items: [{ tenantId: 1, activeUsers: 95, totalLicenses: 100, remainingLicenses: 5 }] } });
+    assert.equal(low.alerts.find((x) => x.id === "license-low-1")?.severity, "baixa");
+    const ok = analyzeReport({}, NOW, { license: { items: [{ tenantId: 1, activeUsers: 10, totalLicenses: 100, remainingLicenses: 90 }] } });
+    assert.equal(ok.alerts.length, 0);
+  });
+
+  test("licença indisponível guarda o motivo e não gera alerta", () => {
+    const snap = analyzeReport({}, NOW, { licenseError: "sem permissão" });
+    assert.equal(snap.licenseError, "sem permissão");
+    assert.deepEqual(snap.licenses, []);
+  });
+
+  test("healthCheck fora do ar é alerta alto e deixa o status crítico", () => {
+    const snap = analyzeReport({}, NOW, { health: { ok: false, status: 503, durationMs: 40 } });
+    assert.equal(snap.alerts.find((x) => x.id === "health-down")?.severity, "alta");
+    assert.equal(snap.status, "critico");
+  });
+
+  test("healthCheck lento é alerta baixo; rápido não alerta", () => {
+    const slow = analyzeReport({}, NOW, { health: { ok: true, status: 200, durationMs: 3500 } });
+    assert.equal(slow.alerts.find((x) => x.id === "health-slow")?.severity, "baixa");
+    const fast = analyzeReport({}, NOW, { health: { ok: true, status: 200, durationMs: 120 } });
+    assert.equal(fast.alerts.length, 0);
+    assert.equal(fast.health?.ok, true);
+  });
+});
+
 describe("monitoramento: robustez", () => {
   test("relatório vazio não quebra e fica saudável", () => {
     const snap = analyzeReport({}, NOW);

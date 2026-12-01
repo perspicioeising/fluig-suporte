@@ -41,6 +41,26 @@ export type MonitoringAlert = {
 
 export type MonitoringStatus = "ok" | "atencao" | "critico";
 
+/** Resultado do GET /healthCheck (liveness; o Fluig responde 200 com corpo vazio quando está de pé). */
+export type HealthProbe = { ok: boolean; status: number | null; durationMs: number; error?: string };
+
+/** Uma linha de /license/api/v1/licenses (por tenant). */
+export type LicenseItem = {
+  tenantId: number | null;
+  activeUsers: number | null;
+  total: number | null;
+  remaining: number | null;
+};
+
+/** Dados opcionais coletados junto do relatório. */
+export type ReportExtras = {
+  /** JSON bruto de /license/api/v1/licenses, quando disponível. */
+  license?: unknown;
+  /** Motivo de a licença não ter sido lida (ex.: sem permissão). */
+  licenseError?: string | null;
+  health?: HealthProbe | null;
+};
+
 export type MonitoringSnapshot = {
   /** epoch ms da coleta. */
   collectedAt: number;
@@ -72,6 +92,9 @@ export type MonitoringSnapshot = {
   /** true quando todos os pools vieram zerados (estatística de pool provavelmente desligada). */
   poolStatsOff: boolean;
   artifacts: { apps: Artifact[]; core: Artifact[]; system: Artifact[] };
+  licenses: LicenseItem[];
+  licenseError: string | null;
+  health: HealthProbe | null;
 };
 
 /* ------------------------------ leitura tolerante ------------------------------ */
@@ -117,6 +140,21 @@ function memoryRegion(detailed: Obj, match: RegExp): { used: number | null; max:
   return null;
 }
 
+/** Lê /license/api/v1/licenses ({ items: [...] }); formato fora do esperado vira lista vazia. */
+function readLicenses(raw: unknown): LicenseItem[] {
+  const items = obj(raw).items;
+  if (!Array.isArray(items)) return [];
+  return items.map((it) => {
+    const o = obj(it);
+    return {
+      tenantId: num(o.tenantId),
+      activeUsers: num(o.activeUsers),
+      total: num(o.totalLicenses),
+      remaining: num(o.remainingLicenses),
+    };
+  });
+}
+
 /* ---------------------------------- limiares ---------------------------------- */
 
 const MEM_WARN_PCT = 80;
@@ -128,6 +166,7 @@ const POOL_WARN_PCT = 70;
 const POOL_HIGH_PCT = 90;
 const LOG_DIR_WARN_BYTES = 20 * 1024 ** 3;
 const RECENT_RESTART_MS = 30 * 60_000;
+const HEALTH_SLOW_MS = 2000;
 
 const RANK: Record<Severity, number> = { alta: 0, media: 1, baixa: 2 };
 
@@ -135,7 +174,7 @@ const RANK: Record<Severity, number> = { alta: 0, media: 1, baixa: 2 };
  * Interpreta o relatório. `now` é injetável para testes determinísticos.
  * Lança só se o JSON não for um objeto (nesse caso a resposta não é o relatório).
  */
-export function analyzeReport(raw: unknown, now: number = Date.now()): MonitoringSnapshot {
+export function analyzeReport(raw: unknown, now: number = Date.now(), extras: ReportExtras = {}): MonitoringSnapshot {
   const root = ReportSchema.parse(raw);
   const alerts: MonitoringAlert[] = [];
   const add = (a: MonitoringAlert) => alerts.push(a);
@@ -294,6 +333,50 @@ export function analyzeReport(raw: unknown, now: number = Date.now()): Monitorin
     });
   }
 
+  /* licenças */
+  const licenses = readLicenses(extras.license);
+  for (const l of licenses) {
+    if (l.total === null || l.remaining === null) continue;
+    const who = licenses.length > 1 && l.tenantId !== null ? ` (tenant ${l.tenantId})` : "";
+    if (l.remaining < 0) {
+      add({
+        id: `license-over-${l.tenantId ?? 0}`,
+        severity: "media",
+        title: `Usuários ativos acima das licenças${who}`,
+        detail: l.total === 0
+          ? `${formatInt(l.activeUsers ?? 0)} usuários ativos e nenhuma licença cadastrada (total 0). Em ambiente de produção isso indica licenciamento não aplicado; em QA/desenvolvimento costuma ser esperado.`
+          : `${formatInt(l.activeUsers ?? 0)} usuários ativos para ${formatInt(l.total)} licenças (excedente de ${formatInt(-l.remaining)}).`,
+      });
+    } else if (l.total > 0 && l.remaining / l.total < 0.1) {
+      add({
+        id: `license-low-${l.tenantId ?? 0}`,
+        severity: "baixa",
+        title: `Poucas licenças restantes${who}`,
+        detail: `Restam ${formatInt(l.remaining)} de ${formatInt(l.total)} licenças (${formatPct((l.remaining / l.total) * 100)}).`,
+      });
+    }
+  }
+
+  /* healthCheck */
+  const health = extras.health ?? null;
+  if (health && !health.ok) {
+    add({
+      id: "health-down",
+      severity: "alta",
+      title: "healthCheck não respondeu como saudável",
+      detail: health.status !== null
+        ? `GET /healthCheck retornou HTTP ${health.status}. O serviço pode estar subindo, parado ou sob falha.`
+        : `GET /healthCheck falhou${health.error ? `: ${health.error}` : ""}.`,
+    });
+  } else if (health && health.durationMs > HEALTH_SLOW_MS) {
+    add({
+      id: "health-slow",
+      severity: "baixa",
+      title: `healthCheck lento (${formatInt(health.durationMs)} ms)`,
+      detail: "O serviço respondeu, mas devagar. Pode indicar carga alta ou latência de rede até o ambiente.",
+    });
+  }
+
   alerts.sort((a, b) => RANK[a.severity] - RANK[b.severity]);
   const status: MonitoringStatus = alerts.some((a) => a.severity === "alta")
     ? "critico"
@@ -339,6 +422,9 @@ export function analyzeReport(raw: unknown, now: number = Date.now()): Monitorin
       core: artifactList(root.ARTIFACTS_CORE_DIR),
       system: artifactList(root.ARTIFACTS_SYSTEM_DIR),
     },
+    licenses,
+    licenseError: extras.licenseError ?? null,
+    health,
   };
 }
 
@@ -382,6 +468,12 @@ export function buildMonitoringSummary(snapshot: MonitoringSnapshot, environment
     for (const p of s.pools) {
       L.push(`- **${p.name}:** min ${p.minPoolSize ?? "?"} / max ${p.maxPoolSize ?? "?"}, ativas ${p.active ?? "?"}, pico ${p.maxUsed ?? "?"}`);
     }
+  }
+
+  if (s.health) L.push(`\n## healthCheck\n- ${s.health.ok ? "Respondeu OK" : "Falhou"}${s.health.status !== null ? ` (HTTP ${s.health.status})` : ""} em ${formatInt(s.health.durationMs)} ms`);
+  if (s.licenses.length > 0) {
+    L.push("\n## Licenças");
+    for (const l of s.licenses) L.push(`- Tenant ${l.tenantId ?? "?"}: ${l.activeUsers ?? "?"} usuários ativos, total ${l.total ?? "?"}, restantes ${l.remaining ?? "?"}`);
   }
 
   const total = s.artifacts.apps.length + s.artifacts.core.length + s.artifacts.system.length;
