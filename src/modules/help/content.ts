@@ -428,7 +428,7 @@ Na barra acima das abas, **Copiar relatório** e **Baixar .md** geram o relatór
 Envie os arquivos de configuração (processados **no navegador**, senhas mascaradas). O app mostra JVM (-Xms/-Xmx/Metaspace), datasources e os **achados da validação** (memória acima da RAM, pool invertido, logger suprimido...), cada achado também com a página oficial correspondente quando existe. Informe a **versão do Fluig** e a **RAM da máquina** para checagens adicionais.
 
 ### Aba Diagnóstico
-
+Reúne os achados do log e das configurações e mostra as **correlações** (ex.: falha de banco no log × datasource na config). Abaixo, o **Relatório técnico** pronto para copiar (ambiente, achados e correlações), em visão formatada ou Markdown, sem log bruto nem credenciais. Para conversar com a IA sobre o log, use o botão **Perguntar à IA** no topo.
 Reúne os achados do log e das configurações, mostra as **correlações** (ex.: falha de banco no log × datasource na config) e permite rodar o **Diagnóstico com IA** sobre esse pacote de evidências — que cita a página oficial que sustenta cada causa. Ao final, um **Relatório técnico** pronto para copiar (ambiente, achados, correlações e o diagnóstico), sem log bruto nem credenciais.
 
 ### A análise fica guardada enquanto a aba está aberta
