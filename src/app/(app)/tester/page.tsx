@@ -12,13 +12,6 @@ type RawSearchParams = Record<string, string | string[] | undefined>;
 export default function TesterPage({ searchParams }: PageProps<"/tester">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Execute requisições contra seus ambientes Fluig. As credenciais do
-          ambiente são aplicadas no servidor e as chamadas são somente leitura
-          por padrão.
-        </p>
-      </div>
 
       <Suspense
         fallback={

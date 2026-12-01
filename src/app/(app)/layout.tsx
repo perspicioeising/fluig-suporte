@@ -10,7 +10,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-dvh flex-1">
       <a
         href="#conteudo"
-        className="sr-only z-[60] rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-[60] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Pular para o conteúdo
       </a>
@@ -34,7 +34,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense
           fallback={
             <>
-              <div aria-hidden className="h-14 shrink-0" />
+              <div aria-hidden className="h-16 shrink-0" />
               <div className="@container/main flex-1 px-4 py-5 md:px-6 md:py-6">
                 <LoadingState />
               </div>

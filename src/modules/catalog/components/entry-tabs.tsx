@@ -72,7 +72,7 @@ export function EntryTabs({
           aria-expanded={assistOpen}
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-[0.98]",
-            assistOpen ? "bg-surface-2 text-foreground" : "bg-accent text-accent-foreground hover:opacity-90",
+            assistOpen ? "bg-surface-2 text-foreground" : "bg-primary text-primary-foreground hover:opacity-90",
           )}
         >
           <MessageSquareText className="size-4" aria-hidden />

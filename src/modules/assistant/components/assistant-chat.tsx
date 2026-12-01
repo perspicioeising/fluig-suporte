@@ -199,7 +199,7 @@ export function AssistantChat({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
               >
                 <Send className="size-4" aria-hidden />
                 Enviar

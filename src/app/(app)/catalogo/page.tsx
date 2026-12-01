@@ -8,12 +8,6 @@ export const metadata: Metadata = { title: "APIs Fluig" };
 export default function CatalogPage({ searchParams }: PageProps<"/catalogo">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Catálogo de APIs REST, Webservices SOAP e métodos do SDK, com base na
-          documentação oficial.
-        </p>
-      </div>
 
       <Suspense
         fallback={

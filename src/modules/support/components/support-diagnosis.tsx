@@ -130,7 +130,7 @@ function ReportCard({ markdown }: { markdown: string }) {
             type="button"
             aria-pressed={raw === o.id}
             onClick={() => setRaw(o.id)}
-            className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground")}
+            className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground")}
           >
             {o.label}
           </button>

@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <button
           type="submit"
           disabled={pending}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-[15px] font-medium text-accent-foreground shadow-sm transition active:scale-[0.99] hover:opacity-90 disabled:opacity-60"
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition active:scale-[0.99] hover:opacity-90 disabled:opacity-60"
         >
           {pending ? (
             <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />

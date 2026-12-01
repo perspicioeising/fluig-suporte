@@ -16,23 +16,27 @@
  *  - semânticas: success / warning / danger (severidades), secondary (links)
  */
 :root {
-  --background: #170b24;
-  --surface: #221236;
-  --surface-2: #2d1a46;
+  /* Escuro: fundo quase preto com toque de roxo; cartões levemente elevados. */
+  --background: #0f0a17;
+  --surface: #181121;
+  --surface-2: #221a2e;
   /* Linhas discretas: separam sem desenhar caixas por toda parte. */
-  --border: #32204a;
-  --foreground: #f7f5fa;
-  --muted: #b9adcc;
-  --accent: #00dbff;
-  --accent-foreground: #1d0e2d;
+  --border: #2c2339;
+  --foreground: #f4f1f8;
+  --muted: #a79bb8;
+  /* Destaque (links, foco, indicadores) em ciano; ação (botões) no roxo da marca. */
+  --accent: #3fd8f5;
+  --accent-foreground: #0f0a17;
+  --primary: #8c4bbf;
+  --primary-foreground: #ffffff;
   --secondary: #ee6aa8;
   --success: #3ecf8e;
   --warning: #ffd464;
   --danger: #ff6b6b;
 
-  --chrome: #150a22;
-  --chrome-2: #26143d;
-  --chrome-border: #35204f;
+  --chrome: #0b0712;
+  --chrome-2: #1a1226;
+  --chrome-border: #241a31;
   --chrome-foreground: #f5f5f5;
   --chrome-muted: #b5a7cb;
   --chrome-accent: #00dbff;
@@ -49,6 +53,8 @@
   --muted: #564a67;
   --accent: #753399;
   --accent-foreground: #ffffff;
+  --primary: #753399;
+  --primary-foreground: #ffffff;
   --secondary: #b92f72;
   --success: #12805a;
   --warning: #8a5a00;
@@ -111,6 +117,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-success: var(--success);
   --color-warning: var(--warning);

@@ -35,7 +35,7 @@ export function UserMenu({ email }: { email: string }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Conta: ${email}`}
-        className="grid size-8 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground transition hover:opacity-90"
+        className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition hover:opacity-90"
       >
         {initial}
       </button>

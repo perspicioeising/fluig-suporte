@@ -245,7 +245,7 @@ export function TesterWorkspace({
               <button
                 type="submit"
                 disabled={loading || !envId || writeBlocked || unresolved.length > 0}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
               >
                 {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
                 Enviar
@@ -307,7 +307,7 @@ export function TesterWorkspace({
                 Não salve tokens ou senhas em headers: as credenciais do ambiente já são aplicadas automaticamente.
               </p>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => void save()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90">
+                <button type="button" onClick={() => void save()} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">
                   Salvar na coleção
                 </button>
                 {saveMessage && (

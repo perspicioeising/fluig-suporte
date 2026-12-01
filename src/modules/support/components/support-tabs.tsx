@@ -163,7 +163,7 @@ export function SupportTabs() {
               <button
                 type="button"
                 onClick={() => setChatOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
               >
                 <Sparkles className="size-4" aria-hidden />
                 Perguntar à IA

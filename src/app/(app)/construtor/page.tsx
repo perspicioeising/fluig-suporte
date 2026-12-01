@@ -20,12 +20,6 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default function BuilderPage({ searchParams }: PageProps<"/construtor">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Escolha uma API, um serviço SOAP ou um método do SDK e gere exemplos em cURL, JavaScript, Java, JSON e XML.
-          O código usa apenas o que consta na documentação oficial; o que não é documentado fica como marcador.
-        </p>
-      </div>
 
       <Suspense
         fallback={

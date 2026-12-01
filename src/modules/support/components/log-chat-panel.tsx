@@ -203,7 +203,7 @@ export function LogChatPanel({
                         type="button"
                         onClick={() => void chat.retry(pkg)}
                         disabled={chat.running}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
                       >
                         <RotateCcw className="size-3.5" aria-hidden />
                         Tentar novamente
@@ -347,7 +347,7 @@ export function LogChatPanel({
               type="submit"
               disabled={!draft.trim()}
               aria-label="Enviar pergunta"
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground transition active:scale-95 hover:opacity-90 disabled:opacity-50"
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition active:scale-95 hover:opacity-90 disabled:opacity-50"
             >
               <ArrowUp className="size-4" aria-hidden />
             </button>

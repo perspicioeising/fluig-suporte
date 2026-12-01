@@ -119,7 +119,7 @@ export function ConfigValidator({
           Processados no seu navegador — <strong>não são enviados</strong> a nenhum servidor. Senhas de datasource são
           mascaradas automaticamente. Pode selecionar vários.
         </p>
-        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
+        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
           <Upload className="size-4" aria-hidden />
           Selecionar arquivos
           <input

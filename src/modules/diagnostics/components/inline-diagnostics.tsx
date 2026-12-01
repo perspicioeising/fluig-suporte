@@ -72,7 +72,7 @@ export function InlineDiagnostics({
             <button
               type="submit"
               disabled={errorText.trim().length < 10}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
             >
               <Stethoscope className="size-4" aria-hidden />
               Diagnosticar

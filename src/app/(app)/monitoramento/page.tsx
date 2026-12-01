@@ -22,12 +22,6 @@ const SearchSchema = z.object({
 export default function MonitoringPage({ searchParams }: PageProps<"/monitoramento">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Saúde, recursos, banco, licenças e artefatos do Fluig em um só lugar, com alertas por severidade. As consultas
-          são somente leitura e usam o usuário e a senha do ambiente (autenticação Basic) com perfil de administrador.
-        </p>
-      </div>
 
       <Suspense fallback={<Skeleton className="h-16 rounded-xl" />}>
         <MonitoringContent searchParams={searchParams} />
@@ -53,7 +47,7 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
         </p>
         <Link
           href="/ambientes"
-          className="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+          className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
         >
           Ir para Ambientes
         </Link>

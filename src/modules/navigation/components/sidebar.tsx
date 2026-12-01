@@ -147,7 +147,7 @@ export function Sidebar() {
         )}
       >
         {/* Marca */}
-        <div className="flex h-14 shrink-0 items-center gap-2.5 px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
+        <div className="flex h-16 shrink-0 items-center gap-2.5 px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#753399] text-white shadow-sm shadow-black/30">
             <Radar className="size-4.5" aria-hidden />
           </span>

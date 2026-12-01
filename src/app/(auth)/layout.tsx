@@ -21,14 +21,15 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             backgroundSize: "44px 44px",
           }}
         />
-        <div className="relative flex items-center gap-2.5 p-10">
+        <div className="absolute top-0 left-0 flex items-center gap-2.5 p-10">
           <span className="grid size-9 place-items-center rounded-xl bg-white/10 text-chrome-accent">
             <Radar className="size-5" aria-hidden />
           </span>
           <span className="text-lg font-semibold tracking-tight">{APP_NAME}</span>
         </div>
 
-        <div className="relative flex flex-1 flex-col justify-center gap-10 px-10 pb-10">
+        {/* Bloco central alinhado ao centro da tela, na mesma altura do formulário */}
+        <div className="relative flex flex-1 flex-col justify-center gap-10 px-10 py-28">
           <div className="max-w-md space-y-3">
             <h2 className="text-4xl leading-[1.1] font-semibold tracking-tight">Do alerta à causa, num lugar só.</h2>
             <p className="text-base text-chrome-muted">
@@ -37,7 +38,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           </div>
 
           {/* Prévia ilustrativa do produto */}
-          <div aria-hidden className="relative h-72 max-w-xl select-none">
+          <div aria-hidden className="relative h-64 max-w-xl select-none">
             <div className="absolute top-0 left-0 w-72 rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 backdrop-blur animate-fade-in">
               <div className="flex items-center gap-2 text-sm">
                 <CircleCheck className="size-4 text-emerald-400" />
@@ -87,13 +88,13 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           </div>
         </div>
 
-        <p className="relative flex items-center gap-2 px-10 pb-8 text-xs text-chrome-muted">
+        <p className="absolute bottom-0 left-0 flex items-center gap-2 px-10 pb-8 text-xs text-chrome-muted">
           <ShieldCheck className="size-3.5" aria-hidden />
           Somente leitura por padrão · credenciais cifradas · logs não saem do navegador
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12 sm:px-10">
+      <section className="flex items-center justify-center px-6 py-28 sm:px-10">
         <div className="w-full max-w-[22rem]">
           <div className="mb-10 flex items-center gap-2.5 lg:hidden">
             <span className="grid size-9 place-items-center rounded-xl bg-[#753399] text-white">

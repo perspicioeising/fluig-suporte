@@ -82,6 +82,6 @@ export function FormMessage({ ok, message }: { ok?: boolean; message?: string })
 }
 
 export const primaryButton =
-  "rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60";
+  "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60";
 export const secondaryButton =
   "rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70 disabled:opacity-60";

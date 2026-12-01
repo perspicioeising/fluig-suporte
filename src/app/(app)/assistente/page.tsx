@@ -12,12 +12,6 @@ type RawSearchParams = Record<string, string | string[] | undefined>;
 export default function AssistantPage({ searchParams }: PageProps<"/assistente">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Perguntas sobre APIs REST, Webservices SOAP e SDK do Fluig, com respostas fundamentadas na documentação
-          oficial e fontes citadas.
-        </p>
-      </div>
 
       <Suspense
         fallback={

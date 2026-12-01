@@ -24,7 +24,6 @@ const ACTIONS = [
 export default function HomePage() {
   return (
     <div className="space-y-8">
-      <p className="text-sm text-muted">Comece pelo que precisa de atenção ou escolha uma investigação.</p>
 
       <div className="grid gap-3 @2xl/main:grid-cols-3">
         {ACTIONS.map(({ href, icon: Icon, title, text }) => (

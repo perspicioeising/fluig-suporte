@@ -22,12 +22,6 @@ export default function HelpPage() {
 
   return (
     <div className="space-y-8" id="topo">
-      <header className="space-y-2">
-        <p className="max-w-3xl text-sm text-muted">
-          Guia completo do Fluig Radar: como configurar ambientes, usar cada módulo, interpretar
-          resultados e resolver problemas. Use o índice para ir direto ao assunto.
-        </p>
-      </header>
 
       <nav aria-label="Atalhos rápidos">
         <ul className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-5">

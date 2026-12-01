@@ -292,7 +292,7 @@ function DetailPanel({
         <button
           type="button"
           onClick={() => void copy("ticket")}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
         >
           {copied === "ticket" ? <Check className="size-3.5" aria-hidden /> : <ClipboardList className="size-3.5" aria-hidden />}
           {copied === "ticket" ? "Copiado" : "Copiar para ticket"}
@@ -601,7 +601,7 @@ export function EventsExplorer({
               onClick={() => setGrouped(id)}
               className={cn(
                 "inline-flex items-center gap-1 rounded px-2 py-1 transition-colors",
-                grouped === id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground",
+                grouped === id ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground",
               )}
             >
               <Icon className="size-3.5" aria-hidden />
@@ -636,7 +636,7 @@ export function EventsExplorer({
               onClick={() => setMode(m)}
               className={cn(
                 "rounded px-2.5 py-1 capitalize transition-colors",
-                mode === m ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground",
+                mode === m ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground",
               )}
             >
               {m} <span className="tabular-nums opacity-70">{countOf(m)}</span>

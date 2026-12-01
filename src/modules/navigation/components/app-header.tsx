@@ -29,7 +29,10 @@ function PageTitle() {
           <span aria-current="page" className="truncate font-medium">Detalhe</span>
         </>
       ) : (
-        <h1 aria-current="page" className="truncate text-base font-semibold">{item.label}</h1>
+        <div className="min-w-0">
+          <h1 aria-current="page" className="truncate text-[15px] leading-tight font-semibold">{item.label}</h1>
+          <p className="hidden truncate text-xs leading-tight text-muted md:block">{item.description}</p>
+        </div>
       )}
     </nav>
   );
@@ -43,7 +46,7 @@ export function AppHeader({ email }: { email: string }) {
   const { mobileOpen } = useSidebarState();
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 bg-background/75 px-4 backdrop-blur-md backdrop-saturate-150 md:px-6">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-background/80 px-4 backdrop-blur-md backdrop-saturate-150 md:px-6">
       <button
         type="button"
         onClick={toggleMobileOpen}

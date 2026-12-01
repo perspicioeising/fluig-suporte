@@ -183,7 +183,7 @@ export function MonitoringDashboard({
           type="button"
           onClick={() => load(envId)}
           disabled={pending || !envId}
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
         >
           <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
           {pending ? "Coletando..." : "Atualizar"}
@@ -297,7 +297,7 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={cn("rounded px-2.5 py-1 transition-colors", value === o.id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground")}
+          className={cn("rounded px-2.5 py-1 transition-colors", value === o.id ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground")}
         >
           {o.label}
         </button>

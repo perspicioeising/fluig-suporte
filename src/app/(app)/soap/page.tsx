@@ -12,13 +12,6 @@ type RawSearchParams = Record<string, string | string[] | undefined>;
 export default function SoapPage({ searchParams }: PageProps<"/soap">) {
   return (
     <section className="space-y-6">
-      <div>
-        <p className="max-w-3xl text-sm text-muted">
-          Importe WSDLs, explore operações e parâmetros, gere envelopes e teste
-          chamadas. Operações que não são consultas só rodam em ambientes com
-          escrita liberada.
-        </p>
-      </div>
 
       <Suspense
         fallback={

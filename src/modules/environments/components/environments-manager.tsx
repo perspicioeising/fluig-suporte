@@ -63,7 +63,7 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
   const usedAuth = AUTH_TYPES.filter((t) => environments.some((e) => e.auth_type === t));
 
   const chip = (active: boolean) =>
-    cn("rounded-full px-3 py-1 text-xs transition-colors", active ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted hover:text-foreground");
+    cn("rounded-full px-3 py-1 text-xs transition-colors", active ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted hover:text-foreground");
 
   return (
     <div className="space-y-4">
@@ -82,7 +82,7 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
         <button
           type="button"
           onClick={() => setDrawer({ kind: "novo" })}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
         >
           <Plus className="size-4" aria-hidden />
           Novo ambiente
@@ -122,7 +122,7 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
             Cadastre o primeiro ambiente Fluig para testar APIs, importar WSDLs e monitorar.
           </p>
-          <button type="button" onClick={() => setDrawer({ kind: "novo" })} className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+          <button type="button" onClick={() => setDrawer({ kind: "novo" })} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
             Cadastrar ambiente
           </button>
         </div>
