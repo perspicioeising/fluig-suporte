@@ -16,11 +16,14 @@ type Phase = "idle" | "reading" | "done" | "error";
  */
 export function LogAnalyzer({
   onResult,
+  onFile,
   initialResult = null,
   focus = null,
   search = null,
 }: {
   onResult?: (r: AnalysisResult | null) => void;
+  /** Arquivo em análise (para outras abas lerem o log, ex.: DevTools). */
+  onFile?: (f: File | null) => void;
   /** Resultado restaurado (sessionStorage) para reexibir ao voltar à tela. */
   initialResult?: AnalysisResult | null;
   /** Pedido para abrir um evento por linha no explorador (citações da IA). */
@@ -44,6 +47,7 @@ export function LogAnalyzer({
     setError(null);
     setProgress({ bytesRead: 0, total: file.size });
     setFile(file);
+    onFile?.(file);
     const controller = new AbortController();
     abortRef.current = controller;
     const t0 = performance.now();

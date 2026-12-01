@@ -40,6 +40,17 @@ function epochOf(y: string, mo: string, d: string, h: string, mi: string, s: str
   return Date.UTC(+y, +mo - 1, +d, +h, +mi, +s, +ms);
 }
 
+/** Cabeçalho de uma linha de log (data, nível), ou null se a linha é continuação. */
+export function parseLogHead(line: string): { timestamp: string; epochMs: number; level: LogLevel } | null {
+  const m = HEAD.exec(line);
+  if (!m) return null;
+  return {
+    timestamp: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
+    epochMs: epochOf(m[1], m[2], m[3], m[4], m[5], m[6], m[7]),
+    level: toLevel(m[8]),
+  };
+}
+
 export type ParseResult = {
   events: LogEvent[];
   /** Linhas de continuação antes do primeiro evento (arquivo começando no meio). */

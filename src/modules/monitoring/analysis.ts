@@ -300,6 +300,21 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
     });
   }
 
+  /* pico da JVM: o heap pode ter chegado perto do limite entre uma coleta e outra */
+  const oldGenGauge = gauges.find((g) => g.id === "old-gen");
+  if (oldGenGauge?.peak && oldGenGauge.pct < MEM_HIGH_PCT) {
+    const peakPct = (oldGenGauge.peak / oldGenGauge.max) * 100;
+    if (peakPct >= MEM_HIGH_PCT) {
+      const up = num(runtime.uptime);
+      add({
+        id: "mem-old-gen-peak",
+        severity: "media",
+        title: `Old Gen já chegou a ${formatPct(peakPct)} desde que o Fluig subiu`,
+        detail: `Pico de ${formatBytes(oldGenGauge.peak)} de ${formatBytes(oldGenGauge.max)}${up !== null ? ` (Fluig no ar há ${formatUptime(up)})` : ""}; agora está em ${formatPct(oldGenGauge.pct)}. Houve pressão de memória fora das coletas: veja a Linha do tempo e o server.log do período.`,
+      });
+    }
+  }
+
   /* memória do servidor */
   if (memTotal !== null && memFree !== null && memTotal > 0) {
     const freePct = (memFree / memTotal) * 100;

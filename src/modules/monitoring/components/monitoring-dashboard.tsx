@@ -14,6 +14,7 @@ import { ArtifactsPanel } from "./artifacts-panel";
 import { ServicesPanel } from "./services-panel";
 import { TrendPanel } from "./trend-panel";
 import { TimelinePanel } from "./timeline-panel";
+import { ScheduleSelect } from "./schedule-select";
 import type { TrendResult } from "../history";
 import {
   AttentionPanel,
@@ -172,13 +173,15 @@ export function MonitoringDashboard({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="mon-auto" className="block text-xs font-medium text-muted">Atualização</label>
+          <label htmlFor="mon-auto" className="block text-xs font-medium text-muted" title="Só enquanto esta tela está aberta">Atualizar a tela</label>
           <select id="mon-auto" value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={field}>
             {AUTO_OPTIONS.map((o) => (
               <option key={o.seconds} value={o.seconds}>{o.label}</option>
             ))}
           </select>
         </div>
+
+        <ScheduleSelect environmentId={envId} />
 
         <button
           type="button"

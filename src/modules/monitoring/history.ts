@@ -5,11 +5,14 @@ import { pointFromSnapshot, type TrendPoint } from "./trend";
 
 /** Coletas manuais mais próximas que isso não são gravadas (a atualização automática roda a cada 30 s). */
 const MIN_INTERVAL_MS = 15 * 60_000;
+/** A coleta agendada roda a cada 15 min: uns segundos de diferença não podem impedir a gravação. */
+const MIN_INTERVAL_SCHEDULED_MS = 10 * 60_000;
 const HISTORY_DAYS = 30;
 /** De hora em hora por 30 dias dá ~720 coletas; sobra espaço para as manuais. */
 const MAX_POINTS = 1000;
 
-export type TrendResult = { available: true; points: TrendPoint[] } | { available: false; reason: string };
+/** `previous`: última coleta guardada antes desta (null se é a primeira). */
+export type TrendResult = { available: true; points: TrendPoint[]; previous?: TrendPoint | null } | { available: false; reason: string };
 
 /** Tabela ausente (migration 0008 não aplicada): o resto do Monitoramento continua funcionando. */
 function isMissingTable(error: { code?: string; message?: string } | null): boolean {
@@ -73,19 +76,16 @@ function toPoint(r: Row): TrendPoint {
   };
 }
 
-/** Grava a coleta (com intervalo mínimo por ambiente) e devolve o histórico dos últimos 30 dias. */
-export async function recordAndLoadTrend(
-  supabase: SupabaseClient,
-  env: { id: string; workspace_id: string },
-  snapshot: MonitoringSnapshot,
-  source: "manual" | "agendada" = "manual",
-): Promise<TrendResult> {
-  const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+type Loaded = { ok: true; points: TrendPoint[]; extended: boolean } | { ok: false; reason: string };
+
+/** Coletas de um ambiente desde `sinceMs`, em ordem cronológica. Degrada sem a migration 0012. */
+export async function loadTrendPoints(supabase: SupabaseClient, environmentId: string, sinceMs: number): Promise<Loaded> {
+  const since = new Date(sinceMs).toISOString();
   const query = (columns: string) =>
     supabase
       .from("monitoring_snapshots")
       .select(columns)
-      .eq("environment_id", env.id)
+      .eq("environment_id", environmentId)
       .gte("collected_at", since)
       .order("collected_at", { ascending: false })
       .limit(MAX_POINTS);
@@ -96,14 +96,27 @@ export async function recordAndLoadTrend(
     extended = false;
     ({ data, error } = await query(BASE_COLUMNS));
   }
-  if (error) return isMissingTable(error) ? { available: false, reason: MISSING } : { available: false, reason: "Não foi possível ler o histórico de métricas." };
-
+  if (error) return { ok: false, reason: isMissingTable(error) ? MISSING : "Não foi possível ler o histórico de métricas." };
   // Busca as mais recentes e devolve em ordem cronológica.
-  const points = ((data ?? []) as unknown as Row[]).map(toPoint).reverse();
+  return { ok: true, points: ((data ?? []) as unknown as Row[]).map(toPoint).reverse(), extended };
+}
+
+/** Grava a coleta (com intervalo mínimo por ambiente) e devolve o histórico dos últimos 30 dias. */
+export async function recordAndLoadTrend(
+  supabase: SupabaseClient,
+  env: { id: string; workspace_id: string },
+  snapshot: MonitoringSnapshot,
+  source: "manual" | "agendada" = "manual",
+): Promise<TrendResult> {
+  const loaded = await loadTrendPoints(supabase, env.id, Date.now() - HISTORY_DAYS * 86_400_000);
+  if (!loaded.ok) return { available: false, reason: loaded.reason };
+  const { points, extended } = loaded;
   const current = pointFromSnapshot(snapshot);
   const last = points[points.length - 1];
+  const previous = last ?? null;
 
-  if (!last || current.at - last.at >= MIN_INTERVAL_MS) {
+  const minInterval = source === "agendada" ? MIN_INTERVAL_SCHEDULED_MS : MIN_INTERVAL_MS;
+  if (!last || current.at - last.at >= minInterval) {
     const base = {
       workspace_id: env.workspace_id,
       environment_id: env.id,
@@ -139,5 +152,5 @@ export async function recordAndLoadTrend(
     // Dentro do intervalo mínimo: mostra o ponto atual sem gravar.
     points.push(current);
   }
-  return { available: true, points };
+  return { available: true, points, previous };
 }

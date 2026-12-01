@@ -16,6 +16,7 @@ import { buildReport } from "../report";
 import { PENDING_SEARCH_KEY, SEARCH_EVENT } from "@/modules/navigation/log-search-bridge";
 import { ConfigValidator } from "./config-validator";
 import { SupportDiagnosis } from "./support-diagnosis";
+import { LogSessionProvider, type LogSession } from "./log-session";
 
 import type { AnalysisTab } from "../tabs";
 
@@ -47,6 +48,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
   const [epoch, setEpoch] = useState(0);
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [logFile, setLogFile] = useState<File | null>(null);
   const [focus, setFocus] = useState<FocusRequest>(null);
   const [search, setSearch] = useState<SearchRequest>(null);
   const [exported, setExported] = useState(false);
@@ -79,6 +81,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
 
   function clearAll() {
     setLogResult(null);
+    setLogFile(null);
     setConfigs([]);
     clearAnalysis();
     chat.reset();
@@ -108,6 +111,12 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
   }, [setTab]);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
+
+  const goToLogs = useCallback(() => setTab("logs"), [setTab]);
+  const logSession: LogSession = useMemo(
+    () => ({ result: logResult, file: logFile, openLine, goToLogs }),
+    [logResult, logFile, openLine, goToLogs],
+  );
 
   function reportMarkdown() {
     return buildReport({ pkg, diagnosisMarkdown: null, diagnosisSources: [] });
@@ -194,7 +203,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
 
         {/* Mantém montado para não perder a análise já feita ao alternar. */}
         <div hidden={tab !== "logs"}>
-          <LogAnalyzer key={`log-${epoch}`} onResult={setLogResult} initialResult={restored?.logResult ?? null} focus={focus} search={search} />
+          <LogAnalyzer key={`log-${epoch}`} onResult={setLogResult} onFile={setLogFile} initialResult={restored?.logResult ?? null} focus={focus} search={search} />
         </div>
         <div hidden={tab !== "config"}>
           <ConfigValidator key={`cfg-${epoch}`} onResults={setConfigs} initialFiles={restored?.configs ?? []} />
@@ -203,7 +212,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
           <SupportDiagnosis logResult={logResult} configs={configs} />
         </div>
         {/* Só monta ao abrir: não consulta o ambiente enquanto o usuário está nos logs. */}
-        {tab === "devtools" && devtools}
+        {tab === "devtools" && <LogSessionProvider value={logSession}>{devtools}</LogSessionProvider>}
       </div>
 
       {chatOpen && logResult && <LogChatPanel chat={chat} pkg={pkg} onClose={closeChat} onOpenLine={openLine} />}

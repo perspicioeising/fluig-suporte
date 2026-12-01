@@ -474,11 +474,15 @@ No topo, um **semáforo** mostra cada ambiente Basic pela última coleta guardad
 
 ### Avisos (notificações)
 
-O **sino** no cabeçalho mostra os avisos do Monitoramento: disco a partir de 80% (crítico a 90%), previsão de disco cheio em até 15 dias, Solr ou servidor de licenças em falha e qualquer alerta de severidade alta (por exemplo, healthCheck fora do ar). O mesmo aviso não se repete por 24 horas no mesmo ambiente. Quando configurado no servidor, o aviso também vai para um espaço do **Google Chat**.
+O **sino** no cabeçalho mostra os avisos do Monitoramento: disco a partir de 80% (crítico a 90%), previsão de disco cheio em até 15 dias, Solr ou servidor de licenças em falha, **pico de memória da JVM** (Old Gen acima de 90% entre uma coleta e outra, mesmo que a coleta tenha pego um valor menor) e qualquer alerta de severidade alta (por exemplo, healthCheck fora do ar). O mesmo aviso não se repete por 24 horas no mesmo ambiente. Quando configurado no servidor, o aviso também vai para um espaço do **Google Chat**.
 
 ### Coleta automática
 
-O Supabase chama a coleta **de hora em hora** (pg_cron), para todos os ambientes Basic ativos. Assim a tendência, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. O histórico guarda 30 dias e os avisos, 90 dias.
+O Supabase chama a coleta a cada 15 minutos (pg_cron), e cada ambiente Basic ativo é coletado no intervalo escolhido em **Coleta agendada**, na barra do Monitoramento: a cada 15 min, 30 min ou de hora em hora (padrão). Só owner e admin alteram. Intervalos menores pegam picos mais curtos, com mais chamadas ao Fluig. Assim a linha do tempo, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. **Atualizar a tela** é outra coisa: só recarrega enquanto a tela está aberta. O histórico guarda 30 dias e os avisos, 90 dias.
+
+### Resumo semanal
+
+Toda segunda-feira às 08:00 (Brasília), o Google Chat recebe um resumo dos últimos 7 dias de cada ambiente: pico do heap com dia e hora, pico de memória do servidor, disco e projeção, pico de usuários, pior latência do healthCheck, reinícios do Fluig percebidos, períodos sem coleta (ambiente fora do ar ou sem acesso) e quantos avisos foram enviados.
 
 ### Resumo para o cliente e JSON
 
@@ -522,6 +526,7 @@ Digite o **número da solicitação**. O app mostra:
 - **Dicas:** por exemplo, solicitação parada em atividade de **subprocesso** só avança quando o subprocesso terminar.
 - **Campos do formulário:** agrupados (campos simples e tabelas pai-filho), com busca e o filtro **Só preenchidos** (ligado por padrão).
 - **Tarefas**, **Histórico** (movimentações e observações) e **Anexos**.
+- **No server.log:** com um log analisado na aba Logs, o botão **Procurar no log** cruza a solicitação com o arquivo: linhas que citam o número (ignorando medidas como "8642 ms") ou o código do processo, e erros e avisos a até 2 minutos de cada movimentação. Escolha o **horário do log** (o server.log não informa o fuso; a API do Fluig devolve as datas em UTC). Clique numa ocorrência para ver as linhas ao redor e use **Copiar evidências** para levar ao chamado. Se a página foi recarregada e o arquivo não está mais carregado, a busca usa só os erros guardados pela análise.
 
 Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão, sessão recusada).
 

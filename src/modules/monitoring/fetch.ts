@@ -213,7 +213,7 @@ export async function fetchMonitoringReport(environmentId: string): Promise<Moni
   }
   // Avisos (app e Google Chat). Nunca bloqueia nem derruba a coleta.
   try {
-    await notifyAlerts(env, outcome.snapshot, trend.available ? projectDiskFull(trend.points) : null);
+    await notifyAlerts(env, outcome.snapshot, trend.available ? projectDiskFull(trend.points) : null, trend.available ? trend.previous : null);
   } catch {
     /* ignora */
   }

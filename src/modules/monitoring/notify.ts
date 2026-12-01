@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { safeRequest } from "@/lib/security/ssrf";
 import type { MonitoringSnapshot } from "./analysis";
 import { alertCandidates, chatMessage, googleChatWebhook, type AlertCandidate } from "./alert-rules";
-import type { DiskProjection } from "./trend";
+import type { DiskProjection, TrendPoint } from "./trend";
 
 /** O mesmo aviso (ambiente + regra) não se repete dentro desta janela. */
 const DEDUP_MS = 24 * 3_600_000;
@@ -37,8 +37,10 @@ export async function notifyAlerts(
   env: { id: string; workspace_id: string; name: string },
   snapshot: MonitoringSnapshot,
   projection: DiskProjection | null,
+  /** Coleta guardada anterior a esta (para saber se o pico da JVM ocorreu no intervalo). */
+  previous?: TrendPoint | null,
 ): Promise<NotifyResult> {
-  const candidates = alertCandidates(snapshot, projection);
+  const candidates = alertCandidates(snapshot, projection, previous);
   if (candidates.length === 0) return { created: 0, chat: false };
 
   const admin = createAdminClient();

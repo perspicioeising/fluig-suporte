@@ -6,6 +6,7 @@ import { Panel } from "@/components/ui/panel";
 import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 import type { RequestReport } from "../request";
+import { RequestLogPanel } from "./request-log-panel";
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -161,6 +162,8 @@ export function RequestView({ report, partial, durationMs, onOpenRequest }: { re
           )}
         </Panel>
       </div>
+
+      <RequestLogPanel key={report.id} report={report} />
 
       <Panel
         title={`Formulário (${report.fields.length} campos, ${filled} preenchidos)`}
