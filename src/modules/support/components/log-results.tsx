@@ -143,8 +143,8 @@ export function LogResults({
       </div>
       {result.truncatedEvents && (
         <p className="text-xs text-muted">
-          O arquivo tem muitos erros/avisos; o detalhe exibido foi limitado aos primeiros, mas as contagens e os
-          problemas detectados consideram o arquivo inteiro.
+          O arquivo tem muitos erros/avisos: o detalhe (stack trace) guarda as primeiras e as últimas ocorrências de cada
+          padrão. As contagens, o histograma e os problemas detectados consideram o arquivo inteiro.
         </p>
       )}
 

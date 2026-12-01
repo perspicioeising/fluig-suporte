@@ -26,8 +26,12 @@ type Row = {
   line: number;
   category: string;
   message: string;
-  /** Total real (arquivo inteiro) quando agrupado; 1 no modo plano. */
+  /** Total real (arquivo inteiro, ou do período selecionado) quando agrupado; 1 no modo plano. */
   count: number;
+  /** True quando o número vem só das amostras retidas (ex.: com busca por texto). */
+  approx?: boolean;
+  /** True quando as amostras do padrão estão fora do período selecionado. */
+  outside?: boolean;
   /** Eventos retidos deste padrão (detalhe completo). */
   events: LogEvent[];
 };
@@ -373,6 +377,7 @@ export function EventsExplorer({
   file?: File | null;
 }) {
   const { keptErrorEvents: events, truncatedEvents } = result;
+  const groupBuckets = result.summary.groupBuckets;
   const { timeline, bucketMs, errorGroups } = result.summary;
 
   const [term, setTerm] = useState("");
@@ -390,6 +395,17 @@ export function EventsExplorer({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const query = term.trim().toLowerCase();
+  const termActive = query.length >= 2;
+  const bySig = useMemo(() => {
+    const m = new Map<string, LogEvent[]>();
+    for (const e of events) {
+      const sig = signatureOf(e);
+      const list = m.get(sig);
+      if (list) list.push(e);
+      else m.set(sig, [e]);
+    }
+    return m;
+  }, [events]);
   const totals = useMemo(() => new Map(errorGroups.map((g) => [g.signature, g.count])), [errorGroups]);
   const byLine = useMemo(() => new Map(events.map((e) => [e.line, e])), [events]);
 
@@ -440,10 +456,55 @@ export function EventsExplorer({
         groups.set(sig, { key: sig, level: e.level, epochMs: e.epochMs, line: e.line, category: e.category, message: e.message, count: 0, events: [e] });
       }
     }
-    return [...groups.values()]
-      .map((g) => ({ ...g, count: Math.max(g.events.length, totals.get(g.key) ?? 0) }))
-      .sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
-  }, [filtered, grouped, totals]);
+
+    // Quanto o padrão ocorreu de fato: arquivo inteiro, ou só o período selecionado (contagem exata por janela).
+    const countFor = (sig: string, retained: number): { n: number; approx: boolean } => {
+      if (termActive) return { n: retained, approx: true };
+      if (range) {
+        const gb = groupBuckets?.[sig];
+        if (!gb) return { n: retained, approx: true };
+        let n = 0;
+        for (const [start, c] of Object.entries(gb)) {
+          const t = Number(start);
+          if (t >= range[0] && t < range[1]) n += c;
+        }
+        return { n, approx: false };
+      }
+      return { n: Math.max(retained, totals.get(sig) ?? 0), approx: false };
+    };
+
+    const out: Row[] = [...groups.values()].map((g) => {
+      const c = countFor(g.key, g.events.length);
+      return { ...g, count: c.n, approx: c.approx };
+    });
+
+    // Com período selecionado, um padrão pode ter ocorrido ali sem que suas amostras (primeiras e
+    // últimas do arquivo) caiam no período: inclui com as amostras disponíveis, marcado como tal.
+    if (range && !termActive && groupBuckets) {
+      for (const g of errorGroups) {
+        if (groups.has(g.signature)) continue;
+        if (mode === "erros" && g.level !== "ERROR" && g.level !== "FATAL") continue;
+        if (mode === "avisos" && g.level !== "WARN") continue;
+        if (category && g.category !== category) continue;
+        const n = countFor(g.signature, 0).n;
+        const samples = bySig.get(g.signature);
+        if (n <= 0 || !samples || samples.length === 0) continue;
+        out.push({
+          key: g.signature,
+          level: g.level,
+          epochMs: samples[samples.length - 1].epochMs,
+          line: samples[0].line,
+          category: g.category,
+          message: samples[0].message,
+          count: n,
+          outside: true,
+          events: samples,
+        });
+      }
+    }
+
+    return out.sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
+  }, [filtered, grouped, totals, range, termActive, groupBuckets, errorGroups, bySig, mode, category]);
 
   // Filtro de nível pedido pelos KPIs.
   if (preset && preset.nonce !== seenPreset) {
@@ -623,7 +684,7 @@ export function EventsExplorer({
         {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded border border-border px-1">/</kbd> buscar,{" "}
         <kbd className="rounded border border-border px-1">j</kbd>/<kbd className="rounded border border-border px-1">k</kbd> navegar,{" "}
         <kbd className="rounded border border-border px-1">e</kbd> só erros, <kbd className="rounded border border-border px-1">g</kbd> agrupar.
-        {truncatedEvents && " O arquivo tem muitos erros: o detalhe cobre os primeiros 5.000, mas as contagens por padrão são do arquivo inteiro."}
+        {truncatedEvents && " O detalhe de cada padrão é uma amostra (primeiras e últimas ocorrências); as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca por texto (≈), que considera só as amostras." : ".")}
       </p>
 
       <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
@@ -681,15 +742,19 @@ export function EventsExplorer({
                       <span className="block truncate font-mono text-xs">{row.message}</span>
                       <span className="block truncate font-mono text-[10px] text-muted">
                         {shortCategory(row.category)} · linha {row.line} · {formatLogTime(row.epochMs)}
+                        {row.outside && " · amostra de fora do período"}
                       </span>
                     </span>
                     {row.count > 1 && (
-                      <span className="flex w-28 shrink-0 items-center gap-2" title={`${((row.count / rowsTotal) * 100).toFixed(1)}% do total`}>
+                      <span
+                        className="flex w-28 shrink-0 items-center gap-2"
+                        title={`${((row.count / rowsTotal) * 100).toFixed(1)}% do total${row.approx ? " · contagem aproximada: só considera as amostras com detalhe" : ""}`}
+                      >
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
                           <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(4, (row.count / rowsTotal) * 100)}%` }} />
                         </span>
                         <span className="w-12 text-right text-xs font-medium tabular-nums">
-                          {row.count.toLocaleString("pt-BR")}×
+                          {row.approx ? "≈" : ""}{row.count.toLocaleString("pt-BR")}×
                         </span>
                       </span>
                     )}

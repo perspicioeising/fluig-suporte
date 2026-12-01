@@ -401,7 +401,7 @@ O resultado é dividido em três abas: **Visão geral**, **Explorador** e **Ambi
 
 ### Explorador de eventos
 
-Mostra os eventos retidos (erros, avisos e eventos relevantes, até 5.000) com:
+Mostra os erros e avisos do arquivo com detalhe: de cada padrão são guardadas as primeiras 15 e as últimas 5 ocorrências (avisos: 6 e 5), então todo padrão aparece com stack trace, mesmo os raros que surgem só no fim. As contagens (×) são do arquivo inteiro; ao selecionar um período no histograma são exatas para o período, e com busca por texto aparecem como aproximadas (≈), pois só consideram as amostras. Recursos:
 
 - **Histograma** no tempo, colorido por nível. Arraste sobre ele para filtrar um intervalo.
 - **Agrupar por padrão:** ocorrências equivalentes ficam juntas, da mais frequente para a menos.

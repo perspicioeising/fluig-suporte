@@ -28,12 +28,12 @@ type PersistedState = {
 const KEY = "fluig.support.analysis.v1";
 const MAX_DETAIL_CHARS = 400; // trunca stack trace ao persistir para não estourar o storage
 
-function shrink(result: AnalysisResult): AnalysisResult {
+function shrink(result: AnalysisResult, maxDetail = MAX_DETAIL_CHARS): AnalysisResult {
   return {
     ...result,
     keptErrorEvents: result.keptErrorEvents.map((e) =>
-      e.detail && e.detail.length > MAX_DETAIL_CHARS
-        ? { ...e, detail: e.detail.slice(0, MAX_DETAIL_CHARS) + "\n… (truncado ao salvar; recarregue o arquivo para o stack trace completo)" }
+      e.detail && e.detail.length > maxDetail
+        ? { ...e, detail: e.detail.slice(0, maxDetail) + "\n… (truncado ao salvar; recarregue o arquivo para o stack trace completo)" }
         : e,
     ),
   };
@@ -47,15 +47,19 @@ export function saveAnalysis(logResult: AnalysisResult | null, configs: ConfigAn
     clearAnalysis();
     return;
   }
-  const state: PersistedState = {
-    version: 1,
-    logResult: logResult ? shrink(logResult) : null,
-    configs,
-  };
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // quota excedida ou storage indisponível: desiste sem quebrar a tela
+  // Tenta com stack traces de 400 caracteres; se estourar a cota, tenta com 120 e depois sem detalhe.
+  for (const maxDetail of [MAX_DETAIL_CHARS, 120, 0]) {
+    const state: PersistedState = {
+      version: 1,
+      logResult: logResult ? shrink(logResult, maxDetail) : null,
+      configs,
+    };
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(state));
+      return;
+    } catch {
+      // quota excedida ou storage indisponível: tenta a próxima versão menor
+    }
   }
 }
 

@@ -74,6 +74,12 @@ export type LogSummary = {
   environment: EnvInfo[];
   /** Grupos de ERROR/FATAL/WARN, do mais frequente ao menos. */
   errorGroups: ErrorGroup[];
+  /**
+   * Ocorrências por padrão e janela de tempo (assinatura -> { início da janela em ms -> contagem }),
+   * dos padrões mais frequentes. Permite contar com exatidão dentro de um período, sem guardar eventos.
+   * Ausente em análises restauradas de versões antigas.
+   */
+  groupBuckets?: Record<string, Record<string, number>>;
   timeline: TimelineBucket[];
   bucketMs: number;
   /** Reinícios do servidor e indisponibilidade inferida a partir deles. */
@@ -212,6 +218,8 @@ function chooseBucket(spanMs: number): number {
   return steps.find((s) => s >= target) ?? steps[steps.length - 1];
 }
 
+const MAX_TRACKED_GROUPS = 500;
+
 export function analyzeEvents(events: LogEvent[]): LogSummary {
   const counts = Object.fromEntries(LOG_LEVELS.map((l) => [l, 0])) as Record<LogLevel, number>;
   let first: number | null = null;
@@ -271,6 +279,20 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
     timeline.push(...[...bucketIndex.values()].sort((a, b) => a.startEpochMs - b.startEpochMs));
   }
 
+  // Contagem por padrão e janela (só os padrões mais frequentes, para limitar a memória).
+  const groupBuckets: Record<string, Record<string, number>> = {};
+  if (errorGroups.length > 0 && first !== null) {
+    const tracked = new Set(errorGroups.slice(0, MAX_TRACKED_GROUPS).map((g) => g.signature));
+    for (const e of events) {
+      if (e.level !== "ERROR" && e.level !== "FATAL" && e.level !== "WARN") continue;
+      const sig = signatureOf(e);
+      if (!tracked.has(sig)) continue;
+      const start = String(Math.floor(e.epochMs / bucketMs) * bucketMs);
+      const per = (groupBuckets[sig] ??= {});
+      per[start] = (per[start] ?? 0) + 1;
+    }
+  }
+
   return {
     totalEvents: events.length,
     counts,
@@ -278,6 +300,7 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
     lastEpochMs: last,
     environment: extractEnvironment(events),
     errorGroups,
+    groupBuckets,
     timeline,
     bucketMs,
     availability: analyzeAvailability(events),

@@ -2,6 +2,7 @@
 
 import { ChunkedLogParser, type LogEvent } from "./log-parser";
 import { analyzeEvents, type LogSummary } from "./log-analysis";
+import { createRetainer } from "./retention";
 import { createIssueAccumulator, type IssueFinding, type SlowOperation } from "./known-issues";
 
 export type AnalysisResult = {
@@ -11,15 +12,14 @@ export type AnalysisResult = {
   slowOperations: SlowOperation[];
   fileName: string;
   fileSize: number;
-  /** Eventos retidos para a interface (não todos: ver MAX_KEPT_EVENTS). */
+  /** Eventos retidos com detalhe: primeiras e últimas ocorrências de cada padrão (ver retention.ts). */
   keptErrorEvents: LogEvent[];
+  /** True quando há padrões com mais ocorrências do que as retidas (o detalhe é uma amostra). */
   truncatedEvents: boolean;
 };
 
 export type Progress = { bytesRead: number; total: number };
 
-// Mantemos em memória só os eventos de erro/aviso (para exibir detalhe); o resto é agregado.
-const MAX_KEPT_EVENTS = 5000;
 
 /**
  * Lê um arquivo de log em pedaços (sem carregar os 5 GB na memória) e produz a análise.
@@ -31,8 +31,7 @@ export async function analyzeLogFile(
   signal?: AbortSignal,
 ): Promise<AnalysisResult> {
   const events: LogEvent[] = [];
-  const keptErrorEvents: LogEvent[] = [];
-  let truncatedEvents = false;
+  const retainer = createRetainer();
   const issueAccumulator = createIssueAccumulator();
 
   // Para a timeline e contagens, precisamos de TODOS os eventos agregados — mas não guardamos
@@ -41,8 +40,7 @@ export async function analyzeLogFile(
   const parser = new ChunkedLogParser(1, (e) => {
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issueAccumulator.feed(e);
-      if (keptErrorEvents.length < MAX_KEPT_EVENTS) keptErrorEvents.push(e);
-      else truncatedEvents = true;
+      retainer.feed(e);
     }
     events.push({ ...e, detail: "" }); // leve: só para contagem/timeline/env/assinatura
   });
@@ -79,7 +77,7 @@ export async function analyzeLogFile(
     slowOperations,
     fileName: file.name,
     fileSize: file.size,
-    keptErrorEvents,
-    truncatedEvents,
+    keptErrorEvents: retainer.events(),
+    truncatedEvents: retainer.sampled(),
   };
 }
