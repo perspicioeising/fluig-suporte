@@ -103,6 +103,19 @@ Severidade: **M** média, **B** baixa. Nenhum achado alto.
 | A7 | M | O Monitoramento só funciona com ambiente Basic (sessão do portal). Ambientes OAuth1 recebem 403. | Manter a mensagem atual. Permitir cadastrar um segundo usuário Basic só para monitoramento no mesmo ambiente |
 | A8 | B | A conta Anthropic usada pelo servidor está sem créditos. Assistente, Diagnóstico e chat do log retornam mensagem de erro. | Recarregar em Plans & Billing |
 
+## 3.1 Correções aplicadas (01/12/2026, após a auditoria)
+
+| # | Situação | O que mudou | Verificação |
+|---|---|---|---|
+| A1 | Corrigido | API Tester ganhou corpo **Multipart (arquivo)**: campos de texto e um arquivo (até 3 MB). O servidor monta o corpo; o arquivo não vai para o histórico nem para coleções. | No 200qa (OAuth1): `POST /ecm/upload` com o arquivo → 200; em seguida `POST /api/public/ecm/document/createDocument` com `attachments` → documento 19495 criado (removido depois). `/api/public/2.0/contentfiles/upload` e `/content-management/api/v2/documents/upload/{fileName}` responderam `NotSupportedException` neste ambiente, também com sessão do portal. |
+| A2 | Corrigido | `companyId` sai como `1` no envelope de exemplo, com comentário para conferir o tenant. Valor informado continua valendo. | Teste unitário |
+| A3 | Corrigido | Listas opcionais repetíveis (filtros, campos, ordem, anexos) saem como **comentário** quando nenhum valor foi informado. Se o usuário informar um campo de dentro da lista, o item é enviado. | No 200qa: `getDataset` do dataset `colleague` → 200 com 75 linhas sem filtros e 1 linha com filtro por `colleagueId` |
+| A4 | Corrigido | Aviso no Testar quando o exemplo da documentação não é JSON válido. | tsc/eslint |
+| A6 | Corrigido | Aviso na resposta quando o Fluig devolve `NotFoundException`: pode ser falta de permissão. | tsc/eslint |
+| A5, A7, A8 | Aberto | Resumos ausentes; Monitoramento só com Basic; créditos da Anthropic. | |
+
+Além das correções: **histórico de métricas** do Monitoramento (migration `20261201000008_monitoring_snapshots.sql`, validada em PGlite e aplicada duas vezes sem erro), painel **Tendência** com projeção de quando o disco enche, e coleta diária agendada (`/api/cron/monitoring`, protegida por `CRON_SECRET`).
+
 ## 4. O que não foi testado
 
 - Interface (cliques, atalhos, layout em celular, temas claro e escuro) nesta rodada.
