@@ -45,7 +45,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   async redirects() {
-    return [{ source: "/configuracoes", destination: "/ambientes", permanent: true }];
+    return [
+      { source: "/configuracoes", destination: "/ambientes", permanent: true },
+      // O Inspetor virou a aba DevTools de Análises.
+      { source: "/inspetor", destination: "/analise?aba=devtools", permanent: true },
+    ];
   },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

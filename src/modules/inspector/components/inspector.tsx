@@ -67,11 +67,12 @@ export function Inspector({
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
           label="O que inspecionar"
+          variant="segment"
           items={tabs}
           value={tab}
           onChange={(t) => {
             setTab(t);
-            syncUrl({ aba: t });
+            syncUrl({ ver: t });
           }}
         />
         <div className="ml-auto flex items-center gap-2">

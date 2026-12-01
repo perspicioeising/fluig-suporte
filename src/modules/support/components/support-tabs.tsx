@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ClipboardCopy, Download, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Check, ClipboardCopy, Download, ScanSearch, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
@@ -17,11 +17,28 @@ import { PENDING_SEARCH_KEY, SEARCH_EVENT } from "@/modules/navigation/log-searc
 import { ConfigValidator } from "./config-validator";
 import { SupportDiagnosis } from "./support-diagnosis";
 
-type Tab = "logs" | "config" | "diag";
+import type { AnalysisTab } from "../tabs";
 
-/** Hub de análise para o suporte: logs, configurações e diagnóstico (correlação + IA) + assistente do log. */
-export function SupportTabs() {
-  const [tab, setTab] = useState<Tab>("logs");
+type Tab = AnalysisTab;
+
+/** Grava a aba em ?aba= (sem recarregar) para o link abrir no mesmo lugar. */
+function syncTab(t: Tab) {
+  const url = new URL(window.location.href);
+  if (t === "logs") url.searchParams.delete("aba");
+  else url.searchParams.set("aba", t);
+  window.history.replaceState(null, "", url);
+}
+
+/**
+ * Hub de análises do suporte: logs, configurações, diagnóstico (correlação + IA), assistente do log
+ * e DevTools (solicitações e datasets do ambiente, renderizado no servidor e recebido como slot).
+ */
+export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Tab; devtools?: ReactNode }) {
+  const [tab, setTabState] = useState<Tab>(initialTab);
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    syncTab(t);
+  }, []);
   // Estado inicial lazy: restaura a análise salva nesta aba (sessionStorage), se houver.
   const restored = useState(() => loadAnalysis())[0];
   const [logResult, setLogResult] = useState<AnalysisResult | null>(restored?.logResult ?? null);
@@ -53,7 +70,7 @@ export function SupportTabs() {
     const onSearch = (e: Event) => apply(String((e as CustomEvent<string>).detail ?? ""));
     window.addEventListener(SEARCH_EVENT, onSearch);
     return () => window.removeEventListener(SEARCH_EVENT, onSearch);
-  }, []);
+  }, [setTab]);
 
   // Persiste a análise ao mudar, para não perder ao navegar para outra rota e voltar.
   useEffect(() => {
@@ -88,7 +105,7 @@ export function SupportTabs() {
     setFocus((prev) => ({ line, nonce: (prev?.nonce ?? 0) + 1 }));
     // Em telas estreitas o painel cobre a página: fecha para mostrar o evento.
     setChatOpen(false);
-  }, []);
+  }, [setTab]);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
 
@@ -120,7 +137,10 @@ export function SupportTabs() {
     { id: "logs", label: "Logs (server.log)", icon: ScrollText },
     { id: "config", label: "Configurações", icon: Settings2 },
     { id: "diag", label: "Diagnóstico", icon: Stethoscope },
+    { id: "devtools", label: "DevTools", icon: ScanSearch },
   ];
+  // As ações do cabeçalho valem para a análise de arquivos; no DevTools não se aplicam.
+  const fileTab = tab !== "devtools";
 
   return (
     <div>
@@ -128,7 +148,7 @@ export function SupportTabs() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs label="Tipo de análise" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />
           <div className="flex items-center gap-1">
-            {hasData && (
+            {fileTab && hasData && (
               <>
                 <button
                   type="button"
@@ -159,7 +179,7 @@ export function SupportTabs() {
               </button>
               </>
             )}
-            {logResult && !chatOpen && (
+            {fileTab && logResult && !chatOpen && (
               <button
                 type="button"
                 onClick={() => setChatOpen(true)}
@@ -182,6 +202,8 @@ export function SupportTabs() {
         <div hidden={tab !== "diag"}>
           <SupportDiagnosis logResult={logResult} configs={configs} />
         </div>
+        {/* Só monta ao abrir: não consulta o ambiente enquanto o usuário está nos logs. */}
+        {tab === "devtools" && devtools}
       </div>
 
       {chatOpen && logResult && <LogChatPanel chat={chat} pkg={pkg} onClose={closeChat} onOpenLine={openLine} />}

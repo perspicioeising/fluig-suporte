@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Send,
-  ScanSearch,
   Settings,
   Sparkles,
   Wrench,
@@ -66,8 +65,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/analise",
-    label: "Logs e Configurações",
-    description: "server.log e arquivos de configuração, processados no seu navegador.",
+    label: "Análises",
+    description: "Logs, configurações, diagnóstico e DevTools (solicitações e datasets) num lugar só.",
     icon: FileSearch,
   },
   {
@@ -75,12 +74,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Monitoramento",
     description: "Saúde, recursos, serviços e licenças; somente leitura.",
     icon: Activity,
-  },
-  {
-    href: "/inspetor",
-    label: "Inspetor",
-    description: "Solicitações, formulários e datasets de um ambiente; somente leitura.",
-    icon: ScanSearch,
   },
   {
     href: "/assistente",

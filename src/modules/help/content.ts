@@ -42,7 +42,7 @@ O **Fluig Radar** é uma ferramenta para desenvolvedores e analistas que trabalh
 | **Assistente IA** | Responde perguntas com base na documentação oficial importada, citando as fontes. |
 | **Diagnóstico** | Analisa um erro de integração e sugere causas, validações e próximos passos. |
 | **Monitoramento** | Saúde do ambiente Fluig: healthCheck, memória da JVM, disco, logs, pools, banco, licenças e artefatos, com alertas por severidade. |
-| **Análise** | Investiga o server.log e os arquivos de configuração: indisponibilidade/reinícios, problemas conhecidos, lentidão, busca e diagnóstico com IA. |
+| **Análises** | Investiga o server.log e os arquivos de configuração (indisponibilidade/reinícios, problemas conhecidos, lentidão, busca e diagnóstico com IA) e, na aba DevTools, solicitações e datasets do ambiente. |
 | **Histórico** | Todas as execuções REST e SOAP do workspace, com filtros, detalhe, reabertura no API Tester e exclusão dos seus registros. |
 | **Ambientes** (menu da conta) | Cadastro dos ambientes Fluig e das credenciais. |
 
@@ -140,7 +140,7 @@ O **Dashboard** é a tela inicial depois do login. Ele mostra:
 
 Use-o para navegar; as ações acontecem nos módulos.
 
-A barra lateral dá acesso às quatro áreas de trabalho: **Início**, **Catálogo**, **Análise** (logs e configurações) e **Monitoramento**. **Ambientes** e **Ajuda** ficam no menu do avatar, no canto superior direito. Construtor, API Tester, Laboratório SOAP, Assistente IA e Diagnóstico ficam **embutidos no detalhe de cada API** (em **Catálogo**) e também abrem pela paleta **Ctrl+K**, que busca telas, APIs do catálogo e erros do log analisado.
+A barra lateral dá acesso às quatro áreas de trabalho: **Início**, **Catálogo**, **Análises** (logs, configurações, diagnóstico e DevTools) e **Monitoramento**. **Ambientes** e **Ajuda** ficam no menu do avatar, no canto superior direito. Construtor, API Tester, Laboratório SOAP, Assistente IA e Diagnóstico ficam **embutidos no detalhe de cada API** (em **Catálogo**) e também abrem pela paleta **Ctrl+K**, que busca telas, APIs do catálogo e erros do log analisado.
 `,
   },
   {
@@ -381,10 +381,10 @@ Até **20.000 caracteres** por diagnóstico, **5 por minuto** e **100 por dia** 
   {
     id: "analise",
     group: "Módulos",
-    title: "Análise de logs e configurações",
+    title: "Análises: logs e configurações",
     summary: "Investigar o server.log e os arquivos de configuração do Fluig: indisponibilidade, problemas conhecidos, lentidão e diagnóstico.",
     body: md`
-A tela **Análise** reúne, em três abas, a investigação de um atendimento: **Logs** (server.log), **Configurações** (standalone.xml, domain.xml, host.xml, standalone.conf) e **Diagnóstico** (correlação dos dois + IA).
+A tela **Análises** reúne, em quatro abas, a investigação de um atendimento: **Logs** (server.log), **Configurações** (standalone.xml, domain.xml, host.xml, standalone.conf), **Diagnóstico** (correlação dos dois + IA) e **DevTools** (solicitações e datasets do ambiente, veja a seção DevTools).
 
 > **O arquivo nunca sai do seu navegador.** O server.log é lido **em streaming, localmente**, então suporta arquivos grandes (vários GB) sem enviar nada a servidor. Só um resumo agregado (sem o log bruto e com segredos ocultos) pode ser enviado ao diagnóstico com IA, quando você pede.
 
@@ -497,23 +497,23 @@ Use **Atualizar** ou a atualização automática (30 s, 1 min ou 5 min). Se uma 
 
 ### Limites
 
-Os alertas são fatos observados no relatório, não diagnóstico de causa. Para investigar a causa de uma queda ou lentidão, use **Logs e Configurações**.
+Os alertas são fatos observados no relatório, não diagnóstico de causa. Para investigar a causa de uma queda ou lentidão, use a tela **Análises**.
 `,
   },
   {
     id: "inspetor",
     group: "Módulos",
-    title: "Inspetor (solicitações e datasets)",
-    summary: "Abrir uma solicitação pelo número ou consultar um dataset com filtros, direto no ambiente, sem sair do Radar.",
+    title: "DevTools (solicitações e datasets)",
+    summary: "Aba DevTools de Análises: abrir uma solicitação pelo número ou consultar um dataset com filtros, direto no ambiente.",
     body: md`
-O **Inspetor** substitui as extensões de navegador de apoio ao Fluig: você consulta solicitações e datasets do ambiente sem abrir o portal. Tudo é **somente leitura**.
+O **DevTools** é uma aba da tela **Análises** e substitui as extensões de navegador de apoio ao Fluig: você consulta solicitações e datasets do ambiente sem abrir o portal. Tudo é **somente leitura**.
 
 ### Requisitos
 
 - Um ambiente **ativo** com autenticação **Basic** em **Ambientes**. As APIs de processos e datasets respondem com a **sessão do portal** do usuário; com OAuth, o Fluig devolve 404/400 de permissão ou dataset vazio.
 - O usuário do ambiente precisa ter permissão de ver as solicitações e os datasets consultados (o ideal é um administrador).
 
-### Aba Solicitação
+### Solicitação
 
 Digite o **número da solicitação**. O app mostra:
 
@@ -524,7 +524,7 @@ Digite o **número da solicitação**. O app mostra:
 
 Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão, sessão recusada).
 
-### Aba Dataset
+### Dataset
 
 - Busque o dataset pelo nome e escolha os **campos** que quer trazer (a lista vem da estrutura do dataset).
 - Adicione **filtros** (campo, valor inicial, valor final e tipo: MUST, SHOULD, MUST_NOT), **ordenação** e **limite**.
@@ -532,7 +532,7 @@ Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão,
 
 ### Compartilhamento
 
-O ambiente, a aba e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
+A aba (?aba=devtools), o ambiente, a visão (solicitação ou dataset) e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
 `,
   },
   {

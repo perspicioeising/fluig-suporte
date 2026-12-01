@@ -1,0 +1,5 @@
+21:| Análises | server.log, configurações, diagnóstico e DevTools (solicitações e datasets) | `/analise` |
+81:## 6. Análises (`/analise`)
+135:## 7.1 DevTools, aba de Análises (`/analise?aba=devtools`)
+140:- Aba, ambiente, visão e número ficam na URL. O antigo `/inspetor` redireciona para cá.
+174:- Análise de log restaurada após recarregar a página não permite "Ver contexto" (o arquivo precisa ser selecionado de novo) e tem stack traces truncados.

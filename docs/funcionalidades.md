@@ -18,9 +18,8 @@ Produção: `https://fluig-suporte.vercel.app`
 |---|---|---|
 | Início | Avisos pendentes, semáforo dos ambientes, atalhos e execuções recentes | `/dashboard` |
 | Catálogo | Pesquisar APIs, testar, gerar código e perguntar à IA no mesmo lugar | `/catalogo` |
-| Análise | Investigar server.log e arquivos de configuração | `/analise` |
+| Análises | server.log, configurações, diagnóstico e DevTools (solicitações e datasets) | `/analise` |
 | Monitoramento | Saúde, recursos, banco, serviços e licenças de um ambiente | `/monitoramento` |
-| Inspetor | Abrir uma solicitação pelo número e consultar datasets com filtros | `/inspetor` |
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
 | Ambientes (menu da conta) | Cadastro de ambientes e credenciais, com busca e filtros | `/ambientes` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
@@ -79,7 +78,7 @@ Navegação: menu lateral recolhido por padrão (só ícones, `Ctrl+B` expande),
 - Segredos são ocultados **antes** de ir ao modelo e antes de gravar.
 - Resultado: resumo, evidências, causas prováveis com nível de confiança (hipóteses marcadas), validações e próximos passos.
 
-## 6. Análise de logs e configurações (`/analise`)
+## 6. Análises (`/analise`)
 
 **Aba Logs (server.log)**
 - Leitura em streaming no navegador, sem carregar o arquivo inteiro na memória, desenhado para arquivos de vários GB (o limite citado no projeto é 5 GB; o teste desta rodada usou um arquivo de 40 mil eventos).
@@ -133,12 +132,12 @@ Automação e avisos:
 
 Configuração: `docs/configuracao-monitoramento.md`.
 
-## 7.1 Inspetor (`/inspetor`)
+## 7.1 DevTools, aba de Análises (`/analise?aba=devtools`)
 
 - Somente leitura, com a sessão do portal (exige ambiente Basic; com OAuth as APIs de processo e dataset negam acesso).
 - **Solicitação:** resumo (processo, situação, atividade atual, responsável, prazo), dicas (ex.: parada em subprocesso), campos do formulário agrupados com busca e filtro "Só preenchidos", tarefas, histórico e anexos.
 - **Dataset:** busca por nome, escolha de campos pela estrutura, filtros (MUST, MUST_NOT, SHOULD), ordenação e limite. Exporta CSV e gera o código DatasetFactory equivalente.
-- Ambiente, aba e número ficam na URL.
+- Aba, ambiente, visão e número ficam na URL. O antigo `/inspetor` redireciona para cá.
 
 ## 8. Histórico (`/historico`)
 
