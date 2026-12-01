@@ -93,7 +93,7 @@ export function InlineSoapTester({
   const isError = response && (response.status === null || response.status >= 400 || !!response.fault);
 
   return (
-    <section aria-label="Testar SOAP" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Testar SOAP" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
       <dl className="grid gap-x-6 gap-y-1 text-xs @md/main:grid-cols-2">
         <div className="flex gap-2"><dt className="text-muted">SOAPAction:</dt><dd className="font-mono break-all">{op.soapAction || "(vazio)"}</dd></div>
         <div className="flex gap-2"><dt className="text-muted">Endpoint:</dt><dd className="font-mono break-all">{endpoint || "(não declarado)"}</dd></div>

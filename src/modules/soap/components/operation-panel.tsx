@@ -81,7 +81,7 @@ export function OperationPanel({
 
   return (
     <div className="space-y-4">
-      <header className="space-y-1 rounded-lg border border-border bg-surface p-4">
+      <header className="space-y-1 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold">{op.name}</h2>
           <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted">
@@ -108,7 +108,7 @@ export function OperationPanel({
         <p className="text-xs text-muted">Faults declarados: {op.faults.join(", ")}</p>
       )}
 
-      <section aria-label="Envelope da requisição" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+      <section aria-label="Envelope da requisição" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="soap-env" className="sr-only">Ambiente</label>
           <select id="soap-env" value={envId} onChange={(e) => setEnvId(e.target.value)} className={cn(fieldClass, "min-w-0 @xl/main:w-56")}>
@@ -178,8 +178,8 @@ export function OperationPanel({
       )}
       {response && <ResponseView response={response} />}
 
-      <section aria-label="Exemplos de consumo" className="space-y-2 rounded-lg border border-border bg-surface p-4">
-        <div role="tablist" aria-label="Linguagem" className="flex gap-1 border-b border-border">
+      <section aria-label="Exemplos de consumo" className="space-y-2 rounded-xl bg-surface p-5 shadow-sm">
+        <div role="tablist" aria-label="Linguagem" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
           {(
             [
               ["curl", "cURL"],
@@ -194,7 +194,7 @@ export function OperationPanel({
               onClick={() => setSample(id)}
               className={cn(
                 "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-                sample === id && "border-b-2 border-accent text-foreground",
+                sample === id && "rounded-md bg-surface text-foreground shadow-sm",
               )}
             >
               {label}

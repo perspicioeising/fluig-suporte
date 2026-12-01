@@ -41,7 +41,7 @@ export function InlineWsdlImport({
   const [mode, setMode] = useState<"env" | "file">(activeEnvs.length > 0 ? "env" : "file");
 
   return (
-    <section aria-label="Importar WSDL" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Importar WSDL" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
       <div>
         <p className="text-sm">
           Para testar <span className="font-mono">{serviceName}</span> aqui, importe o WSDL do serviço. O endpoint, a
@@ -49,7 +49,7 @@ export function InlineWsdlImport({
         </p>
       </div>
 
-      <div role="tablist" aria-label="Origem do WSDL" className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Origem do WSDL" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {([["env", "Do ambiente"], ["file", "Arquivo"]] as const).map(([id, label]) => (
           <button
             key={id}
@@ -58,7 +58,7 @@ export function InlineWsdlImport({
             onClick={() => setMode(id)}
             className={cn(
               "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-              mode === id && "border-b-2 border-accent text-foreground",
+              mode === id && "rounded-md bg-surface text-foreground shadow-sm",
             )}
           >
             {label}

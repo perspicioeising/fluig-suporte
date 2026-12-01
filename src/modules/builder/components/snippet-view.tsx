@@ -25,9 +25,9 @@ export function SnippetView({ snippets }: { snippets: Snippet[] }) {
   }
 
   return (
-    <section aria-label="Código gerado" className="space-y-2 rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Código gerado" className="space-y-2 rounded-xl bg-surface p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <div role="tablist" aria-label="Linguagem" className="flex flex-wrap gap-1 border-b border-border">
+        <div role="tablist" aria-label="Linguagem" className="flex flex-wrap w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
           {snippets.map((s) => (
             <button
               key={s.id}
@@ -36,7 +36,7 @@ export function SnippetView({ snippets }: { snippets: Snippet[] }) {
               onClick={() => setActiveId(s.id)}
               className={cn(
                 "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-                s.id === active.id && "border-b-2 border-accent text-foreground",
+                s.id === active.id && "rounded-md bg-surface text-foreground shadow-sm",
               )}
             >
               {s.label}

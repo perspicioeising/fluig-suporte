@@ -43,7 +43,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
   );
 
   return (
-    <section aria-label="Resposta" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Resposta" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span
           className={cn(
@@ -84,7 +84,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
         </p>
       )}
 
-      <div role="tablist" aria-label="Partes da resposta" className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Partes da resposta" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(["body", "headers"] as const).map((t) => (
           <button
             key={t}
@@ -93,7 +93,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
             onClick={() => setTab(t)}
             className={cn(
               "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-              tab === t && "border-b-2 border-accent text-foreground",
+              tab === t && "rounded-md bg-surface text-foreground shadow-sm",
             )}
           >
             {t === "body" ? "Corpo" : `Headers (${Object.keys(response.headers).length})`}

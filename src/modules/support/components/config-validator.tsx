@@ -77,7 +77,7 @@ export function ConfigValidator({
   return (
     <div className="space-y-4">
       {/* Contexto do ambiente */}
-      <div className="grid gap-3 rounded-lg border border-border bg-surface p-4 @xl/main:grid-cols-2">
+      <div className="grid gap-3 rounded-xl bg-surface p-5 shadow-sm @xl/main:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor="cfg-version" className="text-xs font-medium">Versão do Fluig (opcional)</label>
           <input
@@ -169,7 +169,7 @@ function ConfigCard({ analyzed }: { analyzed: Analyzed }) {
   });
 
   return (
-    <section className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <section className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium">
         <Server className="size-4 text-accent" aria-hidden />
         {fileName}

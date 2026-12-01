@@ -172,7 +172,7 @@ export function ImportPanel({ environments }: { environments: EnvironmentSummary
   const [tab, setTab] = useState<"env" | "file">("env");
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
-      <div role="tablist" aria-label="Origem do WSDL" className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Origem do WSDL" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(
           [
             ["env", "Do ambiente"],
@@ -186,7 +186,7 @@ export function ImportPanel({ environments }: { environments: EnvironmentSummary
             onClick={() => setTab(id)}
             className={
               tab === id
-                ? "border-b-2 border-accent px-3 py-1.5 text-sm text-foreground"
+                ? "rounded-md bg-surface px-3 py-1.5 text-sm text-foreground shadow-sm"
                 : "px-3 py-1.5 text-sm text-muted hover:text-foreground"
             }
           >

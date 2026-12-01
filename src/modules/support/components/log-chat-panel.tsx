@@ -109,7 +109,7 @@ export function LogChatPanel({
       )}
     >
       {/* Cabeçalho */}
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-2 px-4 py-3">
         <span className="grid size-8 place-items-center rounded-lg bg-accent/15 text-accent">
           <Sparkles className="size-4" aria-hidden />
         </span>
@@ -140,7 +140,7 @@ export function LogChatPanel({
 
       {/* Contexto ativo */}
       {pkg.logAnalysis && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface-2/50 px-4 py-2 text-[11px] text-muted">
+        <div className="mx-4 flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-2/60 px-3 py-2 text-[11px] text-muted">
           <span className="font-medium text-foreground">Contexto:</span>
           <span>{pkg.logAnalysis.summary.totalEvents.toLocaleString("pt-BR")} eventos</span>
           {pkg.logAnalysis.summary.firstEpochMs !== null && pkg.logAnalysis.summary.lastEpochMs !== null && (
@@ -309,7 +309,7 @@ export function LogChatPanel({
       </div>
 
       {/* Entrada */}
-      <div className="border-t border-border p-3">
+      <div className="p-3">
         <form
           onSubmit={(e) => {
             e.preventDefault();

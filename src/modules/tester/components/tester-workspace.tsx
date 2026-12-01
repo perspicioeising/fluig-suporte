@@ -185,7 +185,7 @@ export function TesterWorkspace({
             e.preventDefault();
             void send();
           }}
-          className="space-y-3 rounded-lg border border-border bg-surface p-4"
+          className="space-y-3 rounded-xl bg-surface p-5 shadow-sm"
         >
           <div className="flex flex-col gap-2 @xl/main:flex-row">
             <div className="flex gap-2">
@@ -319,7 +319,7 @@ export function TesterWorkspace({
             </div>
           )}
 
-          <div role="tablist" aria-label="Configuração da requisição" className="flex gap-1 border-b border-border">
+          <div role="tablist" aria-label="Configuração da requisição" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
             {(
               [
                 ["params", `Parâmetros (${query.filter((q) => q.enabled && q.key).length})`],
@@ -335,7 +335,7 @@ export function TesterWorkspace({
                 onClick={() => setReqTab(id)}
                 className={cn(
                   "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-                  reqTab === id && "border-b-2 border-accent text-foreground",
+                  reqTab === id && "rounded-md bg-surface text-foreground shadow-sm",
                 )}
               >
                 {label}

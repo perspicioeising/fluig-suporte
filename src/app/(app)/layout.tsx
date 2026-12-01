@@ -34,7 +34,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense
           fallback={
             <>
-              <div aria-hidden className="h-14 shrink-0 border-b border-border" />
+              <div aria-hidden className="h-14 shrink-0" />
               <div className="@container/main flex-1 px-4 py-5 md:px-6 md:py-6">
                 <LoadingState />
               </div>

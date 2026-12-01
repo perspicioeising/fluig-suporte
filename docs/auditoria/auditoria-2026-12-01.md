@@ -1,4 +1,4 @@
-# Auditoria funcional — Fluig Integration Studio
+# Auditoria funcional — Fluig Radar
 
 **Data:** 01/12/2026
 **Ambiente de teste:** 200qa (`https://200qa.fluig.io`), tenant 1

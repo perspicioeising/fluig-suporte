@@ -122,7 +122,7 @@ export function LogAnalyzer({
 
       {/* Progresso */}
       {phase === "reading" && (
-        <div className="space-y-2 rounded-lg border border-border bg-surface p-4" role="status" aria-live="polite">
+        <div className="space-y-2 rounded-xl bg-surface p-5 shadow-sm" role="status" aria-live="polite">
           <div className="flex items-center justify-between text-sm">
             <span className="flex items-center gap-2">
               <LoaderCircle className="size-4 animate-spin text-accent motion-reduce:animate-none" aria-hidden />

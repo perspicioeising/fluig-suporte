@@ -40,7 +40,7 @@ export function TesterSidebar({
 
   return (
     <aside aria-label="Coleções e histórico" className="space-y-3 rounded-lg border border-border bg-surface p-3">
-      <div role="tablist" aria-label="Painel lateral" className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Painel lateral" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(["collections", "history"] as const).map((t) => (
           <button
             key={t}
@@ -49,7 +49,7 @@ export function TesterSidebar({
             onClick={() => setTab(t)}
             className={cn(
               "px-3 py-1.5 text-sm text-muted hover:text-foreground",
-              tab === t && "border-b-2 border-accent text-foreground",
+              tab === t && "rounded-md bg-surface text-foreground shadow-sm",
             )}
           >
             {t === "collections" ? "Coleções" : "Histórico"}

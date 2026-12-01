@@ -101,7 +101,7 @@ export function InlineTester({
 
   if (activeEnvs.length === 0) {
     return (
-      <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
+      <p className="rounded-xl bg-surface p-5 shadow-sm text-sm text-muted">
         Para testar aqui, cadastre e ative um ambiente Fluig em{" "}
         <Link href="/configuracoes" className="text-accent hover:underline">Configurações</Link>.
       </p>
@@ -109,7 +109,7 @@ export function InlineTester({
   }
 
   return (
-    <section aria-label="Testar esta API" className="space-y-4 rounded-lg border border-border bg-surface p-4">
+    <section aria-label="Testar esta API" className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
         <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-xs font-medium text-accent">{method}</span>
         <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={basePath}>{basePath}</code>

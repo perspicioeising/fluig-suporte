@@ -34,7 +34,7 @@ export function BuilderPanel({
 
   return (
     <div className="space-y-4">
-      <header className="space-y-2 rounded-lg border border-border bg-surface p-4">
+      <header className="space-y-2 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <MethodBadge method={entry.http_method} />
           <h2 className="text-lg font-semibold break-all">{entry.name}</h2>
@@ -136,7 +136,7 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
   return (
     <div className="space-y-4">
       {scalarParams.length > 0 && (
-        <section aria-label="Argumentos" className="space-y-3 rounded-lg border border-border bg-surface p-4">
+        <section aria-label="Argumentos" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
           <h3 className="text-sm font-medium">Argumentos</h3>
           <p className="text-xs text-muted">
             Usuário e senha entram como marcadores (<code className="font-mono">SEU_USUARIO</code>/

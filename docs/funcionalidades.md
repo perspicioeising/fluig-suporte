@@ -1,4 +1,4 @@
-# Fluig Integration Studio: manual de funcionalidades
+# Fluig Radar: manual de funcionalidades
 
 Ferramenta web para suporte e desenvolvimento no **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações REST e SOAP, analisa logs e configurações, monitora ambientes e usa IA com fonte citada.
 
@@ -16,13 +16,13 @@ Produção: `https://fluig-suporte.vercel.app`
 
 | Tela | Para que serve | Rota |
 |---|---|---|
-| Dashboard | Visão geral e atalhos | `/dashboard` |
+| Início | Avisos pendentes, semáforo dos ambientes, atalhos e execuções recentes | `/dashboard` |
 | Catálogo | Pesquisar APIs, testar, gerar código e perguntar à IA no mesmo lugar | `/catalogo` |
 | Análise | Investigar server.log e arquivos de configuração | `/analise` |
 | Monitoramento | Saúde, recursos, banco, serviços e licenças de um ambiente | `/monitoramento` |
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
-| Configurações | Ambientes e credenciais | `/configuracoes` |
-| Ajuda | Guia de uso | `/ajuda` |
+| Ambientes (menu da conta) | Cadastro de ambientes e credenciais, com busca e filtros | `/configuracoes` |
+| Ajuda (menu da conta) | Guia de uso | `/ajuda` |
 | Ferramentas avançadas | Construtor, API Tester, SOAP, Assistente e Diagnóstico completos. Ficam fora do menu e abrem pelo Ctrl+K | `/construtor`, `/tester`, `/soap`, `/assistente`, `/diagnostico` |
 
 Navegação: menu lateral recolhido por padrão (só ícones, `Ctrl+B` expande), paleta de comandos `Ctrl+K`, tema claro e escuro.

@@ -121,7 +121,7 @@ export function DiagnosticWorkspace({
             e.preventDefault();
             void run();
           }}
-          className="space-y-3 rounded-lg border border-border bg-surface p-4"
+          className="space-y-3 rounded-xl bg-surface p-5 shadow-sm"
         >
           <div className="space-y-1">
             <label htmlFor="diag-text" className="text-sm font-medium">
@@ -205,7 +205,7 @@ export function DiagnosticWorkspace({
         )}
 
         {shown && (
-          <section aria-label="Resultado do diagnóstico" aria-live="polite" aria-busy={running} className="space-y-3 rounded-lg border border-border bg-surface p-4">
+          <section aria-label="Resultado do diagnóstico" aria-live="polite" aria-busy={running} className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
             {(shown.signals.length > 0 || shown.redactions > 0 || shown.attached.length > 0) && (
               <div className="space-y-2 border-b border-border pb-3">
                 {shown.signals.length > 0 && (
