@@ -245,7 +245,16 @@ export const KNOWN_ISSUES: KnownIssue[] = [
  * Lentidão: o JSChronos registra "<algo> executou por N segundos". Tratado à parte do
  * catálogo porque a severidade depende do tempo (N) — extraímos o maior tempo observado.
  */
-const SLOW_RE = /(?:JSChronos].*?)?([\w.$]+)\s+executou por\s+(\d+)\s+segundos/i;
+const SLOW_RE = /(\S+)\s+executou por\s+(\d+(?:[.,]\d+)?)\s*(milissegundos?|ms|segundos?|minutos?|horas?)/i;
+
+/** Converte o tempo do JSChronos (que pode vir em segundos, minutos ou horas) para segundos. */
+function toSeconds(value: number, unit: string): number {
+  const u = unit.toLowerCase();
+  if (u === "ms" || u.startsWith("milissegundo")) return value / 1000;
+  if (u.startsWith("minuto")) return value * 60;
+  if (u.startsWith("hora")) return value * 3600;
+  return value;
+}
 const SLOW_WARN_SECONDS = 30; // só consideramos lento a partir de 30s (piso de atenção)
 const SLOW_HIGH_SECONDS = 60; // acima de 1 min: severidade alta
 
@@ -256,6 +265,10 @@ export type SlowOperation = {
   count: number;
   severity: Severity;
   firstLine: number;
+  /** Soma dos tempos de todas as ocorrências (tempo total perdido nesta operação). */
+  totalSeconds?: number;
+  firstEpochMs?: number;
+  lastEpochMs?: number;
 };
 
 export type IssueFinding = {
@@ -337,20 +350,23 @@ function finalizeFindings(findings: IssueFinding[]): IssueFinding[] {
 export function createIssueAccumulator() {
   const found = new Map<string, IssueFinding>();
   // Operações lentas (JSChronos), agregadas por nome: guardamos o maior tempo e a contagem.
-  const slow = new Map<string, { maxSeconds: number; count: number; firstLine: number }>();
+  const slow = new Map<string, { maxSeconds: number; count: number; firstLine: number; totalSeconds: number; firstEpochMs: number; lastEpochMs: number }>();
 
   function feedSlow(e: LogEvent) {
     const m = SLOW_RE.exec(e.message);
     if (!m) return;
     const name = m[1];
-    const seconds = Number(m[2]);
+    const seconds = toSeconds(Number(m[2].replace(",", ".")), m[3]);
     if (!Number.isFinite(seconds) || seconds < SLOW_WARN_SECONDS) return;
     const hit = slow.get(name);
     if (hit) {
       hit.maxSeconds = Math.max(hit.maxSeconds, seconds);
       hit.count++;
+      hit.totalSeconds += seconds;
+      hit.firstEpochMs = Math.min(hit.firstEpochMs, e.epochMs);
+      hit.lastEpochMs = Math.max(hit.lastEpochMs, e.epochMs);
     } else {
-      slow.set(name, { maxSeconds: seconds, count: 1, firstLine: e.line });
+      slow.set(name, { maxSeconds: seconds, count: 1, firstLine: e.line, totalSeconds: seconds, firstEpochMs: e.epochMs, lastEpochMs: e.epochMs });
     }
   }
 
@@ -386,9 +402,12 @@ export function createIssueAccumulator() {
       return [...slow.entries()]
         .map(([name, v]) => ({
           name,
-          maxSeconds: v.maxSeconds,
+          maxSeconds: Math.round(v.maxSeconds),
           count: v.count,
           firstLine: v.firstLine,
+          totalSeconds: Math.round(v.totalSeconds),
+          firstEpochMs: v.firstEpochMs,
+          lastEpochMs: v.lastEpochMs,
           severity: (v.maxSeconds >= SLOW_HIGH_SECONDS ? "alta" : "media") as Severity,
         }))
         .sort((a, b) => b.maxSeconds - a.maxSeconds);

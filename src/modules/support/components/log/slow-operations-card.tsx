@@ -4,7 +4,18 @@ import { cn } from "@/lib/utils";
 import type { SlowOperation } from "../../known-issues";
 import { SLOW_CHECKS, type IssueSolution } from "../../solutions-types";
 import { SolutionLink } from "../solution-link";
+import { formatLogTime } from "../../format";
 import { SEVERITY_LABEL, SEVERITY_STYLE } from "./log-styles";
+
+/** 125 -> "2min 5s"; 4000 -> "1h 6min". */
+function formatSeconds(total: number): string {
+  if (total < 60) return `${total}s`;
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}h ${m}min`;
+  return s > 0 ? `${m}min ${s}s` : `${m}min`;
+}
 
 /** Operações lentas (JSChronos acima de 30 s), da mais lenta para a menos. */
 export function SlowOperationsCard({
@@ -29,7 +40,15 @@ export function SlowOperationsCard({
             </span>
             <span className="font-mono tabular-nums text-danger">{op.maxSeconds}s</span>
             <span className="min-w-0 flex-1 truncate font-mono text-xs" title={op.name}>{op.name}</span>
-            <span className="shrink-0 text-xs text-muted">{op.count}×</span>
+            <span className="shrink-0 text-xs text-muted">
+              {op.count}×
+              {op.totalSeconds !== undefined && op.count > 1 && <> · {formatSeconds(op.totalSeconds)} no total</>}
+            </span>
+            {op.firstEpochMs !== undefined && op.lastEpochMs !== undefined && (
+              <span className="w-full pl-1 text-[11px] text-muted">
+                {formatLogTime(op.firstEpochMs, false)} → {formatLogTime(op.lastEpochMs, false)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
