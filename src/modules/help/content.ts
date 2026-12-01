@@ -452,7 +452,8 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 
 ### Abas
 
-- **Visão geral:** situação (saudável, atenção ou crítica), KPIs com mini-gráfico e variação em relação à coleta anterior (usuários, heap, threads, latência do healthCheck) e o bloco **Precisa de atenção**, do mais grave ao menos grave. Cada alerta traz ícone e rótulo de severidade, não só cor.
+- **Visão geral:** situação (saudável, atenção ou crítica), KPIs com mini-gráfico e variação em relação à coleta anterior (usuários, heap, threads, latência do healthCheck) e os blocos recolhíveis **Precisa de atenção** (do mais grave ao menos grave) e **Serviços de apoio**. O cabeçalho de cada bloco mostra o resumo mesmo fechado; eles abrem sozinhos quando há alerta de severidade alta ou serviço em falha. Cada alerta traz ícone e rótulo de severidade, não só cor.
+- **Linha do tempo:** um gráfico por indicador (heap Old Gen com o pico da JVM, memória do servidor, disco, Metaspace, usuários, threads, latência do healthCheck, diretório de logs e alertas), com período de 24 h, 7 ou 30 dias. Cada gráfico marca o **pico** e informa quando ocorreu, além de média e mínimo. Passe o mouse (ou use as setas) para ler o valor de cada coleta; as linhas tracejadas são os limites de 80% e 90%.
 - **Recursos:** medidores de heap (Old Gen e total), Metaspace, memória do servidor e disco, mais os dados do servidor (diretório de logs, temporário, tempo ativo).
 - **Banco e pools:** produto, versão e driver do banco, e os pools de conexão. Quando todos vêm zerados, o app avisa que a estatística de pool provavelmente está desligada.
 - **Licenças:** usuários ativos, total e restantes por tenant (GET /license/api/v1/licenses). Usuários acima do total geram alerta.
@@ -463,9 +464,9 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 
 O app consulta **GET /environment/api/v2/monitors** (API Environment oficial) e mostra o estado de Solr, servidor de licenças, e-mail, tempo real, OpenOffice, Analytics, Viewer e MS Office. Serviço **em falha** gera alerta; **não monitorado** significa que o Fluig não tem o serviço configurado.
 
-### Tendência e projeção de disco
+### Linha do tempo e projeção de disco
 
-Cada coleta (no máximo uma a cada 15 minutos por ambiente) e a rotina diária guardam só números agregados: disco, diretório de logs, heap, memória, usuários, threads e quantidade de alertas, por até 30 dias. O painel **Tendência** mostra a evolução e estima **em quantos dias o disco enche**, por regressão linear do espaço usado. A projeção aparece com pelo menos 3 coletas cobrindo 6 horas. É uma estimativa: rotação de logs e limpezas mudam a curva.
+Cada coleta (a agendada, de hora em hora, e as abertas na tela, no máximo uma a cada 15 minutos por ambiente) guarda só números agregados: disco, diretório de logs, heap e o pico da JVM, Metaspace, memória, usuários, threads e o pico, latência do healthCheck e quantidade de alertas, por até 30 dias. A aba **Linha do tempo** mostra a evolução de cada indicador, e o painel **Projeção de disco** da Visão geral estima **em quantos dias o disco enche**, por regressão linear do espaço usado. A projeção aparece com pelo menos 3 coletas cobrindo 6 horas. É uma estimativa: rotação de logs e limpezas mudam a curva.
 
 ### Todos os ambientes
 

@@ -20,6 +20,8 @@ export type Gauge = {
   max: number;
   /** 0..100 */
   pct: number;
+  /** Maior uso desde que a JVM subiu (peakUsage do relatório), quando o Fluig informa. */
+  peak?: number | null;
 };
 
 export type PoolInfo = {
@@ -199,18 +201,18 @@ function artifactList(v: unknown): Artifact[] {
   });
 }
 
-function gauge(id: Gauge["id"], label: string, used: number | null, max: number | null): Gauge | null {
+function gauge(id: Gauge["id"], label: string, used: number | null, max: number | null, peak: number | null = null): Gauge | null {
   if (used === null || max === null || max <= 0) return null;
-  return { id, label, used, max, pct: Math.min(100, Math.max(0, (used / max) * 100)) };
+  return { id, label, used, max, pct: Math.min(100, Math.max(0, (used / max) * 100)), peak };
 }
 
 /** Procura uma região de memória (ex.: "G1 Old Gen") no bloco DETAILED_MEMORY. */
-function memoryRegion(detailed: Obj, match: RegExp): { used: number | null; max: number | null } | null {
+function memoryRegion(detailed: Obj, match: RegExp): { used: number | null; max: number | null; peak: number | null } | null {
   for (const [key, value] of Object.entries(detailed)) {
     if (!match.test(key)) continue;
     const usage = obj(obj(value).usage);
     const max = num(usage.max);
-    return { used: num(usage.used), max: max !== null && max > 0 ? max : null };
+    return { used: num(usage.used), max: max !== null && max > 0 ? max : null, peak: num(obj(obj(value).peakUsage).used) };
   }
   return null;
 }
@@ -274,9 +276,9 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
   const oldGen = memoryRegion(detailed, /old gen|tenured/i);
   const meta = memoryRegion(detailed, /^metaspace$/i);
   const gauges = [
-    gauge("old-gen", "Heap (Old Gen)", oldGen?.used ?? null, oldGen?.max ?? null),
+    gauge("old-gen", "Heap (Old Gen)", oldGen?.used ?? null, oldGen?.max ?? null, oldGen?.peak ?? null),
     gauge("heap", "Heap total", num(memory["heap-memory-usage"]), heapMax),
-    gauge("metaspace", "Metaspace", meta?.used ?? null, meta?.max ?? null),
+    gauge("metaspace", "Metaspace", meta?.used ?? null, meta?.max ?? null, meta?.peak ?? null),
     gauge(
       "server-memory",
       "Memória do servidor",

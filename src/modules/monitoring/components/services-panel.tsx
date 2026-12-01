@@ -1,4 +1,5 @@
 import { CircleCheck, CircleDashed, CircleX, Network } from "lucide-react";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import type { ServiceMonitor } from "../analysis";
@@ -12,7 +13,7 @@ const STATUS = {
 /**
  * Serviços de apoio do Fluig (Solr, e-mail, licenças, tempo real...), vindos de
  * GET /environment/api/v2/monitors. "Não monitorado" significa que o Fluig não tem o serviço
- * configurado, e não é tratado como falha.
+ * configurado, e não é tratado como falha. Fica recolhido, a não ser que algum serviço esteja em falha.
  */
 export function ServicesPanel({ services, error }: { services: ServiceMonitor[]; error: string | null }) {
   if (services.length === 0) {
@@ -24,13 +25,16 @@ export function ServicesPanel({ services, error }: { services: ServiceMonitor[];
     );
   }
   const failing = services.filter((s) => s.status === "falha").length;
+  const operating = services.filter((s) => s.status === "ok").length;
   return (
-    <Panel
+    <CollapsiblePanel
       title="Serviços de apoio"
       icon={Network}
+      defaultOpen={failing > 0}
       aside={
         <span className={cn("text-xs font-medium", failing > 0 ? "text-danger" : "text-success")}>
-          {failing > 0 ? `${failing} em falha` : "Todos os monitorados operando"}
+          {failing > 0 ? `${failing} em falha` : `${operating} operando`}
+          <span className="ml-1 font-normal text-muted">de {services.length}</span>
         </span>
       }
     >
@@ -55,6 +59,6 @@ export function ServicesPanel({ services, error }: { services: ServiceMonitor[];
           );
         })}
       </ul>
-    </Panel>
+    </CollapsiblePanel>
   );
 }

@@ -16,7 +16,16 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   return !!error && (error.code === "42P01" || error.code === "PGRST205" || /monitoring_snapshots/.test(error.message ?? ""));
 }
 
+/** Coluna ausente (migration 0012 não aplicada): cai para os indicadores antigos. */
+function isMissingColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? ""));
+}
+
 const MISSING = "O histórico de métricas não está ativo: aplique a migration 20261201000008_monitoring_snapshots.sql no Supabase.";
+
+const BASE_COLUMNS =
+  "collected_at, status, heap_used, heap_max, memory_used, memory_total, disk_used, disk_total, log_size, connected_users, threads, alerts, services_failing";
+const TIMELINE_COLUMNS = "heap_peak, metaspace_used, metaspace_max, threads_peak, health_ms";
 
 type Row = {
   collected_at: string;
@@ -32,6 +41,11 @@ type Row = {
   threads: number | null;
   alerts: number;
   services_failing: number | null;
+  heap_peak?: number | null;
+  metaspace_used?: number | null;
+  metaspace_max?: number | null;
+  threads_peak?: number | null;
+  health_ms?: number | null;
 };
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -51,6 +65,11 @@ function toPoint(r: Row): TrendPoint {
     threads: num(r.threads),
     alerts: r.alerts,
     servicesFailing: num(r.services_failing),
+    heapPeak: num(r.heap_peak),
+    metaspaceUsed: num(r.metaspace_used),
+    metaspaceMax: num(r.metaspace_max),
+    threadsPeak: num(r.threads_peak),
+    healthMs: num(r.health_ms),
   };
 }
 
@@ -62,21 +81,30 @@ export async function recordAndLoadTrend(
   source: "manual" | "agendada" = "manual",
 ): Promise<TrendResult> {
   const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
-  const { data, error } = await supabase
-    .from("monitoring_snapshots")
-    .select("collected_at, status, heap_used, heap_max, memory_used, memory_total, disk_used, disk_total, log_size, connected_users, threads, alerts, services_failing")
-    .eq("environment_id", env.id)
-    .gte("collected_at", since)
-    .order("collected_at", { ascending: false })
-    .limit(MAX_POINTS);
+  const query = (columns: string) =>
+    supabase
+      .from("monitoring_snapshots")
+      .select(columns)
+      .eq("environment_id", env.id)
+      .gte("collected_at", since)
+      .order("collected_at", { ascending: false })
+      .limit(MAX_POINTS);
+
+  let extended = true;
+  let { data, error } = await query(`${BASE_COLUMNS}, ${TIMELINE_COLUMNS}`);
+  if (error && isMissingColumn(error) && !isMissingTable(error)) {
+    extended = false;
+    ({ data, error } = await query(BASE_COLUMNS));
+  }
   if (error) return isMissingTable(error) ? { available: false, reason: MISSING } : { available: false, reason: "Não foi possível ler o histórico de métricas." };
 
   // Busca as mais recentes e devolve em ordem cronológica.
-  const points = ((data ?? []) as Row[]).map(toPoint).reverse();
+  const points = ((data ?? []) as unknown as Row[]).map(toPoint).reverse();
   const current = pointFromSnapshot(snapshot);
   const last = points[points.length - 1];
+
   if (!last || current.at - last.at >= MIN_INTERVAL_MS) {
-    const { error: insertError } = await supabase.from("monitoring_snapshots").insert({
+    const base = {
       workspace_id: env.workspace_id,
       environment_id: env.id,
       collected_at: new Date(current.at).toISOString(),
@@ -93,7 +121,18 @@ export async function recordAndLoadTrend(
       alerts: current.alerts,
       services_failing: current.servicesFailing,
       source,
-    });
+    };
+    const row = extended
+      ? {
+          ...base,
+          heap_peak: current.heapPeak,
+          metaspace_used: current.metaspaceUsed,
+          metaspace_max: current.metaspaceMax,
+          threads_peak: current.threadsPeak,
+          health_ms: current.healthMs,
+        }
+      : base;
+    const { error: insertError } = await supabase.from("monitoring_snapshots").insert(row);
     // Sem permissão de gravar (ex.: viewer) o histórico ainda é exibido.
     if (!insertError) points.push(current);
   } else {

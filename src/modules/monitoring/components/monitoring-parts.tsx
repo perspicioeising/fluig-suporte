@@ -15,6 +15,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "@/components/ui/sparkline";
@@ -186,8 +187,29 @@ export function KpiGrid({ snapshot, series }: { snapshot: MonitoringSnapshot; se
 /* -------------------------------- atenção -------------------------------- */
 
 export function AttentionPanel({ alerts }: { alerts: MonitoringAlert[] }) {
+  const counts = (["alta", "media", "baixa"] as Severity[])
+    .map((s) => ({ s, n: alerts.filter((a) => a.severity === s).length }))
+    .filter((c) => c.n > 0);
   return (
-    <Panel title="Precisa de atenção" icon={TriangleAlert}>
+    <CollapsiblePanel
+      title="Precisa de atenção"
+      icon={TriangleAlert}
+      // Abre sozinho só quando há algo grave; o resto fica resumido no cabeçalho.
+      defaultOpen={alerts.some((a) => a.severity === "alta")}
+      aside={
+        counts.length === 0 ? (
+          <span className="text-xs font-medium text-success">Nada fora do esperado</span>
+        ) : (
+          <span className="flex items-center gap-2 text-xs">
+            {counts.map(({ s, n }) => (
+              <span key={s} className={cn("font-medium", SEVERITY_TEXT[s])}>
+                {n} {SEVERITY_LABEL[s].toLowerCase()}
+              </span>
+            ))}
+          </span>
+        )
+      }
+    >
       {alerts.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted">
           <CircleCheck className="size-4 text-success" aria-hidden />
@@ -212,7 +234,7 @@ export function AttentionPanel({ alerts }: { alerts: MonitoringAlert[] }) {
           })}
         </ul>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }
 

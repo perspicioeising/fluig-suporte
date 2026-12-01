@@ -18,6 +18,11 @@ const p = (day: number, usedGb: number, totalGb = 100): TrendPoint => ({
   threads: null,
   alerts: 0,
   servicesFailing: null,
+  heapPeak: null,
+  metaspaceUsed: null,
+  metaspaceMax: null,
+  threadsPeak: null,
+  healthMs: null,
 });
 
 describe("projeção de disco", () => {

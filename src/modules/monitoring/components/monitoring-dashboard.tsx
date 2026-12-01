@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
+import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -13,6 +13,7 @@ import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { ServicesPanel } from "./services-panel";
 import { TrendPanel } from "./trend-panel";
+import { TimelinePanel } from "./timeline-panel";
 import type { TrendResult } from "../history";
 import {
   AttentionPanel,
@@ -28,8 +29,7 @@ import {
   type Series,
 } from "./monitoring-parts";
 
-export const MONITORING_TABS = ["geral", "recursos", "banco", "licencas", "artefatos", "resumo"] as const;
-export type MonitoringTab = (typeof MONITORING_TABS)[number];
+import type { MonitoringTab } from "../tabs";
 
 type Environment = { id: string; name: string };
 
@@ -141,6 +141,7 @@ export function MonitoringDashboard({
 
   const tabs: TabItem<MonitoringTab>[] = [
     { id: "geral", label: "Visão geral", icon: LayoutDashboard, count: snapshot?.alerts.length || undefined },
+    { id: "linha-do-tempo", label: "Linha do tempo", icon: ChartLine },
     { id: "recursos", label: "Recursos", icon: Gauge },
     { id: "banco", label: "Banco e pools", icon: Database },
     { id: "licencas", label: "Licenças", icon: KeyRound },
@@ -226,9 +227,18 @@ export function MonitoringDashboard({
                 <KpiGrid snapshot={snapshot} series={series} />
                 <AttentionPanel alerts={snapshot.alerts} />
                 <ServicesPanel services={snapshot.services} error={snapshot.servicesError} />
-                {trend.envId === envId && trend.data && <TrendPanel trend={trend.data} />}
+                {trend.envId === envId && trend.data && (
+                  <TrendPanel
+                    trend={trend.data}
+                    onOpenTimeline={() => {
+                      setTab("linha-do-tempo");
+                      syncUrl(envId, "linha-do-tempo");
+                    }}
+                  />
+                )}
               </>
             )}
+            {tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} />}
             {tab === "recursos" && (
               <>
                 <GaugeGrid gauges={snapshot.gauges} />

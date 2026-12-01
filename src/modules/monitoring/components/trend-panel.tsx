@@ -1,48 +1,21 @@
-import { HardDrive, History, TrendingUp } from "lucide-react";
+import { ChartLine, HardDrive, History } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
-import { Sparkline } from "@/components/ui/sparkline";
 import { cn } from "@/lib/utils";
 import type { TrendResult } from "../history";
-import { projectDiskFull, type TrendPoint } from "../trend";
+import { projectDiskFull } from "../trend";
 import { formatBytes } from "../format";
-
-const pct = (used: number | null, max: number | null) => (used !== null && max !== null && max > 0 ? (used / max) * 100 : null);
-
-function series(points: TrendPoint[], get: (p: TrendPoint) => number | null): number[] {
-  return points.map(get).filter((v): v is number => v !== null);
-}
-
-function Metric({ label, values, format, tone = "text-accent" }: { label: string; values: number[]; format: (v: number) => string; tone?: string }) {
-  if (values.length === 0) return null;
-  const first = values[0];
-  const last = values[values.length - 1];
-  const delta = last - first;
-  return (
-    <div className="flex flex-col gap-1 rounded-lg bg-surface-2 p-3">
-      <span className="text-xs text-muted">{label}</span>
-      <span className="flex items-end justify-between gap-2">
-        <span className="text-lg font-semibold tabular-nums">{format(last)}</span>
-        <Sparkline values={values} className={tone} />
-      </span>
-      {values.length > 1 && (
-        <span className="text-[11px] text-muted">
-          {delta === 0 ? "sem variação" : `${delta > 0 ? "+" : "−"}${format(Math.abs(delta))} no período`}
-        </span>
-      )}
-    </div>
-  );
-}
 
 const DAY_MS = 86_400_000;
 
 /**
- * Tendência das coletas guardadas (até 30 dias) e projeção de quando o disco enche. Ajuda a
- * antecipar o problema mais comum relatado pelo suporte: disco cheio sem aviso.
+ * Projeção de quando o disco enche, a partir das coletas guardadas (até 30 dias). Ajuda a antecipar
+ * o problema mais comum relatado pelo suporte: disco cheio sem aviso. Os gráficos de cada indicador
+ * ficam na aba Linha do tempo.
  */
-export function TrendPanel({ trend }: { trend: TrendResult }) {
+export function TrendPanel({ trend, onOpenTimeline }: { trend: TrendResult; onOpenTimeline?: () => void }) {
   if (!trend.available) {
     return (
-      <Panel title="Tendência" icon={History}>
+      <Panel title="Projeção de disco" icon={History}>
         <p className="text-sm text-muted">{trend.reason}</p>
       </Panel>
     );
@@ -56,9 +29,23 @@ export function TrendPanel({ trend }: { trend: TrendResult }) {
 
   return (
     <Panel
-      title="Tendência"
+      title="Projeção de disco"
       icon={History}
-      aside={<span className="text-xs text-muted">{points.length} coleta(s) · {periodLabel}</span>}
+      aside={
+        <span className="flex items-center gap-3">
+          <span className="text-xs text-muted">{points.length} coleta(s) · {periodLabel}</span>
+          {onOpenTimeline && (
+            <button
+              type="button"
+              onClick={onOpenTimeline}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-xs font-medium transition active:scale-[0.98] hover:bg-border/70"
+            >
+              <ChartLine className="size-3.5" aria-hidden />
+              Ver linha do tempo
+            </button>
+          )}
+        </span>
+      }
     >
       <div
         className={cn(
@@ -104,16 +91,6 @@ export function TrendPanel({ trend }: { trend: TrendResult }) {
         </div>
       </div>
 
-      <div className="grid gap-3 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
-        <Metric label="Disco usado" values={series(points, (p) => pct(p.diskUsed, p.diskTotal))} format={(v) => `${v.toFixed(1)}%`} tone="text-warning" />
-        <Metric label="Diretório de logs" values={series(points, (p) => p.logSize)} format={(v) => formatBytes(v)} />
-        <Metric label="Heap" values={series(points, (p) => pct(p.heapUsed, p.heapMax))} format={(v) => `${v.toFixed(1)}%`} />
-        <Metric label="Usuários conectados" values={series(points, (p) => p.users)} format={(v) => Math.round(v).toLocaleString("pt-BR")} />
-      </div>
-      <p className="flex items-center gap-1.5 text-[11px] text-muted">
-        <TrendingUp className="size-3" aria-hidden />
-        Guardamos só números agregados de cada coleta, por até 30 dias, visíveis para o workspace.
-      </p>
     </Panel>
   );
 }

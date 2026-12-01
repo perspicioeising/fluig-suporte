@@ -15,6 +15,12 @@ export type TrendPoint = {
   threads: number | null;
   alerts: number;
   servicesFailing: number | null;
+  /** Indicadores da migration 20261204000012 (null em coletas antigas ou sem a migration). */
+  heapPeak: number | null;
+  metaspaceUsed: number | null;
+  metaspaceMax: number | null;
+  threadsPeak: number | null;
+  healthMs: number | null;
 };
 
 export type DiskProjection =
@@ -26,6 +32,7 @@ export type DiskProjection =
 export function pointFromSnapshot(s: MonitoringSnapshot): TrendPoint {
   const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
   const mem = s.gauges.find((g) => g.id === "server-memory");
+  const meta = s.gauges.find((g) => g.id === "metaspace");
   return {
     at: s.collectedAt,
     status: s.status,
@@ -40,6 +47,12 @@ export function pointFromSnapshot(s: MonitoringSnapshot): TrendPoint {
     threads: s.threads.count,
     alerts: s.alerts.length,
     servicesFailing: s.services.length > 0 ? s.services.filter((x) => x.status === "falha").length : null,
+    // O pico do relatório é do Old Gen; só vale quando o medidor usado acima também é o Old Gen.
+    heapPeak: heap?.id === "old-gen" ? (heap.peak ?? null) : null,
+    metaspaceUsed: meta?.used ?? null,
+    metaspaceMax: meta?.max ?? null,
+    threadsPeak: s.threads.peak,
+    healthMs: s.health ? Math.round(s.health.durationMs) : null,
   };
 }
 
