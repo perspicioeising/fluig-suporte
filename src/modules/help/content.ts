@@ -394,10 +394,28 @@ Arraste o **server.log** ou selecione o arquivo. O app processa e mostra:
 
 - **Resumo:** tamanho, total de eventos, período coberto e contagem por nível (ERROR, WARN, INFO...).
 - **Disponibilidade e reinícios:** detecta cada vez que o serviço **reiniciou** (pelo marco de subida "up and running" / WildFly started). Para cada reinício informa o horário, o tempo fora do ar (quando há uma parada registrada antes) e a causa provável: **precedido por OutOfMemory**, **precedido por erro FATAL**, **parada registrada antes** (possível manutenção) ou **sem parada limpa antes** (possível queda abrupta). Vários reinícios em janela curta são sinalizados como **possível crash loop**. É o caminho para investigar **indisponibilidade** — a detecção é pelo reinício em si, não por silêncio no log.
-- **Buscar nos erros e avisos:** campo de busca por texto (sem diferenciar maiúsculas) na mensagem e no stack trace dos eventos de erro/aviso, com filtro por nível e o termo destacado. Útil para achar um erro específico (ex.: ‵mail‵, ‵timeout‵, o nome de um dataset).
 - **Problemas conhecidos:** padrões reconhecidos (falha de conexão com o banco, violação de constraint, falta de memória, timeout de serviço externo, erro em evento customizado, personificação negada, entre outros). Cada um traz a severidade, a contagem, um trecho de exemplo, **Como investigar** (passos objetivos) e, quando a base de conhecimento tem a página correspondente, **Solução na documentação oficial** com link direto.
 - **Operações lentas (JSChronos):** operações que o Fluig registrou como demoradas, da mais lenta para a menos, com os passos de investigação de lentidão.
-- **Linha do tempo** e **erros/avisos agrupados** (ocorrências equivalentes juntas, da mais frequente para a menos).
+
+O resultado é dividido em três abas: **Visão geral**, **Explorador** e **Ambiente**.
+
+### Explorador de eventos
+
+Mostra os eventos retidos (erros, avisos e eventos relevantes, até 5.000) com:
+
+- **Histograma** no tempo, colorido por nível. Arraste sobre ele para filtrar um intervalo.
+- **Agrupar por padrão:** ocorrências equivalentes ficam juntas, da mais frequente para a menos.
+- **Filtros** em chips e facetas (nível, origem), mais busca por texto na mensagem e no stack trace.
+- **Painel de detalhe** ao selecionar um evento, sem abrir modal.
+- **Atalhos:** / busca, j/k navegam, e alterna erros, g alterna agrupamento, Esc fecha o detalhe.
+
+### Assistente de IA do log
+
+O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador. Há limite de uso por usuário (12 por minuto, 200 por dia) e é preciso haver créditos na conta Anthropic do servidor.
+
+### Paleta de comandos
+
+**Ctrl+K** (ou **Cmd+K**) abre a paleta para ir a qualquer tela, inclusive as ferramentas avançadas que não aparecem no menu.
 
 ### Aba Configurações
 

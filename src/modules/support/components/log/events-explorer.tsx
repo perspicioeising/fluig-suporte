@@ -1,0 +1,590 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Layers, List, Search, SearchX, X } from "lucide-react";
+import { Panel } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
+import { signatureOf, type TimelineBucket } from "../../log-analysis";
+import type { LogEvent, LogLevel } from "../../log-parser";
+import type { AnalysisResult } from "../../stream-reader";
+import { formatLogTime } from "../../format";
+import { LEVEL_STYLE } from "./log-styles";
+
+/** Pedido de foco vindo de fora (ex.: citação da IA): abre o evento da linha indicada. */
+export type FocusRequest = { line: number; nonce: number } | null;
+
+type Mode = "todos" | "erros" | "avisos";
+type Range = [number, number] | null;
+
+type Row = {
+  key: string;
+  level: LogLevel;
+  epochMs: number;
+  line: number;
+  category: string;
+  message: string;
+  /** Total real (arquivo inteiro) quando agrupado; 1 no modo plano. */
+  count: number;
+  /** Eventos retidos deste padrão (detalhe completo). */
+  events: LogEvent[];
+};
+
+const ROW_H = 46;
+const LIST_H = 468;
+const MAX_FACETS = 8;
+const MAX_OCCURRENCES = 60;
+
+const LEVEL_RANK: Record<LogLevel, number> = { FATAL: 0, ERROR: 1, WARN: 2, INFO: 3, DEBUG: 4, TRACE: 5 };
+
+const isEditable = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
+const shortCategory = (c: string) => c.split(".").slice(-2).join(".") || c;
+
+/* --------------------------------- histograma --------------------------------- */
+
+/**
+ * Volume de erros e avisos por janela, colorido por nível. Arraste para selecionar um período
+ * (vale para a lista abaixo); clique em uma barra para isolar a janela.
+ */
+function VolumeHistogram({
+  buckets,
+  bucketMs,
+  range,
+  onChange,
+}: {
+  buckets: TimelineBucket[];
+  bucketMs: number;
+  range: Range;
+  onChange: (r: Range) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
+  const n = buckets.length;
+  const max = Math.max(1, ...buckets.map((b) => b.errors + b.warns));
+
+  const indexAt = (clientX: number) => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return 0;
+    return Math.min(n - 1, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * n)));
+  };
+
+  // Seleção visível: arrastando agora ou o período já aplicado.
+  let selLo = -1;
+  let selHi = -1;
+  if (drag) {
+    selLo = Math.min(drag.a, drag.b);
+    selHi = Math.max(drag.a, drag.b);
+  } else if (range) {
+    selLo = buckets.findIndex((b) => b.startEpochMs + bucketMs > range[0]);
+    const last = buckets.map((b) => b.startEpochMs < range[1]).lastIndexOf(true);
+    selHi = last;
+  }
+  const hasSel = selLo >= 0 && selHi >= selLo;
+
+  return (
+    <div className="space-y-1.5">
+      <div
+        ref={ref}
+        role="group"
+        aria-label="Volume de erros e avisos por janela de tempo. Arraste para selecionar um período."
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const i = indexAt(e.clientX);
+          setDrag({ a: i, b: i });
+        }}
+        onPointerMove={(e) => drag && setDrag({ a: drag.a, b: indexAt(e.clientX) })}
+        onPointerUp={() => {
+          if (!drag) return;
+          const lo = Math.min(drag.a, drag.b);
+          const hi = Math.max(drag.a, drag.b);
+          onChange([buckets[lo].startEpochMs, buckets[hi].startEpochMs + bucketMs]);
+          setDrag(null);
+        }}
+        className="relative flex h-24 cursor-crosshair touch-none items-end gap-px overflow-hidden rounded-lg border border-border bg-surface-2 p-1 select-none"
+      >
+        {buckets.map((b) => {
+          const h = (v: number) => `${Math.max(v > 0 ? 8 : 0, (v / max) * 100)}%`;
+          return (
+            <div
+              key={b.startEpochMs}
+              className="flex h-full min-w-[2px] flex-1 flex-col justify-end"
+              title={`${formatLogTime(b.startEpochMs)} — ${b.errors} erro(s), ${b.warns} aviso(s)`}
+            >
+              <div className="w-full bg-warning" style={{ height: h(b.warns) }} />
+              <div className="w-full bg-danger" style={{ height: h(b.errors) }} />
+            </div>
+          );
+        })}
+        {hasSel && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 rounded-sm border-x border-accent bg-accent/15"
+            style={{ left: `${(selLo / n) * 100}%`, width: `${((selHi - selLo + 1) / n) * 100}%` }}
+          />
+        )}
+      </div>
+      <div className="flex items-center justify-between text-[11px] text-muted">
+        <span>{formatLogTime(buckets[0].startEpochMs, false)}</span>
+        <span className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-danger" aria-hidden />erros</span>
+          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-warning" aria-hidden />avisos</span>
+        </span>
+        <span>{formatLogTime(buckets[n - 1].startEpochMs + bucketMs, false)}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------- detalhe ----------------------------------- */
+
+function DetailPanel({
+  row,
+  event,
+  onPick,
+  onClose,
+  onFilterCategory,
+}: {
+  row: Row;
+  event: LogEvent;
+  onPick: (line: number) => void;
+  onClose: () => void;
+  onFilterCategory: (c: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`${event.timestamp} ${event.level} [${event.category}] ${event.message}${event.detail ? `\n${event.detail}` : ""}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch {
+      /* sem permissão de clipboard: o texto continua selecionável */
+    }
+  }
+
+  const others = row.events.slice(0, MAX_OCCURRENCES);
+
+  return (
+    <aside aria-label="Detalhe do evento" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-2/60 p-3 animate-slide-in-right">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className={cn("font-mono font-semibold", LEVEL_STYLE[event.level])}>{event.level}</span>
+          <span className="text-muted">{formatLogTime(event.epochMs)}</span>
+          <span className="text-muted">· linha {event.line}</span>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar detalhe (Esc)" className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-foreground">
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Categoria</dt>
+        <dd className="truncate font-mono" title={event.category}>{event.category || "—"}</dd>
+        <dt className="text-muted">Thread</dt>
+        <dd className="truncate font-mono" title={event.thread}>{event.thread || "—"}</dd>
+        {row.count > 1 && (
+          <>
+            <dt className="text-muted">Ocorrências</dt>
+            <dd className="tabular-nums">{row.count.toLocaleString("pt-BR")}× neste padrão</dd>
+          </>
+        )}
+      </dl>
+
+      <p className="text-sm break-words">{event.message}</p>
+
+      {event.detail ? (
+        <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/90">
+          {event.detail}
+        </pre>
+      ) : (
+        <p className="text-xs text-muted">Este evento não tem stack trace.</p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface"
+        >
+          {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+          {copied ? "Copiado" : "Copiar"}
+        </button>
+        {event.category && (
+          <button
+            type="button"
+            onClick={() => onFilterCategory(event.category)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface"
+          >
+            Filtrar por esta categoria
+          </button>
+        )}
+      </div>
+
+      {others.length > 1 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted">Outras ocorrências retidas ({row.events.length})</p>
+          <ul className="max-h-32 space-y-0.5 overflow-auto text-xs">
+            {others.map((o) => (
+              <li key={o.line}>
+                <button
+                  type="button"
+                  onClick={() => onPick(o.line)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded px-2 py-1 text-left transition-colors hover:bg-surface",
+                    o.line === event.line && "bg-surface font-medium",
+                  )}
+                >
+                  <span className="font-mono tabular-nums text-muted">{formatLogTime(o.epochMs)}</span>
+                  <span className="text-muted">linha {o.line}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+/* ---------------------------------- explorador ---------------------------------- */
+
+/**
+ * Explorador dos erros e avisos retidos (até os primeiros 5.000, com stack trace). Agrupa por padrão
+ * (1.243 linhas iguais viram uma só com a contagem real do arquivo), filtra por nível, período,
+ * categoria e texto, e abre o detalhe num painel lateral. Atalhos: / busca, j/k navega, Enter abre,
+ * e alterna só erros, g alterna agrupar, Esc fecha.
+ */
+export function EventsExplorer({ result, focus }: { result: AnalysisResult; focus: FocusRequest }) {
+  const { keptErrorEvents: events, truncatedEvents } = result;
+  const { timeline, bucketMs, errorGroups } = result.summary;
+
+  const [term, setTerm] = useState("");
+  const [mode, setMode] = useState<Mode>("todos");
+  const [category, setCategory] = useState<string | null>(null);
+  const [range, setRange] = useState<Range>(null);
+  const [grouped, setGrouped] = useState(true);
+  const [sel, setSel] = useState<{ key: string; line: number } | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [scrollTo, setScrollTo] = useState<{ index: number; nonce: number } | null>(null);
+  const [seenNonce, setSeenNonce] = useState(0);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const query = term.trim().toLowerCase();
+  const totals = useMemo(() => new Map(errorGroups.map((g) => [g.signature, g.count])), [errorGroups]);
+  const byLine = useMemo(() => new Map(events.map((e) => [e.line, e])), [events]);
+
+  // Eventos depois dos filtros, exceto categoria (para as facetas refletirem o contexto).
+  const base = useMemo(() => {
+    return events.filter((e) => {
+      if (mode === "erros" && e.level !== "ERROR" && e.level !== "FATAL") return false;
+      if (mode === "avisos" && e.level !== "WARN") return false;
+      if (range && (e.epochMs < range[0] || e.epochMs >= range[1])) return false;
+      if (query.length >= 2) {
+        const hay = (e.detail ? `${e.message}\n${e.detail}` : e.message).toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [events, mode, range, query]);
+
+  const facets = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of base) if (e.category) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_FACETS);
+  }, [base]);
+
+  const filtered = useMemo(() => (category ? base.filter((e) => e.category === category) : base), [base, category]);
+
+  const rows: Row[] = useMemo(() => {
+    if (!grouped) {
+      return filtered.map((e) => ({
+        key: `l${e.line}`,
+        level: e.level,
+        epochMs: e.epochMs,
+        line: e.line,
+        category: e.category,
+        message: e.message,
+        count: 1,
+        events: [e],
+      }));
+    }
+    const groups = new Map<string, Row>();
+    for (const e of filtered) {
+      const sig = signatureOf(e);
+      const g = groups.get(sig);
+      if (g) {
+        g.events.push(e);
+        g.epochMs = Math.max(g.epochMs, e.epochMs);
+        if (LEVEL_RANK[e.level] < LEVEL_RANK[g.level]) g.level = e.level;
+      } else {
+        groups.set(sig, { key: sig, level: e.level, epochMs: e.epochMs, line: e.line, category: e.category, message: e.message, count: 0, events: [e] });
+      }
+    }
+    return [...groups.values()]
+      .map((g) => ({ ...g, count: Math.max(g.events.length, totals.get(g.key) ?? 0) }))
+      .sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
+  }, [filtered, grouped, totals]);
+
+  // Foco vindo de fora (citação da IA): limpa filtros, seleciona e rola até a linha.
+  if (focus && focus.nonce !== seenNonce && byLine.has(focus.line)) {
+    setSeenNonce(focus.nonce);
+    setTerm("");
+    setMode("todos");
+    setCategory(null);
+    setRange(null);
+    setGrouped(false);
+    const idx = events.findIndex((e) => e.line === focus.line);
+    setSel({ key: `l${focus.line}`, line: focus.line });
+    setScrollTo({ index: idx, nonce: focus.nonce });
+  }
+
+  useEffect(() => {
+    if (!scrollTo || !listRef.current) return;
+    listRef.current.scrollTop = Math.max(0, scrollTo.index * ROW_H - LIST_H / 2);
+  }, [scrollTo]);
+
+  // Atalhos globais: "/" foca a busca; "e" alterna só erros; "g" alterna agrupar; Esc fecha o detalhe.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/" && !isEditable(e.target)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "e" && !isEditable(e.target)) {
+        setMode((m) => (m === "erros" ? "todos" : "erros"));
+      } else if (e.key === "g" && !isEditable(e.target)) {
+        setGrouped((v) => !v);
+      } else if (e.key === "Escape") {
+        setSel(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const selectedRow = sel ? (rows.find((r) => r.key === sel.key) ?? rowFromLine(sel.line, byLine)) : null;
+  const selectedEvent = sel ? byLine.get(sel.line) : undefined;
+
+  function move(delta: number) {
+    if (rows.length === 0) return;
+    const current = sel ? rows.findIndex((r) => r.key === sel.key) : -1;
+    const next = Math.min(rows.length - 1, Math.max(0, current + delta));
+    const row = rows[next];
+    setSel({ key: row.key, line: row.events[0].line });
+    const el = listRef.current;
+    if (el) {
+      if (next * ROW_H < el.scrollTop) el.scrollTop = next * ROW_H;
+      else if ((next + 1) * ROW_H > el.scrollTop + LIST_H) el.scrollTop = (next + 1) * ROW_H - LIST_H;
+    }
+  }
+
+  function clearFilters() {
+    setTerm("");
+    setMode("todos");
+    setCategory(null);
+    setRange(null);
+  }
+
+  const activeFilters = (query.length >= 2 ? 1 : 0) + (mode !== "todos" ? 1 : 0) + (category ? 1 : 0) + (range ? 1 : 0);
+  const start = Math.max(0, Math.floor(scrollTop / ROW_H) - 4);
+  const end = Math.min(rows.length, Math.ceil((scrollTop + LIST_H) / ROW_H) + 4);
+
+  const countOf = (m: Mode) =>
+    m === "todos" ? events.length : events.filter((e) => (m === "erros" ? e.level === "ERROR" || e.level === "FATAL" : e.level === "WARN")).length;
+
+  return (
+    <Panel
+      title="Explorador de eventos"
+      icon={Search}
+      aside={
+        <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Modo de exibição">
+          {([
+            { id: true, label: "Agrupado", icon: Layers },
+            { id: false, label: "Linha a linha", icon: List },
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={grouped === id}
+              onClick={() => setGrouped(id)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded px-2 py-1 transition-colors",
+                grouped === id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {timeline.length > 0 && <VolumeHistogram buckets={timeline} bucketMs={bucketMs} range={range} onChange={setRange} />}
+
+      {/* Filtros */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-48 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            ref={searchRef}
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Buscar na mensagem e no stack trace…  ( / )"
+            aria-label="Buscar nos eventos"
+            className="w-full rounded-md border border-border bg-surface-2 py-2 pr-3 pl-9 text-sm transition-colors placeholder:text-muted hover:border-accent/50"
+          />
+        </div>
+        <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Nível">
+          {(["todos", "erros", "avisos"] as Mode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "rounded px-2.5 py-1 capitalize transition-colors",
+                mode === m ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground",
+              )}
+            >
+              {m} <span className="tabular-nums opacity-70">{countOf(m)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {(facets.length > 0 || activeFilters > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {range && (
+            <button type="button" onClick={() => setRange(null)} className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs text-accent">
+              {formatLogTime(range[0], false)} → {formatLogTime(range[1], false)}
+              <X className="size-3" aria-hidden />
+            </button>
+          )}
+          {category && (
+            <button type="button" onClick={() => setCategory(null)} className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-xs text-accent" title={category}>
+              {shortCategory(category)}
+              <X className="size-3" aria-hidden />
+            </button>
+          )}
+          {!category &&
+            facets.map(([c, n]) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                title={c}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground"
+              >
+                {shortCategory(c)}
+                <span className="tabular-nums opacity-70">{n}</span>
+              </button>
+            ))}
+          {activeFilters > 0 && (
+            <button type="button" onClick={clearFilters} className="ml-auto text-xs text-accent hover:underline">
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      )}
+
+      <p className="text-xs text-muted">
+        {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded border border-border px-1">/</kbd> buscar,{" "}
+        <kbd className="rounded border border-border px-1">j</kbd>/<kbd className="rounded border border-border px-1">k</kbd> navegar,{" "}
+        <kbd className="rounded border border-border px-1">e</kbd> só erros, <kbd className="rounded border border-border px-1">g</kbd> agrupar.
+        {truncatedEvents && " O arquivo tem muitos erros: o detalhe cobre os primeiros 5.000, mas as contagens por padrão são do arquivo inteiro."}
+      </p>
+
+      <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
+        {/* Lista virtualizada */}
+        {rows.length === 0 ? (
+          <div className="grid place-items-center gap-2 rounded-lg border border-dashed border-border py-12 text-center">
+            <SearchX className="size-6 text-muted" aria-hidden />
+            <p className="text-sm font-medium">Nenhum evento com esses filtros</p>
+            <p className="max-w-xs text-xs text-muted">Amplie o período no histograma, remova a categoria ou busque outro termo.</p>
+            {activeFilters > 0 && (
+              <button type="button" onClick={clearFilters} className="rounded-md border border-border px-3 py-1.5 text-xs transition hover:bg-surface-2">
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        ) : (
+          <div
+            ref={listRef}
+            tabIndex={0}
+            role="listbox"
+            aria-label="Eventos"
+            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+            onKeyDown={(e) => {
+              if (e.key === "j" || e.key === "ArrowDown") {
+                e.preventDefault();
+                move(1);
+              } else if (e.key === "k" || e.key === "ArrowUp") {
+                e.preventDefault();
+                move(-1);
+              } else if (e.key === "Enter" && !sel) {
+                move(1);
+              }
+            }}
+            style={{ height: Math.min(LIST_H, rows.length * ROW_H) }}
+            className="overflow-y-auto rounded-lg border border-border bg-surface outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <div className="relative" style={{ height: rows.length * ROW_H }}>
+              {rows.slice(start, end).map((row, i) => {
+                const active = sel?.key === row.key;
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => setSel({ key: row.key, line: row.events[0].line })}
+                    style={{ position: "absolute", top: (start + i) * ROW_H, height: ROW_H, left: 0, right: 0 }}
+                    className={cn(
+                      "flex items-center gap-3 border-b border-border px-3 text-left transition-colors hover:bg-surface-2",
+                      active && "bg-surface-2 shadow-[inset_2px_0_0_var(--accent)]",
+                    )}
+                  >
+                    <span className={cn("w-12 shrink-0 font-mono text-[11px] font-semibold", LEVEL_STYLE[row.level])}>{row.level}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-mono text-xs">{row.message}</span>
+                      <span className="block truncate font-mono text-[10px] text-muted">
+                        {shortCategory(row.category)} · linha {row.line} · {formatLogTime(row.epochMs)}
+                      </span>
+                    </span>
+                    {row.count > 1 && (
+                      <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium tabular-nums">
+                        {row.count.toLocaleString("pt-BR")}×
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {selectedRow && selectedEvent && (
+          <DetailPanel
+            key={selectedEvent.line}
+            row={selectedRow}
+            event={selectedEvent}
+            onPick={(line) => sel && setSel({ key: sel.key, line })}
+            onClose={() => setSel(null)}
+            onFilterCategory={(c) => setCategory(c)}
+          />
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/** Reconstrói uma linha mínima quando o evento aberto saiu da lista por causa de um filtro novo. */
+function rowFromLine(line: number, byLine: Map<number, LogEvent>): Row | null {
+  const e = byLine.get(line);
+  if (!e) return null;
+  return { key: `l${e.line}`, level: e.level, epochMs: e.epochMs, line: e.line, category: e.category, message: e.message, count: 1, events: [e] };
+}

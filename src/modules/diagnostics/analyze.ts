@@ -25,14 +25,18 @@ function json(body: unknown, status: number) {
   });
 }
 
-function friendlyAnthropicError(error: unknown): string {
+export function friendlyAnthropicError(error: unknown): string {
   if (error instanceof Anthropic.APIError) {
+    // 400 com "credit balance": conta sem saldo (problema de cobrança, não de código nem de rede).
+    if (error.status === 400 && /credit balance/i.test(error.message)) {
+      return "A conta da Anthropic usada pelo servidor está sem créditos. Recarregue em Plans & Billing no console da Anthropic e tente de novo.";
+    }
     if (error.status === 401 || error.status === 403) return "A chave da Anthropic configurada no servidor foi recusada.";
     if (error.status === 429) return "O limite de requisições da Anthropic foi atingido. Tente novamente em instantes.";
     if (error.status === 529 || (error.status ?? 0) >= 500) return "O serviço da Anthropic está indisponível no momento.";
     if (error.status === 404) return "O modelo configurado não está disponível para a chave. Verifique ANTHROPIC_MODEL.";
   }
-  return "Não foi possível gerar o diagnóstico agora. Tente novamente.";
+  return "Não foi possível gerar a resposta agora. Tente novamente.";
 }
 
 const stripBody = (text: string | null) =>

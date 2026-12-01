@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { formatBytes } from "../format";
 import { LogResults } from "./log-results";
+import type { FocusRequest } from "./log/events-explorer";
 
 type Phase = "idle" | "reading" | "done" | "error";
 
@@ -16,10 +17,13 @@ type Phase = "idle" | "reading" | "done" | "error";
 export function LogAnalyzer({
   onResult,
   initialResult = null,
+  focus = null,
 }: {
   onResult?: (r: AnalysisResult | null) => void;
   /** Resultado restaurado (sessionStorage) para reexibir ao voltar à tela. */
   initialResult?: AnalysisResult | null;
+  /** Pedido para abrir um evento por linha no explorador (citações da IA). */
+  focus?: FocusRequest;
 } = {}) {
   const [phase, setPhase] = useState<Phase>(initialResult ? "done" : "idle");
   const [progress, setProgress] = useState<Progress>({ bytesRead: 0, total: 0 });
@@ -61,11 +65,22 @@ export function LogAnalyzer({
     if (file) void run(file);
   }
 
+  // Com o log já analisado, a área grande de upload vira uma barra compacta (mais espaço para o resultado).
+  const compact = phase === "done" && !!result;
   const pct = progress.total ? Math.round((progress.bytesRead / progress.total) * 100) : 0;
 
   return (
     <div className="space-y-4">
-      {/* Dropzone */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".log,.txt,text/plain"
+        className="hidden"
+        onChange={(e) => pick(e.target.files)}
+      />
+
+      {/* Dropzone (some depois da análise, dando lugar à barra compacta) */}
+      {!compact && (
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -97,14 +112,8 @@ export function LogAnalyzer({
           <Upload className="size-4" aria-hidden />
           Selecionar arquivo
         </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".log,.txt,text/plain"
-          className="hidden"
-          onChange={(e) => pick(e.target.files)}
-        />
       </div>
+      )}
 
       {/* Progresso */}
       {phase === "reading" && (
@@ -138,13 +147,22 @@ export function LogAnalyzer({
 
       {phase === "done" && result && (
         <>
-          <p className="text-xs text-muted">
-            {elapsed > 0 ? `Analisado em ${(elapsed / 1000).toFixed(1)}s. ` : "Análise anterior restaurada. "}
-            <button type="button" onClick={() => inputRef.current?.click()} className="text-accent hover:underline">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm">
+            <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
+            <span className="min-w-0 truncate font-medium" title={result.fileName}>{result.fileName}</span>
+            <span className="text-xs text-muted">
+              {formatBytes(result.fileSize)} · {elapsed > 0 ? `analisado em ${(elapsed / 1000).toFixed(1)}s` : "análise anterior restaurada"}
+            </span>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs transition active:scale-[0.98] hover:bg-surface-2"
+            >
+              <Upload className="size-3.5" aria-hidden />
               Analisar outro arquivo
             </button>
-          </p>
-          <LogResults result={result} />
+          </div>
+          <LogResults result={result} focus={focus} />
         </>
       )}
     </div>

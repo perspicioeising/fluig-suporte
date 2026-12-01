@@ -7,6 +7,7 @@ import { logout } from "@/modules/auth/actions";
 import { NAV_ITEMS } from "../nav-items";
 import { toggleMobileOpen, useSidebarState } from "../sidebar-store";
 import { SIDEBAR_ID } from "./sidebar";
+import { CommandPalette } from "./command-palette";
 import { ThemeToggle } from "./theme-toggle";
 
 /** Título da página atual, com "migalha" para subpáginas (ex.: APIs Fluig › Detalhe). */
@@ -55,6 +56,7 @@ export function AppHeader({ email }: { email: string }) {
       <PageTitle />
 
       <div className="ml-auto flex items-center gap-2">
+        <CommandPalette />
         <ThemeToggle />
         <span
           aria-hidden
