@@ -6,7 +6,8 @@ import { ExecuteSchema } from "@/modules/tester/schemas";
 // Chamadas ao Fluig podem demorar (limite interno de 30 s por requisição).
 export const maxDuration = 60;
 
-const MAX_BODY_BYTES = 1_500_000;
+// Cabe um arquivo de 3 MB em base64 (multipart); a plataforma limita o corpo a ~4,5 MB.
+const MAX_BODY_BYTES = 4_400_000;
 
 export async function POST(request: NextRequest) {
   if (isCrossSiteRequest(request.headers)) {

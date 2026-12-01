@@ -22,11 +22,15 @@ const SOAP_NS = {
 
 /* ------------------------------ Geração ---------------------------------- */
 
+/** Código da empresa (tenant) no Fluig. O valor 0 do exemplo genérico falha; 1 é o tenant padrão de uma instalação. */
+const COMPANY_NAMES = /^companyId$/i;
+
 function sampleScalar(type: string, name: string, values?: Record<string, string>): string {
   if (USERNAME_NAMES.test(name) && /string/i.test(type)) return ENV_USERNAME;
   if (PASSWORD_NAMES.test(name) && /string/i.test(type)) return ENV_PASSWORD;
   const provided = values?.[name];
   if (provided !== undefined && provided !== "") return provided;
+  if (COMPANY_NAMES.test(name) && /int|long|short/i.test(type)) return "1";
 
   switch (type.split(":").pop()) {
     case "int":
@@ -76,6 +80,24 @@ function comments(param: ParamNode, indent: string): string[] {
   return out;
 }
 
+/** Algum valor informado pelo usuário cai dentro deste parâmetro (ou é ele mesmo)? */
+function hasProvidedValue(param: ParamNode, values?: Record<string, string>): boolean {
+  if (!values) return false;
+  if (values[param.name] !== undefined && values[param.name] !== "") return true;
+  return (param.children ?? []).some((c) => hasProvidedValue(c, values));
+}
+
+/** Transforma um trecho de XML em comentário (sem "--", que é proibido dentro de comentário XML). */
+function asComment(xml: string, indent: string): string {
+  const inner = xml
+    .split("\n")
+    .filter((l) => !/^\s*<!--.*-->\s*$/.test(l))
+    .join("\n")
+    .replace(/<!--(.*?)-->/g, "")
+    .replace(/--/g, "- -");
+  return `${indent}<!--Item de exemplo (opcional). Remova os traços de comentário para enviar:\n${inner}\n${indent}-->`;
+}
+
 function renderParam(
   param: ParamNode,
   prefixes: Prefixes,
@@ -85,7 +107,18 @@ function renderParam(
 ): string {
   const indent = "  ".repeat(depth);
   const tag = param.qualified && param.ns ? `${prefixes.get(param.ns)}:${param.name}` : param.name;
+
+  // Lista opcional (0..n) sem valor informado: vai como comentário. Um item de exemplo com
+  // "string" no lugar dos valores (ex.: filtro de dataset) faz o Fluig devolver Fault.
+  const repeatable = param.maxOccurs === null || param.maxOccurs > 1;
+  if (param.minOccurs === 0 && repeatable && !hasProvidedValue(param, values)) {
+    return asComment(renderParam({ ...param, minOccurs: 1 }, prefixes, depth, stack, values), indent);
+  }
+
   const lines = comments(param, indent);
+  if (COMPANY_NAMES.test(param.name) && !values?.[param.name]) {
+    lines.push(`${indent}<!--Código da empresa (tenant). 1 é o padrão de uma instalação; confira no ambiente.-->`);
+  }
 
   if (param.placeholder) {
     lines.push(`${indent}<${tag}><!--${param.placeholder}--></${tag}>`);

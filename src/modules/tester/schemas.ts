@@ -6,7 +6,7 @@ export type HttpMethod = (typeof HTTP_METHODS)[number];
 /** Métodos que não alteram dados no servidor. */
 export const READ_ONLY_METHODS: readonly HttpMethod[] = ["GET", "HEAD", "OPTIONS"];
 
-export const BODY_TYPES = ["none", "json", "xml", "text", "form"] as const;
+export const BODY_TYPES = ["none", "json", "xml", "text", "form", "multipart"] as const;
 export type BodyType = (typeof BODY_TYPES)[number];
 
 export const KeyValueSchema = z.object({
@@ -37,7 +37,8 @@ export const ExecuteSchema = z.object({
   query: z.array(KeyValueSchema).max(50),
   headers: z.array(KeyValueSchema).max(50),
   bodyType: z.enum(BODY_TYPES),
-  body: z.string().max(1_000_000).optional(),
+  // Até ~4,3 MB: o multipart leva o arquivo em base64 (limite de 4,5 MB do corpo na plataforma).
+  body: z.string().max(4_300_000).optional(),
 });
 export type ExecuteInput = z.infer<typeof ExecuteSchema>;
 

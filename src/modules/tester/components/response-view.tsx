@@ -64,6 +64,14 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
         </p>
       )}
 
+      {/* O Fluig responde NotFoundException também quando o usuário não tem permissão no documento. */}
+      {response.status !== null && response.status >= 400 && /NotFoundException/.test(response.body.slice(0, 500)) && (
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+          <strong>NotFoundException</strong> nem sempre significa que o recurso não existe: o Fluig devolve o mesmo erro
+          quando o usuário do ambiente não tem permissão para vê-lo. Confira o ID e as permissões do usuário.
+        </p>
+      )}
+
       {response.historyId && (response.status === null || response.status >= 400 || "fault" in response) && (
         <p className="text-sm">
           <Link

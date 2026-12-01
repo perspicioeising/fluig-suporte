@@ -14,6 +14,9 @@ export async function saveRequest(input: SaveRequestInput): Promise<ActionResult
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
   const data = parsed.data;
+  if (data.bodyType === "multipart") {
+    return { ok: false, message: "Requisições com arquivo (multipart) não podem ser salvas em coleção, porque o arquivo não é guardado." };
+  }
 
   const workspace = await getActiveWorkspace();
   if (!workspace || !(WRITE_ROLES as readonly string[]).includes(workspace.role)) {

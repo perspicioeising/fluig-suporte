@@ -96,3 +96,43 @@ describe("envelope", () => {
     assert.equal(parseSoapFault("<ok/>"), null);
   });
 });
+
+describe("envelope: listas opcionais e companyId", () => {
+  const op = {
+    service: "S", port: "P", name: "getDataset", soapAction: "getDataset", style: "document", use: "literal", soapVersion: "1.1", endpoint: null,
+    output: { wrapper: null, params: [] }, faults: [],
+    input: {
+      wrapper: { ns: "urn:x", name: "getDataset" },
+      params: [
+        { name: "companyId", type: "int", minOccurs: 1, maxOccurs: 1, ns: "", qualified: false },
+        { name: "name", type: "string", minOccurs: 1, maxOccurs: 1, ns: "", qualified: false },
+        {
+          name: "constraints", type: "arr", minOccurs: 1, maxOccurs: 1, ns: "", qualified: false,
+          children: [
+            {
+              name: "item", type: "c", minOccurs: 0, maxOccurs: null, ns: "", qualified: false,
+              children: [{ name: "fieldName", type: "string", minOccurs: 0, maxOccurs: 1, ns: "", qualified: false }],
+            },
+          ],
+        },
+      ],
+    },
+  } as const;
+
+  test("item opcional repetível vira comentário e o envelope continua válido", () => {
+    const xml = buildSoapEnvelope(op as never);
+    assert.ok(inspectEnvelope(xml).ok);
+    assert.match(xml, /<constraints>\s*<!--Item de exemplo/);
+    assert.doesNotMatch(xml.replace(/<!--[\s\S]*?-->/g, ""), /<item>/);
+  });
+
+  test("item com valor informado é enviado de verdade", () => {
+    const xml = buildSoapEnvelope(op as never, { fieldName: "colleagueId" });
+    assert.match(xml, /<item>\s*(<!--[^>]*-->\s*)*<fieldName>colleagueId<\/fieldName>/);
+  });
+
+  test("companyId sai como 1 com dica, e respeita o informado", () => {
+    assert.match(buildSoapEnvelope(op as never), /<companyId>1<\/companyId>/);
+    assert.match(buildSoapEnvelope(op as never, { companyId: "7" }), /<companyId>7<\/companyId>/);
+  });
+});

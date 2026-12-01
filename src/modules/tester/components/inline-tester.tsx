@@ -24,10 +24,21 @@ const BODY_LABELS: Record<BodyType, string> = {
   xml: "XML",
   text: "Texto",
   form: "Formulário (urlencoded)",
+  multipart: "Multipart (arquivo)",
 };
 import { useExecuteRequest } from "../use-execute";
 import { KeyValueEditor } from "./key-value-editor";
+import { MultipartEditor } from "./multipart-editor";
 import { ResponseView } from "./response-view";
+
+const isJson = (s: string) => {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
 
@@ -189,7 +200,8 @@ export function InlineTester({
             ))}
           </select>
         </div>
-        {bodyType !== "none" && (
+        {bodyType === "multipart" && <MultipartEditor value={body} onChange={setBody} />}
+        {bodyType !== "none" && bodyType !== "multipart" && (
           <>
             <label htmlFor="inline-body" className="sr-only">Corpo da requisição</label>
             <textarea
@@ -203,6 +215,12 @@ export function InlineTester({
             />
             {!canHaveBody && (
               <p className="text-xs text-muted">Requisições {method} normalmente não enviam corpo.</p>
+            )}
+            {suggestion?.source === "documentacao" && bodyType === "json" && !isJson(body) && (
+              <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
+                O exemplo da documentação oficial não é um JSON válido (comentários ou vírgulas fora do padrão). Ajuste o
+                corpo antes de enviar.
+              </p>
             )}
             {suggestion?.source === "documentacao" && (
               <p className="text-xs text-muted">Preenchido com o exemplo da documentação oficial.</p>

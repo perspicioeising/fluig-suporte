@@ -10,6 +10,7 @@ import {
   maskHeaders,
   maskUrl,
 } from "@/modules/environments/runtime";
+import { buildMultipart, parseMultipartSpec } from "./multipart";
 import {
   READ_ONLY_METHODS,
   type ExecuteInput,
@@ -29,6 +30,7 @@ const DEFAULT_CONTENT_TYPE = {
   xml: "application/xml",
   text: "text/plain",
   form: "application/x-www-form-urlencoded",
+  multipart: "multipart/form-data",
 } as const;
 
 export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcome> {
@@ -76,9 +78,21 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
     input.body !== "" &&
     !["GET", "HEAD"].includes(input.method);
   const body = hasBody ? input.body : undefined;
+  // Multipart: o navegador manda a especificação (campos + arquivo em base64) e o servidor monta o corpo.
+  let payload: string | Buffer | undefined = body;
+  let storedBody: string | undefined = body;
   if (hasBody && input.bodyType !== "none") {
     const hasContentType = Object.keys(headers).some((h) => h.toLowerCase() === "content-type");
     if (!hasContentType) setHeader("Content-Type", DEFAULT_CONTENT_TYPE[input.bodyType]);
+  }
+  if (hasBody && input.bodyType === "multipart") {
+    const spec = parseMultipartSpec(body);
+    if (!spec.ok) return { ok: false, status: 400, error: spec.error };
+    const built = buildMultipart(spec.spec);
+    if (!built.ok) return { ok: false, status: 400, error: built.error };
+    payload = built.body;
+    storedBody = built.summary; // o arquivo nunca vai para o histórico
+    setHeader("Content-Type", built.contentType); // o boundary é do servidor
   }
 
   // 5. Autenticação do ambiente (credenciais descriptografadas só em memória)
@@ -97,7 +111,7 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
   const started = Date.now();
   let response: ExecuteResponse;
   try {
-    const result = await safeRequest({ url: target, method: input.method, headers, body });
+    const result = await safeRequest({ url: target, method: input.method, headers, body: payload });
     const durationMs = Date.now() - started;
     const text = decodeBody(result.body, result.headers["content-type"]);
     const overLimit = text.length > MAX_RESPONSE_TO_CLIENT;
@@ -137,7 +151,7 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
     method: input.method,
     url: response.url,
     request_headers: maskHeaders(headers),
-    request_body: body ? body.slice(0, MAX_STORED_REQUEST_BODY) : null,
+    request_body: storedBody ? storedBody.slice(0, MAX_STORED_REQUEST_BODY) : null,
     status_code: response.status,
     response_headers: maskHeaders(response.headers),
     response_body: response.body.slice(0, MAX_STORED_BODY),

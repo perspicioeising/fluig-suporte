@@ -143,7 +143,7 @@ export async function safeRequest(options: {
   url: URL;
   method: string;
   headers: Record<string, string>;
-  body?: string;
+  body?: string | Buffer;
   timeoutMs?: number;
   maxBytes?: number;
 }): Promise<SafeResponse> {

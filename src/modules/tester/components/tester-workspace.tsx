@@ -21,6 +21,7 @@ import {
 } from "../schemas";
 import { useExecuteRequest } from "../use-execute";
 import { KeyValueEditor } from "./key-value-editor";
+import { MultipartEditor } from "./multipart-editor";
 import { ResponseView } from "./response-view";
 import { TesterSidebar } from "./tester-sidebar";
 
@@ -30,6 +31,7 @@ const BODY_LABELS: Record<BodyType, string> = {
   xml: "XML",
   text: "Texto",
   form: "Formulário (urlencoded)",
+  multipart: "Multipart (arquivo)",
 };
 
 const fieldClass =
@@ -357,7 +359,8 @@ export function TesterWorkspace({
                   ))}
                 </select>
               </div>
-              {bodyType !== "none" && (
+              {bodyType === "multipart" && <MultipartEditor value={body} onChange={setBody} />}
+              {bodyType !== "none" && bodyType !== "multipart" && (
                 <>
                   <label htmlFor="body" className="sr-only">Corpo da requisição</label>
                   <textarea
