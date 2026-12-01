@@ -13,7 +13,7 @@ const STATUS = {
 /**
  * Serviços de apoio do Fluig (Solr, e-mail, licenças, tempo real...), vindos de
  * GET /environment/api/v2/monitors. "Não monitorado" significa que o Fluig não tem o serviço
- * configurado, e não é tratado como falha. Fica recolhido, a não ser que algum serviço esteja em falha.
+ * configurado, e não é tratado como falha. Sempre começa recolhido; o cabeçalho mostra quantos estão em falha.
  */
 export function ServicesPanel({ services, error }: { services: ServiceMonitor[]; error: string | null }) {
   if (services.length === 0) {
@@ -30,7 +30,7 @@ export function ServicesPanel({ services, error }: { services: ServiceMonitor[];
     <CollapsiblePanel
       title="Serviços de apoio"
       icon={Network}
-      defaultOpen={failing > 0}
+
       aside={
         <span className={cn("text-xs font-medium", failing > 0 ? "text-danger" : "text-success")}>
           {failing > 0 ? `${failing} em falha` : `${operating} operando`}
