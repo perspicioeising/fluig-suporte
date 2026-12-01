@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
 import { useLogChat } from "../chat/use-log-chat";
@@ -63,7 +62,7 @@ export function SupportTabs() {
     setTab("logs");
     setFocus((prev) => ({ line, nonce: (prev?.nonce ?? 0) + 1 }));
     // Em telas estreitas o painel cobre a página: fecha para mostrar o evento.
-    if (window.matchMedia("(max-width: 1023px)").matches) setChatOpen(false);
+    setChatOpen(false);
   }, []);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
@@ -78,7 +77,7 @@ export function SupportTabs() {
   ];
 
   return (
-    <div className={cn("gap-4", chatOpen && "@5xl/main:grid @5xl/main:grid-cols-[minmax(0,1fr)_26rem] @5xl/main:items-start")}>
+    <div>
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs label="Tipo de análise" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />

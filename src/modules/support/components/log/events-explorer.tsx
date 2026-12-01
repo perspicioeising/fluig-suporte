@@ -12,6 +12,8 @@ import { LEVEL_STYLE } from "./log-styles";
 
 /** Pedido de foco vindo de fora (ex.: citação da IA): abre o evento da linha indicada. */
 export type FocusRequest = { line: number; nonce: number } | null;
+/** Pedido externo de filtro por nível (usado pelos KPIs do resumo). */
+export type PresetRequest = { mode: "todos" | "erros" | "avisos"; nonce: number } | null;
 
 type Mode = "todos" | "erros" | "avisos";
 type Range = [number, number] | null;
@@ -52,11 +54,13 @@ function VolumeHistogram({
   bucketMs,
   range,
   onChange,
+  restarts,
 }: {
   buckets: TimelineBucket[];
   bucketMs: number;
   range: Range;
   onChange: (r: Range) => void;
+  restarts: number[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
@@ -116,6 +120,23 @@ function VolumeHistogram({
             </div>
           );
         })}
+        {restarts.map((t) => {
+          const first = buckets[0].startEpochMs;
+          const total = n * bucketMs;
+          const pos = ((t - first) / total) * 100;
+          if (pos < 0 || pos > 100) return null;
+          return (
+            <div
+              key={t}
+              aria-hidden
+              title={`Reinício às ${formatLogTime(t)}`}
+              className="pointer-events-none absolute inset-y-0 w-px bg-accent"
+              style={{ left: `${pos}%` }}
+            >
+              <span className="absolute -top-0.5 -left-1 size-2 rotate-45 bg-accent" />
+            </div>
+          );
+        })}
         {hasSel && (
           <div
             aria-hidden
@@ -129,6 +150,7 @@ function VolumeHistogram({
         <span className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-danger" aria-hidden />erros</span>
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-warning" aria-hidden />avisos</span>
+          {restarts.length > 0 && <span className="inline-flex items-center gap-1"><span className="size-2 rotate-45 bg-accent" aria-hidden />reinícios</span>}
         </span>
         <span>{formatLogTime(buckets[n - 1].startEpochMs + bucketMs, false)}</span>
       </div>
@@ -255,7 +277,7 @@ function DetailPanel({
  * categoria e texto, e abre o detalhe num painel lateral. Atalhos: / busca, j/k navega, Enter abre,
  * e alterna só erros, g alterna agrupar, Esc fecha.
  */
-export function EventsExplorer({ result, focus }: { result: AnalysisResult; focus: FocusRequest }) {
+export function EventsExplorer({ result, focus, preset = null }: { result: AnalysisResult; focus: FocusRequest; preset?: PresetRequest }) {
   const { keptErrorEvents: events, truncatedEvents } = result;
   const { timeline, bucketMs, errorGroups } = result.summary;
 
@@ -268,6 +290,7 @@ export function EventsExplorer({ result, focus }: { result: AnalysisResult; focu
   const [scrollTop, setScrollTop] = useState(0);
   const [scrollTo, setScrollTo] = useState<{ index: number; nonce: number } | null>(null);
   const [seenNonce, setSeenNonce] = useState(0);
+  const [seenPreset, setSeenPreset] = useState(0);
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -327,6 +350,15 @@ export function EventsExplorer({ result, focus }: { result: AnalysisResult; focu
       .map((g) => ({ ...g, count: Math.max(g.events.length, totals.get(g.key) ?? 0) }))
       .sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
   }, [filtered, grouped, totals]);
+
+  // Filtro de nível pedido pelos KPIs.
+  if (preset && preset.nonce !== seenPreset) {
+    setSeenPreset(preset.nonce);
+    setMode(preset.mode);
+    setCategory(null);
+    setRange(null);
+    setSel(null);
+  }
 
   // Foco vindo de fora (citação da IA): limpa filtros, seleciona e rola até a linha.
   if (focus && focus.nonce !== seenNonce && byLine.has(focus.line)) {
@@ -388,6 +420,7 @@ export function EventsExplorer({ result, focus }: { result: AnalysisResult; focu
     setRange(null);
   }
 
+  const rowsTotal = useMemo(() => rows.reduce((a, r) => a + r.count, 0), [rows]);
   const activeFilters = (query.length >= 2 ? 1 : 0) + (mode !== "todos" ? 1 : 0) + (category ? 1 : 0) + (range ? 1 : 0);
   const start = Math.max(0, Math.floor(scrollTop / ROW_H) - 4);
   const end = Math.min(rows.length, Math.ceil((scrollTop + LIST_H) / ROW_H) + 4);
@@ -422,7 +455,7 @@ export function EventsExplorer({ result, focus }: { result: AnalysisResult; focu
         </div>
       }
     >
-      {timeline.length > 0 && <VolumeHistogram buckets={timeline} bucketMs={bucketMs} range={range} onChange={setRange} />}
+      {timeline.length > 0 && <VolumeHistogram buckets={timeline} bucketMs={bucketMs} range={range} onChange={setRange} restarts={result.summary.availability.restarts.map((r) => r.epochMs)} />}
 
       {/* Filtros */}
       <div className="flex flex-wrap items-center gap-2">
@@ -556,8 +589,13 @@ export function EventsExplorer({ result, focus }: { result: AnalysisResult; focu
                       </span>
                     </span>
                     {row.count > 1 && (
-                      <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium tabular-nums">
-                        {row.count.toLocaleString("pt-BR")}×
+                      <span className="flex w-28 shrink-0 items-center gap-2" title={`${((row.count / rowsTotal) * 100).toFixed(1)}% do total`}>
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                          <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(4, (row.count / rowsTotal) * 100)}%` }} />
+                        </span>
+                        <span className="w-12 text-right text-xs font-medium tabular-nums">
+                          {row.count.toLocaleString("pt-BR")}×
+                        </span>
                       </span>
                     )}
                   </button>

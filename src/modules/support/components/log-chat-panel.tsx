@@ -1,25 +1,59 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, FileSearch, RotateCcw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, CheckCircle2, FileSearch, ListChecks, RotateCcw, ShieldCheck, Sparkles, Square, Target, X } from "lucide-react";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { SourcesList } from "@/modules/assistant/components/sources-list";
 import { cn } from "@/lib/utils";
 import { citedLines, linkLogCitations, suggestQuestions } from "../chat/context";
 import type { ChatTurn } from "../chat/use-log-chat";
 import type { EvidencePackage } from "../evidence";
+import { parseDiagnosis, type Confidence } from "../chat/diagnosis";
+import { formatLogTime } from "../format";
 
 type Chat = {
   turns: ChatTurn[];
   running: boolean;
   send: (question: string, pkg: EvidencePackage) => Promise<void>;
+  retry: (pkg: EvidencePackage) => Promise<void>;
   stop: () => void;
   reset: () => void;
 };
 
+const STEPS = ["Lendo o resumo da análise…", "Agrupando erros relacionados…", "Correlacionando com reinícios e configurações…", "Escrevendo a resposta com evidências…"];
+
+const CONFIDENCE: Record<Confidence, { label: string; cls: string }> = {
+  alta: { label: "Confiança alta", cls: "border-success/40 bg-success/10 text-success" },
+  media: { label: "Confiança média", cls: "border-warning/40 bg-warning/10 text-warning" },
+  baixa: { label: "Confiança baixa", cls: "border-danger/40 bg-danger/10 text-danger" },
+};
+
+/** Etapas animadas enquanto a resposta não começa a chegar. */
+function ThinkingSteps() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => Math.min(n + 1, STEPS.length - 1)), 1400);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <ol role="status" aria-label="Analisando" className="space-y-1.5 py-1 text-sm">
+      {STEPS.slice(0, i + 1).map((label, idx) => (
+        <li key={label} className={cn("flex items-center gap-2 animate-fade-in", idx === i ? "text-foreground" : "text-muted")}>
+          {idx === i ? (
+            <span className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <CheckCircle2 className="size-3.5 text-success" aria-hidden />
+          )}
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
- * Painel do assistente do log. Em telas largas fica docado ao lado do conteúdo (sem cobrir o
- * explorador); em telas estreitas sobrepõe a página. As citações [L123] das respostas são links
+ * Painel do assistente do log. Abre sob demanda como gaveta sobreposta (não espreme o explorador).
+ * Mostra no topo o contexto sobre o qual a IA responde. As citações [L123] das respostas são links
  * que abrem exatamente aquele evento no explorador.
  */
 export function LogChatPanel({
@@ -71,10 +105,7 @@ export function LogChatPanel({
       aria-label="Assistente do log"
       className={cn(
         "flex flex-col border-border bg-surface animate-slide-in-right",
-        // celular/tablet e telas médias: gaveta sobreposta
         "fixed inset-y-0 right-0 z-50 w-full max-w-md border-l shadow-2xl",
-        // telas largas: docado ao lado do conteúdo
-        "@5xl/main:sticky @5xl/main:top-16 @5xl/main:z-10 @5xl/main:h-[calc(100dvh-5rem)] @5xl/main:w-auto @5xl/main:max-w-none @5xl/main:rounded-xl @5xl/main:border @5xl/main:shadow-none",
       )}
     >
       {/* Cabeçalho */}
@@ -106,6 +137,21 @@ export function LogChatPanel({
           <X className="size-4" aria-hidden />
         </button>
       </div>
+
+      {/* Contexto ativo */}
+      {pkg.logAnalysis && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface-2/50 px-4 py-2 text-[11px] text-muted">
+          <span className="font-medium text-foreground">Contexto:</span>
+          <span>{pkg.logAnalysis.summary.totalEvents.toLocaleString("pt-BR")} eventos</span>
+          {pkg.logAnalysis.summary.firstEpochMs !== null && pkg.logAnalysis.summary.lastEpochMs !== null && (
+            <span>
+              · {formatLogTime(pkg.logAnalysis.summary.firstEpochMs, false)} → {formatLogTime(pkg.logAnalysis.summary.lastEpochMs, false)}
+            </span>
+          )}
+          <span>· {pkg.logAnalysis.findings.length} problema(s) detectado(s)</span>
+          {pkg.configs.length > 0 && <span>· {pkg.configs.length} config.</span>}
+        </div>
+      )}
 
       {/* Conversa */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
@@ -145,17 +191,80 @@ export function LogChatPanel({
             }
             const lines = citedLines(t.content).filter((n) => knownLines.has(n));
             const waiting = chat.running && isLast && !t.content && !t.error;
+            // Só estrutura em cartões quando a resposta terminou (evita saltos de layout no streaming).
+            const diagnosis = !t.error && !(chat.running && isLast) ? parseDiagnosis(t.content) : null;
             return (
               <div key={t.id} className="space-y-2 animate-fade-in">
                 {t.error ? (
-                  <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-                    {t.error}
-                  </p>
+                  <div role="alert" className="space-y-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">
+                    <p className="text-danger">{t.error}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void chat.retry(pkg)}
+                        disabled={chat.running}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden />
+                        Tentar novamente
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-md border border-border px-3 py-1.5 text-xs transition hover:bg-surface-2"
+                      >
+                        Ver análise local (sem IA)
+                      </button>
+                    </div>
+                  </div>
                 ) : waiting ? (
-                  <div role="status" aria-label="Analisando" className="flex items-center gap-1.5 py-1">
-                    {[0, 1, 2].map((d) => (
-                      <span key={d} className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" style={{ animationDelay: `${d * 150}ms` }} />
-                    ))}
+                  <ThinkingSteps />
+                ) : diagnosis ? (
+                  <div
+                    className="space-y-3"
+                    onClickCapture={(e) => {
+                      const href = (e.target as HTMLElement).closest("a")?.getAttribute("href") ?? "";
+                      const m = /^#log-line-(\d+)$/.exec(href);
+                      if (m) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onOpenLine(Number(m[1]));
+                      }
+                    }}
+                  >
+                    {diagnosis.intro && <Markdown text={linkLogCitations(diagnosis.intro, knownLines)} sources={t.sources} />}
+                    <section className="space-y-2 rounded-xl border border-border bg-surface-2/40 p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                          <Target className="size-3.5" aria-hidden />
+                          Causa provável
+                        </span>
+                        {diagnosis.confidence && (
+                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[diagnosis.confidence].cls)}>
+                            {CONFIDENCE[diagnosis.confidence].label}
+                          </span>
+                        )}
+                      </div>
+                      <Markdown text={linkLogCitations(diagnosis.cause, knownLines)} sources={t.sources} />
+                    </section>
+                    {diagnosis.evidence && (
+                      <section className="space-y-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                          <FileSearch className="size-3.5" aria-hidden />
+                          Evidências
+                        </span>
+                        <Markdown text={linkLogCitations(diagnosis.evidence, knownLines)} sources={t.sources} />
+                      </section>
+                    )}
+                    {diagnosis.next && (
+                      <section className="space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
+                          <ListChecks className="size-3.5" aria-hidden />
+                          Próximo passo
+                        </span>
+                        <Markdown text={linkLogCitations(diagnosis.next, knownLines)} sources={t.sources} />
+                      </section>
+                    )}
                   </div>
                 ) : (
                   <div

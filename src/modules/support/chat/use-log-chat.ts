@@ -104,5 +104,16 @@ export function useLogChat() {
     [running, turns],
   );
 
-  return { turns, running, send, stop, reset };
+  /** Refaz a última pergunta (descarta a resposta com erro e pergunta de novo). */
+  const retry = useCallback(
+    async (pkg: EvidencePackage) => {
+      const lastUser = [...turns].reverse().find((t) => t.role === "user");
+      if (!lastUser || running) return;
+      setTurns((prev) => prev.slice(0, -2));
+      await send(lastUser.content, pkg);
+    },
+    [turns, running, send],
+  );
+
+  return { turns, running, send, retry, stop, reset };
 }

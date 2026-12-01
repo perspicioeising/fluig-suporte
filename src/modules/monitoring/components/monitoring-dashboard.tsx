@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Boxes, Check, Copy, Database, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
+import { Markdown } from "@/modules/assistant/components/markdown";
 import { Panel } from "@/components/ui/panel";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -244,6 +245,7 @@ export function MonitoringDashboard({
 /** Resumo em Markdown para colar no atendimento (mesmo padrão do relatório da Análise). */
 function SummaryCard({ markdown }: { markdown: string }) {
   const [copied, setCopied] = useState(false);
+  const [raw, setRaw] = useState(false);
 
   async function copy() {
     try {
@@ -270,14 +272,36 @@ function SummaryCard({ markdown }: { markdown: string }) {
         </button>
       }
     >
-      <textarea
-        readOnly
-        value={markdown}
-        rows={14}
-        onFocus={(e) => e.currentTarget.select()}
-        aria-label="Resumo do monitoramento"
-        className="w-full resize-y rounded-md border border-border bg-surface-2 p-3 font-mono text-xs"
-      />
+      <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Formato do resumo">
+        {([
+          { id: false, label: "Visual" },
+          { id: true, label: "Markdown" },
+        ] as const).map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={raw === o.id}
+            onClick={() => setRaw(o.id)}
+            className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground")}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {raw ? (
+        <textarea
+          readOnly
+          value={markdown}
+          rows={14}
+          onFocus={(e) => e.currentTarget.select()}
+          aria-label="Resumo do monitoramento em Markdown"
+          className="w-full resize-y rounded-md border border-border bg-surface-2 p-3 font-mono text-xs"
+        />
+      ) : (
+        <div className="rounded-lg border border-border bg-surface-2/50 p-4">
+          <Markdown text={markdown} />
+        </div>
+      )}
     </Panel>
   );
 }

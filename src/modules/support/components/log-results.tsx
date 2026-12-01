@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Gauge, LayoutDashboard, Search, Server } from "lucide-react";
+import { LayoutDashboard, Search, Server, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bug, Power, TriangleAlert } from "lucide-react";
+import { Sparkline } from "@/components/ui/sparkline";
 import { Panel } from "@/components/ui/panel";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -11,12 +13,60 @@ import { SLOW_SOLUTION_ID } from "../solutions-types";
 import { formatBytes, formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
 import { AvailabilityCard } from "./log/availability-card";
-import { EventsExplorer, type FocusRequest } from "./log/events-explorer";
+import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/events-explorer";
 import { FindingsCard } from "./log/findings-card";
 import { LEVEL_STYLE } from "./log/log-styles";
 import { SlowOperationsCard } from "./log/slow-operations-card";
 
 const LEVEL_ORDER: LogLevel[] = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE", "FATAL"];
+
+type Tone = "danger" | "warning" | "accent" | "muted";
+const TONE: Record<Tone, string> = {
+  danger: "text-danger",
+  warning: "text-warning",
+  accent: "text-accent",
+  muted: "text-muted",
+};
+
+/** KPI clicável: número grande, rótulo, dica e mini gráfico opcional. */
+function Kpi({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+  series,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+  icon: LucideIcon;
+  tone: Tone;
+  series?: number[];
+  onClick: () => void;
+}) {
+  const zero = value === 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex flex-col gap-1 rounded-xl border border-border bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md active:scale-[0.99]"
+    >
+      <span className="flex items-center gap-2 text-xs font-medium text-muted">
+        <Icon className={cn("size-4", zero ? "text-muted" : TONE[tone])} aria-hidden />
+        {label}
+      </span>
+      <span className="flex items-end justify-between gap-2">
+        <span className={cn("text-3xl font-semibold tabular-nums", zero ? "text-foreground" : TONE[tone])}>
+          {value.toLocaleString("pt-BR")}
+        </span>
+        {series && <Sparkline values={series} className={zero ? "text-muted" : TONE[tone]} />}
+      </span>
+      <span className="text-xs text-muted group-hover:text-foreground">{hint}</span>
+    </button>
+  );
+}
 
 type Tab = "geral" | "explorador" | "ambiente";
 
@@ -35,6 +85,13 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
 
   const [tab, setTab] = useState<Tab>("geral");
   const [seenNonce, setSeenNonce] = useState(0);
+  const [preset, setPreset] = useState<PresetRequest>(null);
+  const openExplorer = (mode: "todos" | "erros" | "avisos") => {
+    setPreset((p) => ({ mode, nonce: (p?.nonce ?? 0) + 1 }));
+    setTab("explorador");
+  };
+  const errorTotal = counts.ERROR + counts.FATAL;
+  const restartCount = summary.availability.restarts.length;
   // Pedido de foco externo: leva para o explorador (padrão "ajustar estado durante a renderização").
   if (focus && focus.nonce !== seenNonce) {
     setSeenNonce(focus.nonce);
@@ -49,31 +106,30 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
 
   return (
     <div className="space-y-4">
-      <Panel title={`Resumo — ${result.fileName}`} icon={Gauge}>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <span className="text-muted">{formatBytes(result.fileSize)}</span>
-          <span><strong className="tabular-nums">{summary.totalEvents.toLocaleString("pt-BR")}</strong> eventos</span>
-          {summary.firstEpochMs !== null && summary.lastEpochMs !== null && (
-            <span className="text-muted">
-              {formatLogTime(summary.firstEpochMs)} → {formatLogTime(summary.lastEpochMs)}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {LEVEL_ORDER.filter((l) => counts[l] > 0).map((l) => (
-            <span key={l} className="rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs">
-              <strong className={cn("tabular-nums", LEVEL_STYLE[l])}>{counts[l].toLocaleString("pt-BR")}</strong>{" "}
-              <span className="text-muted">{l}</span>
-            </span>
-          ))}
-        </div>
-        {result.truncatedEvents && (
-          <p className="text-xs text-muted">
-            O arquivo tem muitos erros/avisos; o detalhe exibido foi limitado aos primeiros, mas as contagens e os
-            problemas detectados consideram o arquivo inteiro.
-          </p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+        <span className="font-medium text-foreground">{result.fileName}</span>
+        <span>{formatBytes(result.fileSize)}</span>
+        <span><strong className="tabular-nums text-foreground">{summary.totalEvents.toLocaleString("pt-BR")}</strong> eventos</span>
+        {summary.firstEpochMs !== null && summary.lastEpochMs !== null && (
+          <span>{formatLogTime(summary.firstEpochMs)} → {formatLogTime(summary.lastEpochMs)}</span>
         )}
-      </Panel>
+        {LEVEL_ORDER.filter((l) => counts[l] > 0 && l !== "ERROR" && l !== "WARN" && l !== "FATAL").map((l) => (
+          <span key={l}><strong className={cn("tabular-nums", LEVEL_STYLE[l])}>{counts[l].toLocaleString("pt-BR")}</strong> {l}</span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
+        <Kpi label="Erros" value={errorTotal} hint="Ver no explorador" icon={Bug} tone="danger" series={summary.timeline.map((b) => b.errors)} onClick={() => openExplorer("erros")} />
+        <Kpi label="Avisos" value={counts.WARN} hint="Ver no explorador" icon={TriangleAlert} tone="warning" series={summary.timeline.map((b) => b.warns)} onClick={() => openExplorer("avisos")} />
+        <Kpi label="Reinícios" value={restartCount} hint={summary.availability.crashLoop ? "Possível crash loop" : "Ver disponibilidade"} icon={Power} tone="accent" onClick={() => setTab("geral")} />
+        <Kpi label="Problemas detectados" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => setTab("geral")} />
+      </div>
+      {result.truncatedEvents && (
+        <p className="text-xs text-muted">
+          O arquivo tem muitos erros/avisos; o detalhe exibido foi limitado aos primeiros, mas as contagens e os
+          problemas detectados consideram o arquivo inteiro.
+        </p>
+      )}
 
       <Tabs label="Seções da análise do log" items={tabs} value={tab} onChange={setTab} />
 
@@ -85,7 +141,7 @@ export function LogResults({ result, focus = null }: { result: AnalysisResult; f
             <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
           </>
         )}
-        {tab === "explorador" && <EventsExplorer result={result} focus={focus} />}
+        {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} />}
         {tab === "ambiente" && (
           <Panel title="Ambiente (detectado no BootStrap)" icon={Server}>
             <dl className="grid gap-x-6 gap-y-1.5 text-sm @xl/main:grid-cols-2">
