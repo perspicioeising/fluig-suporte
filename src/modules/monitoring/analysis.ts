@@ -52,8 +52,80 @@ export type LicenseItem = {
   remaining: number | null;
 };
 
+/** Estado de um serviço de apoio do Fluig (GET /environment/api/v2/monitors). */
+export type ServiceMonitor = {
+  /** Chave do monitor (ex.: SOLR_SERVER_AVAILABILITY). */
+  key: string;
+  label: string;
+  /** ok = respondendo; falha = indisponível; nao-monitorado = o Fluig não monitora/configura este serviço. */
+  status: "ok" | "falha" | "nao-monitorado";
+  /** Taxa de sucesso (0 a 100) das verificações, quando o Fluig informa. */
+  successRate: number | null;
+  /** Severidade do alerta quando em falha. */
+  impact: Severity;
+  /** O que a falha deste serviço afeta, em linguagem de suporte. */
+  effect: string;
+};
+
+const SERVICE_INFO: Record<string, { label: string; impact: Severity; effect: string }> = {
+  SOLR_SERVER_AVAILABILITY: {
+    label: "Solr (busca e indexação)",
+    impact: "media",
+    effect: "Busca global, indexação de documentos e pesquisas ficam indisponíveis ou desatualizadas.",
+  },
+  LICENSE_SERVER_AVAILABILITY: {
+    label: "Servidor de licenças",
+    impact: "media",
+    effect: "Sem o servidor de licenças o Fluig pode negar acessos ou operar em modo limitado.",
+  },
+  MAIL_SERVER_AVAILABILITY: {
+    label: "Servidor de e-mail (SMTP)",
+    impact: "baixa",
+    effect: "Notificações e e-mails de processos não são enviados.",
+  },
+  REAL_TIME_AVAILABILITY: {
+    label: "Tempo real (notificações)",
+    impact: "baixa",
+    effect: "Notificações instantâneas e chat em tempo real não funcionam.",
+  },
+  OPEN_OFFICE_AVAILABILITY: {
+    label: "OpenOffice (conversão)",
+    impact: "baixa",
+    effect: "Conversão de documentos para visualização pode falhar.",
+  },
+  VIEWER_AVAILABILITY: { label: "Viewer de documentos", impact: "baixa", effect: "Visualização de documentos no navegador pode falhar." },
+  ANALYTICS_AVAIABILITY: { label: "Analytics", impact: "baixa", effect: "Indicadores e relatórios do Analytics ficam indisponíveis." },
+  MS_OFFICE_AVAILABILITY: { label: "MS Office (conversão)", impact: "baixa", effect: "Conversão de arquivos do Office pode falhar." },
+};
+
+/** Lê { items: [{ name, status, sucessRate }] } de /environment/api/v2/monitors; formato inesperado vira lista vazia. */
+export function readMonitors(raw: unknown): ServiceMonitor[] {
+  const items = isObj(raw) && Array.isArray(raw.items) ? raw.items : [];
+  const out: ServiceMonitor[] = [];
+  for (const it of items) {
+    const o = obj(it);
+    const key = str(o.name);
+    if (!key) continue;
+    const info = SERVICE_INFO[key] ?? { label: key, impact: "baixa" as Severity, effect: "Serviço de apoio do Fluig." };
+    const status = (str(o.status) ?? "").toUpperCase();
+    out.push({
+      key,
+      label: info.label,
+      status: status === "OK" ? "ok" : status === "FAILURE" ? "falha" : "nao-monitorado",
+      successRate: num(o.sucessRate),
+      impact: info.impact,
+      effect: info.effect,
+    });
+  }
+  return out;
+}
+
 /** Dados opcionais coletados junto do relatório. */
 export type ReportExtras = {
+  /** JSON bruto de /environment/api/v2/monitors, quando disponível. */
+  monitors?: unknown;
+  /** Motivo de os monitores não terem sido lidos. */
+  monitorsError?: string | null;
   /** JSON bruto de /license/api/v1/licenses, quando disponível. */
   license?: unknown;
   /** Motivo de a licença não ter sido lida (ex.: sem permissão). */
@@ -95,6 +167,9 @@ export type MonitoringSnapshot = {
   licenses: LicenseItem[];
   licenseError: string | null;
   health: HealthProbe | null;
+  /** Serviços de apoio (Solr, e-mail, licenças...). Vazio se o ambiente não expõe a API. */
+  services: ServiceMonitor[];
+  servicesError: string | null;
 };
 
 /* ------------------------------ leitura tolerante ------------------------------ */
@@ -357,6 +432,18 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
     }
   }
 
+  /* serviços de apoio (monitors) */
+  const services = readMonitors(extras.monitors);
+  for (const sv of services) {
+    if (sv.status !== "falha") continue;
+    add({
+      id: `service-${sv.key}`,
+      severity: sv.impact,
+      title: `${sv.label} indisponível`,
+      detail: `O monitor do Fluig marca este serviço em falha. ${sv.effect}`,
+    });
+  }
+
   /* healthCheck */
   const health = extras.health ?? null;
   if (health && !health.ok) {
@@ -425,6 +512,8 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
     licenses,
     licenseError: extras.licenseError ?? null,
     health,
+    services,
+    servicesError: extras.monitorsError ?? null,
   };
 }
 
@@ -471,6 +560,13 @@ export function buildMonitoringSummary(snapshot: MonitoringSnapshot, environment
   }
 
   if (s.health) L.push(`\n## healthCheck\n- ${s.health.ok ? "Respondeu OK" : "Falhou"}${s.health.status !== null ? ` (HTTP ${s.health.status})` : ""} em ${formatInt(s.health.durationMs)} ms`);
+  if (s.services.length > 0) {
+    L.push("\n## Serviços de apoio");
+    for (const sv of s.services) {
+      const st = sv.status === "ok" ? "OK" : sv.status === "falha" ? "**FALHA**" : "não monitorado";
+      L.push(`- ${sv.label}: ${st}${sv.successRate !== null && sv.status !== "nao-monitorado" ? ` (sucesso ${formatPct(sv.successRate)})` : ""}`);
+    }
+  }
   if (s.licenses.length > 0) {
     L.push("\n## Licenças");
     for (const l of s.licenses) L.push(`- Tenant ${l.tenantId ?? "?"}: ${l.activeUsers ?? "?"} usuários ativos, total ${l.total ?? "?"}, restantes ${l.remaining ?? "?"}`);

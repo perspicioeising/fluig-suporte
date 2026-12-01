@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { refreshMonitoring } from "../actions";
 import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
+import { ServicesPanel } from "./services-panel";
 import {
   AttentionPanel,
   DatabasePanel,
@@ -218,6 +219,7 @@ export function MonitoringDashboard({
                 <StatusBanner snapshot={snapshot} />
                 <KpiGrid snapshot={snapshot} series={series} />
                 <AttentionPanel alerts={snapshot.alerts} />
+                <ServicesPanel services={snapshot.services} error={snapshot.servicesError} />
               </>
             )}
             {tab === "recursos" && (

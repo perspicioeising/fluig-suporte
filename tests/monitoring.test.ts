@@ -205,3 +205,39 @@ describe("monitoramento: formatação", () => {
     assert.equal(formatUptime(2 * 86_400_000 + 3 * 3_600_000), "2d 3h");
   });
 });
+
+describe("monitoramento: serviços de apoio (Environment v2 /monitors)", () => {
+  const MONITORS = {
+    items: [
+      { name: "SOLR_SERVER_AVAILABILITY", status: "FAILURE", sucessRate: 0 },
+      { name: "MAIL_SERVER_AVAILABILITY", status: "FAILURE", sucessRate: 0 },
+      { name: "OPEN_OFFICE_AVAILABILITY", status: "OK", sucessRate: 100 },
+      { name: "VIEWER_AVAILABILITY", status: "NONE" },
+    ],
+    hasNext: false,
+  };
+
+  test("lê status e gera alerta só para falhas", () => {
+    const snap = analyzeReport({}, NOW, { monitors: MONITORS });
+    assert.equal(snap.services.length, 4);
+    assert.equal(snap.services.find((s) => s.key === "VIEWER_AVAILABILITY")?.status, "nao-monitorado");
+    const ids = snap.alerts.map((a) => a.id);
+    assert.ok(ids.includes("service-SOLR_SERVER_AVAILABILITY"));
+    assert.ok(ids.includes("service-MAIL_SERVER_AVAILABILITY"));
+    assert.ok(!ids.includes("service-OPEN_OFFICE_AVAILABILITY"));
+    assert.ok(!ids.includes("service-VIEWER_AVAILABILITY"));
+  });
+
+  test("Solr em falha é severidade média e o e-mail, baixa", () => {
+    const snap = analyzeReport({}, NOW, { monitors: MONITORS });
+    assert.equal(snap.alerts.find((a) => a.id === "service-SOLR_SERVER_AVAILABILITY")?.severity, "media");
+    assert.equal(snap.alerts.find((a) => a.id === "service-MAIL_SERVER_AVAILABILITY")?.severity, "baixa");
+  });
+
+  test("formato inesperado vira lista vazia e o resumo cita os serviços", () => {
+    assert.equal(analyzeReport({}, NOW, { monitors: "x" }).services.length, 0);
+    const md = buildMonitoringSummary(analyzeReport({}, NOW, { monitors: MONITORS }), "QA");
+    assert.match(md, /Serviços de apoio/);
+    assert.match(md, /Solr.*FALHA/);
+  });
+});

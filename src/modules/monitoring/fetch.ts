@@ -15,6 +15,8 @@ import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./anal
 const REPORT_PATH = "/monitoring/api/v1/statistics/report";
 const LICENSE_PATH = "/license/api/v1/licenses";
 const HEALTH_PATH = "/healthCheck";
+/** API pública Environment v2 (Swagger em api.fluig.com): estado dos serviços de apoio. */
+const MONITORS_PATH = "/environment/api/v2/monitors?expand=sucessRate";
 /** Login do portal (formulário j_security_check); devolve os cookies de sessão. */
 const LOGIN_PATH = "/portal/j_security_check";
 
@@ -155,6 +157,8 @@ export async function collectReport(
   if (!reportUrl.ok) return reportUrl;
   const licenseUrl = buildTargetUrl(env, LICENSE_PATH);
   if (!licenseUrl.ok) return licenseUrl;
+  const monitorsUrl = buildTargetUrl(env, MONITORS_PATH);
+  if (!monitorsUrl.ok) return monitorsUrl;
   const loginUrl = buildTargetUrl(env, LOGIN_PATH);
   if (!loginUrl.ok) return loginUrl;
 
@@ -164,15 +168,18 @@ export async function collectReport(
 
   let reportJson: unknown;
   let licenseRes: SafeResponse | null = null;
+  let monitorsRes: SafeResponse | null = null;
 
   try {
     // 1. Tenta a sessão em cache.
     const cached = sessions.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      const [report, license] = await Promise.all([
+      const [report, license, monitors] = await Promise.all([
         getWithCookie(reportUrl.url, cached.cookie),
         getWithCookie(licenseUrl.url, cached.cookie).catch(() => null),
+        getWithCookie(monitorsUrl.url, cached.cookie).catch(() => null),
       ]);
+      monitorsRes = monitors;
       reportJson = parseJson(report);
       licenseRes = license;
       if (reportJson === undefined) sessions.delete(cacheKey);
@@ -182,10 +189,12 @@ export async function collectReport(
     if (reportJson === undefined) {
       const session = await login(loginUrl.url, credentials);
       if (!session.ok) return session;
-      const [report, license] = await Promise.all([
+      const [report, license, monitors] = await Promise.all([
         getWithCookie(reportUrl.url, session.cookie),
         getWithCookie(licenseUrl.url, session.cookie).catch(() => null),
+        getWithCookie(monitorsUrl.url, session.cookie).catch(() => null),
       ]);
+      monitorsRes = monitors;
       licenseRes = license;
       reportJson = parseJson(report);
       if (reportJson === undefined) {
@@ -221,12 +230,20 @@ export async function collectReport(
   }
 
   const licenseJson = licenseRes ? parseJson(licenseRes) : undefined;
+  const monitorsJson = monitorsRes ? parseJson(monitorsRes) : undefined;
   const health = await healthPromise;
 
   try {
     const snapshot = analyzeReport(reportJson, Date.now(), {
       license: licenseJson,
       licenseError: licenseJson === undefined ? licenseErrorFor(licenseRes) : null,
+      monitors: monitorsJson,
+      monitorsError:
+        monitorsJson === undefined
+          ? monitorsRes && monitorsRes.status === 404
+            ? "Este Fluig não expõe a API de monitores (Environment v2)."
+            : "Não foi possível consultar o estado dos serviços de apoio."
+          : null,
       health,
     });
     return { ok: true, snapshot, environmentName: env.name, durationMs: Date.now() - started };
