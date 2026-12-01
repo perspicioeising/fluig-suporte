@@ -15,7 +15,7 @@ function isPublic(pathname: string) {
  * A autorização real continua sendo feita no servidor e via RLS.
  */
 export async function updateSession(request: NextRequest) {
-  // Rotina agendada (Vercel Cron) não tem sessão: a rota valida o próprio segredo (CRON_SECRET).
+  // Rotina agendada (pg_cron do Supabase) não tem sessão: a rota valida o próprio segredo (CRON_SECRET).
   if (request.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
   const { url, anonKey } = getSupabaseEnv();

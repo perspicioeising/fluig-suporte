@@ -5,6 +5,8 @@ import Link from "next/link";
 import { listEnvironments } from "@/modules/environments/queries";
 import { MonitoringDashboard, MONITORING_TABS } from "@/modules/monitoring/components/monitoring-dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EnvironmentsOverview } from "@/modules/monitoring/components/environments-overview";
+import { latestSnapshots } from "@/modules/monitoring/queries";
 
 export const metadata: Metadata = { title: "Monitoramento" };
 
@@ -62,11 +64,13 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
 
   const initialEnvId = environments.some((e) => e.id === params.env) ? (params.env as string) : environments[0].id;
 
+  const list = environments.map((e) => ({ id: e.id, name: e.name }));
+  const overview = await latestSnapshots(list.map((e) => e.id));
   return (
-    <MonitoringDashboard
-      environments={environments.map((e) => ({ id: e.id, name: e.name }))}
-      initialEnvId={initialEnvId}
-      initialTab={params.aba}
-    />
+    <div className="space-y-4">
+      <EnvironmentsOverview environments={list} overview={overview} currentId={initialEnvId} />
+      {/* key: trocar de ambiente pelo semáforo remonta o painel com o novo ambiente */}
+      <MonitoringDashboard key={initialEnvId} environments={list} initialEnvId={initialEnvId} initialTab={params.aba} />
+    </div>
   );
 }

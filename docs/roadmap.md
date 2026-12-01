@@ -2,6 +2,10 @@
 
 Organizadas por impacto para o suporte e esforço. A coluna "Origem" liga cada item ao que foi dito na reunião ou encontrado na auditoria de 01/12/2026.
 
+## Já entregue (01/12/2026)
+
+Histórico de métricas e previsão de disco, avisos no app e Google Chat, coleta de hora em hora (Supabase), semáforo de todos os ambientes, resumo para o cliente, exportação JSON, multipart no API Tester, correções de envelope SOAP.
+
 ## Prioridade alta
 
 | Item | Por que | Esforço | Origem |

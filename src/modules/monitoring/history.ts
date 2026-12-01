@@ -6,7 +6,8 @@ import { pointFromSnapshot, type TrendPoint } from "./trend";
 /** Coletas manuais mais próximas que isso não são gravadas (a atualização automática roda a cada 30 s). */
 const MIN_INTERVAL_MS = 15 * 60_000;
 const HISTORY_DAYS = 30;
-const MAX_POINTS = 500;
+/** De hora em hora por 30 dias dá ~720 coletas; sobra espaço para as manuais. */
+const MAX_POINTS = 1000;
 
 export type TrendResult = { available: true; points: TrendPoint[] } | { available: false; reason: string };
 
@@ -66,11 +67,12 @@ export async function recordAndLoadTrend(
     .select("collected_at, status, heap_used, heap_max, memory_used, memory_total, disk_used, disk_total, log_size, connected_users, threads, alerts, services_failing")
     .eq("environment_id", env.id)
     .gte("collected_at", since)
-    .order("collected_at", { ascending: true })
+    .order("collected_at", { ascending: false })
     .limit(MAX_POINTS);
   if (error) return isMissingTable(error) ? { available: false, reason: MISSING } : { available: false, reason: "Não foi possível ler o histórico de métricas." };
 
-  const points = ((data ?? []) as Row[]).map(toPoint);
+  // Busca as mais recentes e devolve em ordem cronológica.
+  const points = ((data ?? []) as Row[]).map(toPoint).reverse();
   const current = pointFromSnapshot(snapshot);
   const last = points[points.length - 1];
   if (!last || current.at - last.at >= MIN_INTERVAL_MS) {

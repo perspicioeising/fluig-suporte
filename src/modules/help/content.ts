@@ -466,6 +466,22 @@ O app consulta **GET /environment/api/v2/monitors** (API Environment oficial) e 
 
 Cada coleta (no máximo uma a cada 15 minutos por ambiente) e a rotina diária guardam só números agregados: disco, diretório de logs, heap, memória, usuários, threads e quantidade de alertas, por até 30 dias. O painel **Tendência** mostra a evolução e estima **em quantos dias o disco enche**, por regressão linear do espaço usado. A projeção aparece com pelo menos 3 coletas cobrindo 6 horas. É uma estimativa: rotação de logs e limpezas mudam a curva.
 
+### Todos os ambientes
+
+No topo, um **semáforo** mostra cada ambiente Basic pela última coleta guardada (situação, alertas, disco e quando foi coletado), do pior para o melhor. Clique para abrir o ambiente.
+
+### Avisos (notificações)
+
+O **sino** no cabeçalho mostra os avisos do Monitoramento: disco a partir de 80% (crítico a 90%), previsão de disco cheio em até 15 dias, Solr ou servidor de licenças em falha e qualquer alerta de severidade alta (por exemplo, healthCheck fora do ar). O mesmo aviso não se repete por 24 horas no mesmo ambiente. Quando configurado no servidor, o aviso também vai para um espaço do **Google Chat**.
+
+### Coleta automática
+
+O Supabase chama a coleta **de hora em hora** (pg_cron), para todos os ambientes Basic ativos. Assim a tendência, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. O histórico guarda 30 dias e os avisos, 90 dias.
+
+### Resumo para o cliente e JSON
+
+Na aba **Resumo**, escolha **Técnico** ou **Para o cliente** (linguagem simples, sem termos técnicos, com recomendações). O botão **JSON** baixa a coleta completa para outras ferramentas.
+
 ### healthCheck
 
 O app consulta **GET /healthCheck**, que não exige autenticação e responde 200 quando o Fluig está de pé. A pílula no topo mostra **Online** ou **Fora do ar** com o código HTTP e a latência. Latência acima de 2 s vira alerta.

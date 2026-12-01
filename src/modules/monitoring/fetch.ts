@@ -11,6 +11,8 @@ import {
 } from "@/modules/environments/runtime";
 import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./analysis";
 import { recordAndLoadTrend, type TrendResult } from "./history";
+import { notifyAlerts } from "./notify";
+import { projectDiskFull } from "./trend";
 
 /** Endpoints do Fluig usados pelo painel (todos GET, somente leitura). */
 const REPORT_PATH = "/monitoring/api/v1/statistics/report";
@@ -270,6 +272,12 @@ export async function fetchMonitoringReport(environmentId: string): Promise<Moni
     trend = await recordAndLoadTrend(found.ctx.supabase, env, outcome.snapshot);
   } catch {
     trend = { available: false, reason: "Não foi possível ler o histórico de métricas." };
+  }
+  // Avisos (app e Google Chat). Nunca bloqueia nem derruba a coleta.
+  try {
+    await notifyAlerts(env, outcome.snapshot, trend.available ? projectDiskFull(trend.points) : null);
+  } catch {
+    /* ignora */
   }
   return { ...outcome, trend };
 }

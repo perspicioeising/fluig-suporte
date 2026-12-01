@@ -42,7 +42,7 @@ Navegação: menu lateral recolhido por padrão (só ícones, `Ctrl+B` expande),
 **Teste embutido (REST)**
 - Query, headers e corpo sempre visíveis; campos documentados vêm preenchidos (obrigatórios primeiro, com `*`).
 - `{param}` não resolvido bloqueia o envio; obrigatório vazio avisa.
-- Corpos aceitos: JSON, XML, texto e formulário. **Multipart e binário não são suportados.**
+- Corpos aceitos: JSON, XML, texto, formulário e **multipart com arquivo** (até 3 MB; o arquivo não vai para o histórico).
 - Autenticação do ambiente aplicada no servidor: Basic, Bearer, header customizado ou OAuth 1.0a.
 - O histórico guarda a requisição mascarada (Authorization, cookies e tokens viram `***`).
 
@@ -122,6 +122,15 @@ Abas:
 
 Ambiente e aba ficam na URL (link compartilhável). Atualização manual ou automática. A sessão do portal é reaproveitada por 10 minutos.
 
+Automação e avisos:
+- **Semáforo de todos os ambientes** no topo, pela última coleta guardada.
+- **Tendência** (30 dias) e **previsão de disco cheio**.
+- **Coleta de hora em hora** pelo Supabase (pg_cron).
+- **Avisos** no sino do cabeçalho e, se configurado, no **Google Chat**: disco a partir de 80%, previsão de disco cheio em até 15 dias, Solr ou licenças em falha e alertas altos. Sem repetição por 24 h.
+- **Resumo para o cliente** em linguagem simples e **exportação JSON**.
+
+Configuração: `docs/configuracao-monitoramento.md`.
+
 ## 8. Histórico (`/historico`)
 
 - Todas as execuções REST e SOAP do workspace, 25 por página, com busca e filtros (tipo, resultado, período, ambiente, só as minhas).
@@ -153,7 +162,6 @@ Ambiente e aba ficam na URL (link compartilhável). Atualização manual ou auto
 ## Limites conhecidos
 
 - Monitoramento só com ambiente Basic.
-- API Tester sem multipart e sem binário.
 - IA depende de créditos na conta Anthropic do servidor.
 - Análise de log restaurada após recarregar a página não permite "Ver contexto" (o arquivo precisa ser selecionado de novo) e tem stack traces truncados.
 - A interface não altera o Fluig sem a liberação de escrita no ambiente.

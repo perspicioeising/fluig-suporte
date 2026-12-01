@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, Check, Copy, Database, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
+import { Boxes, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
+import { buildCustomerReport } from "../customer-report";
+import { projectDiskFull, type DiskProjection } from "../trend";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { Panel } from "@/components/ui/panel";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
@@ -241,7 +243,13 @@ export function MonitoringDashboard({
             )}
             {tab === "licencas" && <LicensesPanel licenses={snapshot.licenses} error={snapshot.licenseError} />}
             {tab === "artefatos" && <ArtifactsPanel artifacts={snapshot.artifacts} />}
-            {tab === "resumo" && <SummaryCard markdown={buildMonitoringSummary(snapshot, envName)} />}
+            {tab === "resumo" && (
+              <SummaryCard
+                snapshot={snapshot}
+                envName={envName}
+                projection={trend.envId === envId && trend.data?.available ? projectDiskFull(trend.data.points) : null}
+              />
+            )}
           </div>
         </>
       )}
@@ -249,10 +257,17 @@ export function MonitoringDashboard({
   );
 }
 
-/** Resumo em Markdown para colar no atendimento (mesmo padrão do relatório da Análise). */
-function SummaryCard({ markdown }: { markdown: string }) {
+type Audience = "tecnico" | "cliente";
+
+/**
+ * Resumo para colar no atendimento: versão técnica ou em linguagem simples para o cliente, em
+ * visão formatada ou Markdown. Também exporta a coleta em JSON (para outras ferramentas ou IA).
+ */
+function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSnapshot; envName: string; projection: DiskProjection | null }) {
   const [copied, setCopied] = useState(false);
   const [raw, setRaw] = useState(false);
+  const [audience, setAudience] = useState<Audience>("tecnico");
+  const markdown = audience === "tecnico" ? buildMonitoringSummary(snapshot, envName) : buildCustomerReport(snapshot, envName, projection);
 
   async function copy() {
     try {
@@ -260,41 +275,69 @@ function SummaryCard({ markdown }: { markdown: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Sem permissão de clipboard: o texto continua selecionável na caixa abaixo.
+      // Sem permissão de clipboard: o texto continua selecionável no modo Markdown.
     }
   }
+
+  function downloadJson() {
+    const blob = new Blob([JSON.stringify({ ambiente: envName, projecaoDisco: projection, coleta: snapshot }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `monitoramento-${envName.replace(/[^\w-]+/g, "_")}-${new Date(snapshot.collectedAt).toISOString().slice(0, 16).replace(/[:T]/g, "")}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const toggle = <T extends string | boolean>(label: string, options: { id: T; label: string }[], value: T, onChange: (v: T) => void) => (
+    <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={cn("rounded px-2.5 py-1 transition-colors", value === o.id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground")}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <Panel
       title="Resumo para o atendimento"
       icon={FileText}
       aside={
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
-        >
-          {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          {copied ? "Copiado" : "Copiar"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={downloadJson}
+            title="Baixa a coleta completa em JSON"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
+          >
+            <Download className="size-4" aria-hidden />
+            JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => void copy()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
+          >
+            {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            {copied ? "Copiado" : "Copiar"}
+          </button>
+        </div>
       }
     >
-      <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Formato do resumo">
-        {([
-          { id: false, label: "Visual" },
-          { id: true, label: "Markdown" },
-        ] as const).map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            aria-pressed={raw === o.id}
-            onClick={() => setRaw(o.id)}
-            className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground")}
-          >
-            {o.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {toggle<Audience>("Público do resumo", [{ id: "tecnico", label: "Técnico" }, { id: "cliente", label: "Para o cliente" }], audience, setAudience)}
+        {toggle<boolean>("Formato do resumo", [{ id: false, label: "Visual" }, { id: true, label: "Markdown" }], raw, setRaw)}
       </div>
+      {audience === "cliente" && (
+        <p className="text-xs text-muted">Linguagem simples, sem termos técnicos, para clientes sem equipe de TI. Revise antes de enviar.</p>
+      )}
       {raw ? (
         <textarea
           readOnly

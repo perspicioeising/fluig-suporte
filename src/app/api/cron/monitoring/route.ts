@@ -4,10 +4,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadCredentials, type RunnableEnvironment } from "@/modules/environments/runtime";
 import { collectReport } from "@/modules/monitoring/fetch";
 import { recordAndLoadTrend } from "@/modules/monitoring/history";
+import { notifyAlerts } from "@/modules/monitoring/notify";
+import { projectDiskFull } from "@/modules/monitoring/trend";
 
 /**
- * Coleta agendada (Vercel Cron) que alimenta o histórico de métricas de todos os ambientes Basic
- * ativos. Só leitura no Fluig. Protegida por CRON_SECRET (a Vercel envia "Authorization: Bearer <segredo>").
+ * Coleta agendada (pg_cron do Supabase, ver migration 20261201000010) que alimenta o histórico de métricas de todos os ambientes Basic
+ * ativos e dispara os avisos. Só leitura no Fluig. Protegida por CRON_SECRET ("Authorization: Bearer <segredo>").
  */
 export const maxDuration = 60;
 
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
   let collected = 0;
   let failed = 0;
   let skipped = 0;
+  let notified = 0;
   for (const env of (envs ?? []) as RunnableEnvironment[]) {
     if (Date.now() - started > BUDGET_MS) {
       skipped++;
@@ -61,11 +64,13 @@ export async function GET(request: NextRequest) {
       const trend = await recordAndLoadTrend(admin, env, outcome.snapshot, "agendada");
       if (trend.available) collected++;
       else failed++;
+      const sent = await notifyAlerts(env, outcome.snapshot, trend.available ? projectDiskFull(trend.points) : null).catch(() => null);
+      notified += sent?.created ?? 0;
     } catch {
       failed++;
     }
   }
 
   // Resposta sem nomes nem URLs de ambientes (o log da plataforma não precisa disso).
-  return NextResponse.json({ collected, failed, skipped }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ collected, failed, skipped, notified }, { headers: { "Cache-Control": "no-store" } });
 }

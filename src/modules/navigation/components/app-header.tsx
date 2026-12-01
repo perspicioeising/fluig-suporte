@@ -9,6 +9,7 @@ import { toggleMobileOpen, useSidebarState } from "../sidebar-store";
 import { SIDEBAR_ID } from "./sidebar";
 import { CommandPalette } from "./command-palette";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationsBell } from "@/modules/notifications/components/notifications-bell";
 
 /** Título da página atual, com "migalha" para subpáginas (ex.: APIs Fluig › Detalhe). */
 function PageTitle() {
@@ -57,6 +58,7 @@ export function AppHeader({ email }: { email: string }) {
 
       <div className="ml-auto flex items-center gap-2">
         <CommandPalette />
+        <NotificationsBell />
         <ThemeToggle />
         <span
           aria-hidden
