@@ -86,7 +86,7 @@ export function NotificationsBell() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={state.unread > 0 ? `Notificações: ${state.unread} não lida(s)` : "Notificações"}
-        className="relative rounded-md p-1.5 text-chrome-muted transition-colors hover:bg-chrome-2 hover:text-chrome-foreground"
+        className="relative rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
       >
         <Bell className="size-5" aria-hidden />
         {state.unread > 0 && (
@@ -100,9 +100,9 @@ export function NotificationsBell() {
         <div
           role="dialog"
           aria-label="Notificações"
-          className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-2xl animate-fade-in"
+          className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-surface text-foreground shadow-xl ring-1 ring-black/5 animate-fade-in"
         >
-          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+          <div className="flex items-center justify-between px-4 pt-3 pb-2">
             <p className="text-sm font-semibold">Notificações</p>
             {state.unread > 0 && (
               <button type="button" onClick={() => void readAll()} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
@@ -116,11 +116,11 @@ export function NotificationsBell() {
               Nenhum aviso. Os alertas do Monitoramento (disco, serviços, healthCheck) aparecem aqui.
             </div>
           ) : (
-            <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
+            <ul className="max-h-[60vh] space-y-0.5 overflow-y-auto p-1.5">
               {state.items.map((n) => {
                 const Icon = ICON[n.severity];
                 return (
-                  <li key={n.id} className={cn("flex gap-3 px-4 py-3", !n.read && "bg-accent/5")}>
+                  <li key={n.id} className={cn("flex gap-3 rounded-lg px-2.5 py-2.5", !n.read && "bg-accent/5")}>
                     <Icon className={cn("mt-0.5 size-4 shrink-0", TONE[n.severity])} aria-hidden />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{n.title}</p>

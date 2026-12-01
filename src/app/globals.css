@@ -16,12 +16,13 @@
  *  - semânticas: success / warning / danger (severidades), secondary (links)
  */
 :root {
-  --background: #1d0e2d;
-  --surface: #271440;
-  --surface-2: #331c54;
-  --border: #46296d;
-  --foreground: #f5f5f5;
-  --muted: #ad9fc4;
+  --background: #170b24;
+  --surface: #221236;
+  --surface-2: #2d1a46;
+  /* Linhas discretas: separam sem desenhar caixas por toda parte. */
+  --border: #32204a;
+  --foreground: #f7f5fa;
+  --muted: #b9adcc;
   --accent: #00dbff;
   --accent-foreground: #1d0e2d;
   --secondary: #ee6aa8;
@@ -39,12 +40,13 @@
 }
 
 :root[data-theme="light"] {
-  --background: #f5f5f5;
+  /* Fundo levemente mais escuro que os cartões para separar sem bordas. Textos com contraste AA+. */
+  --background: #f1eff5;
   --surface: #ffffff;
-  --surface-2: #efebf4;
-  --border: #ddd5e6;
-  --foreground: #1d0e2d;
-  --muted: #655877;
+  --surface-2: #f1eef6;
+  --border: #e6e1ee;
+  --foreground: #160a24;
+  --muted: #564a67;
   --accent: #753399;
   --accent-foreground: #ffffff;
   --secondary: #b92f72;
@@ -120,6 +122,8 @@
   --color-chrome-muted: var(--chrome-muted);
   --color-chrome-accent: var(--chrome-accent);
   --font-sans: var(--font-geist-sans);
+  /* Bordas usam o token suave por padrão (Tailwind 4 usa currentColor sem isso). */
+  --default-border-color: var(--border);
   --font-mono: var(--font-geist-mono);
 }
 

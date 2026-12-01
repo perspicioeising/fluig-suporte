@@ -17,6 +17,7 @@ import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/eve
 import { FindingsCard } from "./log/findings-card";
 import { LEVEL_STYLE } from "./log/log-styles";
 import { SlowOperationsCard } from "./log/slow-operations-card";
+import { UnclassifiedCard } from "./log/unclassified-card";
 
 const LEVEL_ORDER: LogLevel[] = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE", "FATAL"];
 
@@ -155,6 +156,13 @@ export function LogResults({
           <>
             <AvailabilityCard result={result} />
             <FindingsCard findings={findings} solutions={solutions} />
+            <UnclassifiedCard
+              groups={summary.errorGroups}
+              onOpen={(term) => {
+                setPreset((p) => ({ mode: "erros", term, nonce: (p?.nonce ?? 0) + 1 }));
+                setTab("explorador");
+              }}
+            />
             <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
           </>
         )}

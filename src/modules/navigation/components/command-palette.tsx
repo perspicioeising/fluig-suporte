@@ -189,11 +189,11 @@ export function CommandPalette() {
         onClick={show}
         aria-label="Abrir busca e comandos (Ctrl+K)"
         title="Buscar e executar comandos (Ctrl+K)"
-        className="inline-flex items-center gap-2 rounded-md border border-chrome-border px-2.5 py-1.5 text-sm text-chrome-muted transition-colors hover:bg-chrome-2 hover:text-chrome-foreground"
+        className="inline-flex h-8 items-center gap-2 rounded-lg bg-surface-2 px-2.5 text-sm text-muted transition-colors hover:text-foreground md:w-56"
       >
         <Search className="size-4" aria-hidden />
-        <span className="hidden md:inline">Buscar</span>
-        <kbd className="hidden rounded border border-chrome-border px-1.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
+        <span className="hidden md:inline">Buscar…</span>
+        <kbd className="ml-auto hidden rounded bg-surface px-1.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
       </button>
 
       {open && (
@@ -218,9 +218,9 @@ export function CommandPalette() {
                 execute(results[active]);
               }
             }}
-            className="relative w-full max-w-xl overflow-hidden rounded-xl border border-border bg-surface shadow-2xl animate-fade-in"
+            className="relative w-full max-w-xl overflow-hidden rounded-xl bg-surface shadow-2xl ring-1 ring-black/5 animate-fade-in"
           >
-            <div className="flex items-center gap-3 border-b border-border px-4">
+            <div className="flex items-center gap-3 px-4">
               <Search className="size-4 shrink-0 text-muted" aria-hidden />
               <input
                 autoFocus
@@ -274,7 +274,7 @@ export function CommandPalette() {
               })}
             </ul>
 
-            <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted">
+            <div className="flex items-center gap-4 bg-surface-2/50 px-4 py-2 text-[11px] text-muted">
               <span><kbd className="rounded border border-border px-1">↑</kbd> <kbd className="rounded border border-border px-1">↓</kbd> navegar</span>
               <span><kbd className="rounded border border-border px-1">Enter</kbd> abrir</span>
               <span className="ml-auto">Ferramentas como API Tester e Diagnóstico também estão aqui</span>

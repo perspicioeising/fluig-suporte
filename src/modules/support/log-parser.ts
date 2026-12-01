@@ -62,6 +62,8 @@ export function parseLog(text: string, startLine = 1): ParseResult {
  * podem cortar linhas no meio) e chame `finish()` no fim. Mantém na memória só o evento
  * aberto no momento, não o arquivo inteiro.
  */
+const STDERR_CONTINUATION = /^\s*(?:at\s|Caused by:|\.\.\.\s*\d+\s+(?:more|common frames)|Suppressed:)/;
+
 export class ChunkedLogParser {
   private buffer = "";
   private current: LogEvent | null = null;
@@ -89,6 +91,13 @@ export class ChunkedLogParser {
 
   private consume(line: string, lineNo: number): void {
     const m = HEAD.exec(line);
+    // Stack trace impresso no stderr: o WildFly grava cada linha como um ERROR [stderr] separado.
+    // Junta as linhas de continuação ("at ...", "Caused by", "... N more") ao evento anterior da
+    // mesma thread, para um único erro não virar dezenas.
+    if (m && this.current && (m[9] ?? "") === "stderr" && this.current.category === "stderr" && (m[10] ?? "") === this.current.thread && STDERR_CONTINUATION.test(m[11] ?? "")) {
+      this.current.detail += (this.current.detail ? "\n" : "") + (m[11] ?? "");
+      return;
+    }
     if (m) {
       this.flush();
       this.sawFirstEvent = true;

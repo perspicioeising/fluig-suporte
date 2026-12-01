@@ -23,7 +23,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       title={label}
       aria-label={label}
-      className="rounded-md p-1.5 text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground"
+      className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
     >
       {isDark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>

@@ -110,7 +110,7 @@ export function LogChatPanel({
     >
       {/* Cabeçalho */}
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-[#753399] to-[#00dbff] text-white">
+        <span className="grid size-8 place-items-center rounded-lg bg-accent/15 text-accent">
           <Sparkles className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">

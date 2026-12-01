@@ -289,3 +289,27 @@ describe("violação de constraint (benigno vs real)", () => {
     assert.ok(!ids.includes("db-async-duplicate-benign"));
   });
 });
+
+
+
+describe("stack trace no stderr", () => {
+  test("junta as linhas 'at ...' do stderr da mesma thread num único evento", () => {
+    const p = new ChunkedLogParser();
+    p.push(
+      [
+        "2026-07-09 08:05:54,453 ERROR [stderr] (Thread-97) java.util.zip.ZipException: loc: reading failed",
+        "2026-07-09 08:05:54,453 ERROR [stderr] (Thread-97) \tat jdk.zipfs/jdk.nio.zipfs.ZipFileSystem$Entry.readExtra(ZipFileSystem.java:2436)",
+        "2026-07-09 08:05:54,453 ERROR [stderr] (Thread-97) Caused by: java.io.IOException: x",
+        "2026-07-09 08:05:54,454 ERROR [stderr] (Thread-98) \tat outra.Thread(X.java:1)",
+        "2026-07-09 08:05:55,000 INFO  [a.B] (main) ok",
+        "",
+      ].join("\n"),
+    );
+    const events = p.finish();
+    assert.equal(events.length, 3);
+    assert.match(events[0].message, /ZipException/);
+    assert.match(events[0].detail, /readExtra/);
+    assert.match(events[0].detail, /Caused by/);
+    assert.equal(events[1].thread, "Thread-98");
+  });
+});
