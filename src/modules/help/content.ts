@@ -501,6 +501,41 @@ Os alertas são fatos observados no relatório, não diagnóstico de causa. Para
 `,
   },
   {
+    id: "inspetor",
+    group: "Módulos",
+    title: "Inspetor (solicitações e datasets)",
+    summary: "Abrir uma solicitação pelo número ou consultar um dataset com filtros, direto no ambiente, sem sair do Radar.",
+    body: md`
+O **Inspetor** substitui as extensões de navegador de apoio ao Fluig: você consulta solicitações e datasets do ambiente sem abrir o portal. Tudo é **somente leitura**.
+
+### Requisitos
+
+- Um ambiente **ativo** com autenticação **Basic** em **Ambientes**. As APIs de processos e datasets respondem com a **sessão do portal** do usuário; com OAuth, o Fluig devolve 404/400 de permissão ou dataset vazio.
+- O usuário do ambiente precisa ter permissão de ver as solicitações e os datasets consultados (o ideal é um administrador).
+
+### Aba Solicitação
+
+Digite o **número da solicitação**. O app mostra:
+
+- **Resumo:** processo, versão, situação, solicitante, atividade atual, responsável e prazo.
+- **Dicas:** por exemplo, solicitação parada em atividade de **subprocesso** só avança quando o subprocesso terminar.
+- **Campos do formulário:** agrupados (campos simples e tabelas pai-filho), com busca e o filtro **Só preenchidos** (ligado por padrão).
+- **Tarefas**, **Histórico** (movimentações e observações) e **Anexos**.
+
+Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão, sessão recusada).
+
+### Aba Dataset
+
+- Busque o dataset pelo nome e escolha os **campos** que quer trazer (a lista vem da estrutura do dataset).
+- Adicione **filtros** (campo, valor inicial, valor final e tipo: MUST, SHOULD, MUST_NOT), **ordenação** e **limite**.
+- O resultado mostra linhas, colunas e tempo de resposta. Baixe em **CSV** ou copie o **código** equivalente (DatasetFactory) para usar em eventos e formulários.
+
+### Compartilhamento
+
+O ambiente, a aba e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
+`,
+  },
+  {
     id: "historico",
     group: "Módulos",
     title: "Histórico e coleções",

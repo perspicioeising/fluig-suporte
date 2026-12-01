@@ -9,6 +9,14 @@ import {
   type Credentials,
   type RunnableEnvironment,
 } from "@/modules/environments/runtime";
+import {
+  cachedSession,
+  forgetSession,
+  getWithCookie,
+  loginUrl,
+  portalLogin,
+  rememberSession,
+} from "@/modules/environments/portal-session";
 import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./analysis";
 import { recordAndLoadTrend, type TrendResult } from "./history";
 import { notifyAlerts } from "./notify";
@@ -20,83 +28,13 @@ const LICENSE_PATH = "/license/api/v1/licenses";
 const HEALTH_PATH = "/healthCheck";
 /** API pública Environment v2 (Swagger em api.fluig.com): estado dos serviços de apoio. */
 const MONITORS_PATH = "/environment/api/v2/monitors?expand=sucessRate";
-/** Login do portal (formulário j_security_check); devolve os cookies de sessão. */
-const LOGIN_PATH = "/portal/j_security_check";
 
-const TIMEOUT_MS = 20_000;
 const HEALTH_TIMEOUT_MS = 8_000;
-const SESSION_TTL_MS = 10 * 60_000;
-const MAX_CACHED_SESSIONS = 50;
 
 export type MonitoringOutcome =
   | { ok: true; snapshot: MonitoringSnapshot; environmentName: string; durationMs: number; trend?: TrendResult }
   | { ok: false; status: number; error: string };
 
-type Failure = { ok: false; status: number; error: string };
-
-/**
- * Sessões do portal reaproveitadas por alguns minutos (só em memória do servidor, nunca em
- * disco nem em log). Sem isso, a atualização automática abriria um login novo a cada coleta,
- * acumulando sessões no Fluig e inflando a contagem de usuários conectados.
- */
-const sessions = new Map<string, { cookie: string; expiresAt: number }>();
-
-function rememberSession(key: string, cookie: string) {
-  if (sessions.size >= MAX_CACHED_SESSIONS) {
-    const oldest = sessions.keys().next().value;
-    if (oldest !== undefined) sessions.delete(oldest);
-  }
-  sessions.set(key, { cookie, expiresAt: Date.now() + SESSION_TTL_MS });
-}
-
-/** Monta o cabeçalho Cookie a partir dos Set-Cookie (que chegam unidos por vírgula), sem repetir. */
-function cookieHeaderFrom(setCookie: string | undefined): string {
-  if (!setCookie) return "";
-  const attributes = /^(path|expires|domain|max-age|samesite|secure|httponly)=/i;
-  const pairs = [...setCookie.matchAll(/(?:^|,\s*)([A-Za-z0-9_.-]+=[^;,\s]+)/g)]
-    .map((m) => m[1])
-    .filter((pair) => !attributes.test(pair));
-  return [...new Set(pairs)].join("; ");
-}
-
-async function login(url: URL, credentials: { username: string; password: string }): Promise<{ ok: true; cookie: string } | Failure> {
-  const body = `j_username=${encodeURIComponent(credentials.username)}&j_password=${encodeURIComponent(credentials.password)}`;
-  let res: SafeResponse;
-  try {
-    res = await safeRequest({
-      url,
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html", "User-Agent": "FluigIntegrationStudio/1.0" },
-      body,
-      timeoutMs: TIMEOUT_MS,
-    });
-  } catch (error) {
-    return { ok: false, status: 502, error: friendlyNetworkError(error) };
-  }
-  const cookie = cookieHeaderFrom(res.headers["set-cookie"]);
-  const location = res.headers["location"] ?? "";
-  // Sucesso: redireciona para a home com cookies de sessão. Falha: volta ao login ou sem sessão.
-  const accepted = res.status >= 300 && res.status < 400 && cookie.includes("JSESSIONID") && !/login|error|erro/i.test(location);
-  if (!accepted) {
-    // Detalhe não sensível (status e caminho do redirecionamento) para o suporte entender a recusa.
-    const where = location ? ` → ${location.split("?")[0]}` : "";
-    return {
-      ok: false,
-      status: 401,
-      error: `O portal recusou o login com o usuário e a senha cadastrados no ambiente (HTTP ${res.status}${where}). Confira as credenciais em Ambientes.`,
-    };
-  }
-  return { ok: true, cookie };
-}
-
-function getWithCookie(url: URL, cookie: string): Promise<SafeResponse> {
-  return safeRequest({
-    url,
-    method: "GET",
-    headers: { Accept: "application/json", "User-Agent": "FluigIntegrationStudio/1.0", Cookie: cookie },
-    timeoutMs: TIMEOUT_MS,
-  });
-}
 
 /** 200 com corpo JSON; qualquer outra coisa devolve undefined (sessão vencida, erro, página de login). */
 function parseJson(res: SafeResponse): unknown | undefined {
@@ -162,8 +100,8 @@ export async function collectReport(
   if (!licenseUrl.ok) return licenseUrl;
   const monitorsUrl = buildTargetUrl(env, MONITORS_PATH);
   if (!monitorsUrl.ok) return monitorsUrl;
-  const loginUrl = buildTargetUrl(env, LOGIN_PATH);
-  if (!loginUrl.ok) return loginUrl;
+  const loginTarget = loginUrl(env);
+  if (!loginTarget.ok) return loginTarget;
 
   const started = Date.now();
   const healthPromise = probeHealth(env);
@@ -175,22 +113,22 @@ export async function collectReport(
 
   try {
     // 1. Tenta a sessão em cache.
-    const cached = sessions.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    const cachedCookie = cachedSession(cacheKey);
+    if (cachedCookie) {
       const [report, license, monitors] = await Promise.all([
-        getWithCookie(reportUrl.url, cached.cookie),
-        getWithCookie(licenseUrl.url, cached.cookie).catch(() => null),
-        getWithCookie(monitorsUrl.url, cached.cookie).catch(() => null),
+        getWithCookie(reportUrl.url, cachedCookie),
+        getWithCookie(licenseUrl.url, cachedCookie).catch(() => null),
+        getWithCookie(monitorsUrl.url, cachedCookie).catch(() => null),
       ]);
       monitorsRes = monitors;
       reportJson = parseJson(report);
       licenseRes = license;
-      if (reportJson === undefined) sessions.delete(cacheKey);
+      if (reportJson === undefined) forgetSession(cacheKey);
     }
 
     // 2. Sem sessão válida: faz login e consulta de novo.
     if (reportJson === undefined) {
-      const session = await login(loginUrl.url, credentials);
+      const session = await portalLogin(loginTarget.url, credentials);
       if (!session.ok) return session;
       const [report, license, monitors] = await Promise.all([
         getWithCookie(reportUrl.url, session.cookie),

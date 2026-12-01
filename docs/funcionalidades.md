@@ -20,8 +20,9 @@ Produção: `https://fluig-suporte.vercel.app`
 | Catálogo | Pesquisar APIs, testar, gerar código e perguntar à IA no mesmo lugar | `/catalogo` |
 | Análise | Investigar server.log e arquivos de configuração | `/analise` |
 | Monitoramento | Saúde, recursos, banco, serviços e licenças de um ambiente | `/monitoramento` |
+| Inspetor | Abrir uma solicitação pelo número e consultar datasets com filtros | `/inspetor` |
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
-| Ambientes (menu da conta) | Cadastro de ambientes e credenciais, com busca e filtros | `/configuracoes` |
+| Ambientes (menu da conta) | Cadastro de ambientes e credenciais, com busca e filtros | `/ambientes` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
 | Ferramentas avançadas | Construtor, API Tester, SOAP, Assistente e Diagnóstico completos. Ficam fora do menu e abrem pelo Ctrl+K | `/construtor`, `/tester`, `/soap`, `/assistente`, `/diagnostico` |
 
@@ -132,12 +133,19 @@ Automação e avisos:
 
 Configuração: `docs/configuracao-monitoramento.md`.
 
+## 7.1 Inspetor (`/inspetor`)
+
+- Somente leitura, com a sessão do portal (exige ambiente Basic; com OAuth as APIs de processo e dataset negam acesso).
+- **Solicitação:** resumo (processo, situação, atividade atual, responsável, prazo), dicas (ex.: parada em subprocesso), campos do formulário agrupados com busca e filtro "Só preenchidos", tarefas, histórico e anexos.
+- **Dataset:** busca por nome, escolha de campos pela estrutura, filtros (MUST, MUST_NOT, SHOULD), ordenação e limite. Exporta CSV e gera o código DatasetFactory equivalente.
+- Ambiente, aba e número ficam na URL.
+
 ## 8. Histórico (`/historico`)
 
 - Todas as execuções REST e SOAP do workspace, 25 por página, com busca e filtros (tipo, resultado, período, ambiente, só as minhas).
 - Detalhe mascarado. Ações: reabrir no API Tester, diagnosticar, excluir (só as próprias).
 
-## 9. Configurações (`/configuracoes`)
+## 9. Ambientes (`/ambientes`)
 
 - Cadastro de ambientes (nome, URL base, tipo de autenticação, escrita liberada ou não) e credenciais. Apenas owner e admin.
 - Tipos: nenhuma, Basic, Bearer, header customizado, OAuth 1.0a.
@@ -145,7 +153,7 @@ Configuração: `docs/configuracao-monitoramento.md`.
 
 ## 10. Ajuda e Ctrl+K
 
-- **Ajuda:** guia com 20 seções, também ingerido na base do assistente.
+- **Ajuda:** guia com 21 seções, também ingerido na base do assistente.
 - **Ctrl+K:** vai a qualquer tela, alterna tema e menu, e busca erros do log já analisado (abre o explorador filtrado).
 
 ## Segurança
