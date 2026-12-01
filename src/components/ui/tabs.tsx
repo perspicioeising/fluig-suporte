@@ -38,7 +38,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none]", className)}
+      className={cn("flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]", className)}
     >
       {items.map(({ id, label: text, count, icon: Icon }, index) => {
         const active = id === value;

@@ -1,40 +1,17 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import {
-  clearCredentials,
-  createEnvironment,
-  deleteEnvironment,
-  saveCredentials,
-  updateEnvironment,
-} from "../actions";
-import {
-  AUTH_LABELS,
-  AUTH_TYPES,
-  type AuthType,
-  type EnvironmentSummary,
-} from "../constants";
-import {
-  Checkbox,
-  Field,
-  FormMessage,
-  inputClass,
-  primaryButton,
-  secondaryButton,
-} from "./fields";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { clearCredentials, createEnvironment, deleteEnvironment, saveCredentials, updateEnvironment } from "../actions";
+import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
+import { Checkbox, Field, FormMessage, inputClass, primaryButton, secondaryButton } from "./fields";
 
-function AuthSelect({ defaultValue }: { defaultValue: AuthType }) {
+function AuthSelect({ id, defaultValue }: { id: string; defaultValue: AuthType }) {
   return (
     <div className="space-y-1">
-      <label htmlFor="auth_type" className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-medium">
         Autenticação
       </label>
-      <select
-        id="auth_type"
-        name="auth_type"
-        defaultValue={defaultValue}
-        className={inputClass}
-      >
+      <select id={id} name="auth_type" defaultValue={defaultValue} className={inputClass}>
         {AUTH_TYPES.map((type) => (
           <option key={type} value={type}>
             {AUTH_LABELS[type]}
@@ -45,55 +22,74 @@ function AuthSelect({ defaultValue }: { defaultValue: AuthType }) {
   );
 }
 
-export function CreateEnvironmentForm() {
+/** Cadastro de ambiente (usado no painel lateral "Novo ambiente"). */
+export function CreateEnvironmentForm({ onDone }: { onDone?: () => void }) {
   const [state, action, pending] = useActionState(createEnvironment, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (state?.ok) formRef.current?.reset();
-  }, [state]);
+    if (state?.ok) {
+      formRef.current?.reset();
+      onDone?.();
+    }
+  }, [state, onDone]);
 
   return (
-    <form
-      ref={formRef}
-      action={action}
-      className="space-y-4 rounded-lg border border-border bg-surface p-4"
-    >
-      <h2 className="text-sm font-medium">Novo ambiente</h2>
-      <div className="grid gap-4 @xl/main:grid-cols-2">
-        <Field
-          id="name"
-          label="Nome"
-          placeholder="QA"
-          errors={state?.errors?.name}
-        />
-        <Field
-          id="base_url"
-          label="URL base"
-          placeholder="https://meu-ambiente.fluig.com"
-          errors={state?.errors?.base_url}
-          hint="Somente o endereço do servidor (e contexto, se houver)."
-        />
-        <AuthSelect defaultValue="none" />
-      </div>
+    <form ref={formRef} action={action} className="space-y-4">
+      <Field id="name" label="Nome" placeholder="Ex.: Cliente X · Produção" errors={state?.errors?.name} />
+      <Field
+        id="base_url"
+        label="URL base"
+        placeholder="https://cliente.fluig.cloudtotvs.com.br"
+        errors={state?.errors?.base_url}
+        hint="Só o endereço do servidor (e o contexto, se houver)."
+      />
+      <AuthSelect id="auth_type" defaultValue="basic" />
       <div className="space-y-2">
         <Checkbox id="is_active" name="is_active" label="Ambiente ativo" defaultChecked />
         <Checkbox
           id="allow_write_methods"
           name="allow_write_methods"
-          label="Permitir métodos que alteram dados (POST, PUT, PATCH, DELETE)"
-          hint="Desligado por padrão: o ambiente fica somente leitura (GET, HEAD, OPTIONS)."
+          label="Permitir métodos que alteram dados"
+          hint="Desligado, o ambiente fica somente leitura (GET, HEAD, OPTIONS e consultas SOAP)."
         />
       </div>
       <FormMessage ok={state?.ok} message={state?.message} />
       <button type="submit" disabled={pending} className={primaryButton}>
         {pending ? "Salvando..." : "Criar ambiente"}
       </button>
+      <p className="text-xs text-muted">Depois de criar, abra o ambiente na lista para cadastrar as credenciais.</p>
     </form>
   );
 }
 
-function CredentialsForm({ env }: { env: EnvironmentSummary }) {
+export function EnvironmentEditForm({ env }: { env: EnvironmentSummary }) {
+  const [state, action, pending] = useActionState(updateEnvironment, undefined);
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="id" value={env.id} />
+      <Field id={`n-${env.id}`} name="name" label="Nome" defaultValue={env.name} errors={state?.errors?.name} />
+      <Field id={`b-${env.id}`} name="base_url" label="URL base" defaultValue={env.base_url} errors={state?.errors?.base_url} />
+      <AuthSelect id={`auth-${env.id}`} defaultValue={env.auth_type} />
+      <div className="space-y-2">
+        <Checkbox id={`a-${env.id}`} name="is_active" label="Ambiente ativo" defaultChecked={env.is_active} />
+        <Checkbox
+          id={`w-${env.id}`}
+          name="allow_write_methods"
+          label="Permitir métodos que alteram dados"
+          defaultChecked={env.allow_write_methods}
+          hint="Alterar o tipo de autenticação remove as credenciais atuais."
+        />
+      </div>
+      <FormMessage ok={state?.ok} message={state?.message} />
+      <button type="submit" disabled={pending} className={primaryButton}>
+        {pending ? "Salvando..." : "Salvar alterações"}
+      </button>
+    </form>
+  );
+}
+
+export function CredentialsForm({ env }: { env: EnvironmentSummary }) {
   const [state, action, pending] = useActionState(saveCredentials, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -107,45 +103,39 @@ function CredentialsForm({ env }: { env: EnvironmentSummary }) {
 
   const e = state?.errors;
   return (
-    <div className="space-y-3">
-      <form ref={formRef} action={action} className="space-y-3" autoComplete="off">
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        {env.has_credentials
+          ? "Há credenciais cadastradas. Elas ficam cifradas e nunca são exibidas; preencha abaixo para substituir."
+          : "Nenhuma credencial cadastrada."}
+      </p>
+      <form ref={formRef} action={action} className="space-y-4" autoComplete="off">
         <input type="hidden" name="id" value={env.id} />
-        <div className="grid gap-3 @xl/main:grid-cols-2">
-          {env.auth_type === "basic" && (
-            <>
-              <Field id={`u-${env.id}`} name="username" label="Usuário" errors={e?.username} autoComplete="off" />
-              <Field id={`p-${env.id}`} name="password" label="Senha" type="password" errors={e?.password} autoComplete="new-password" />
-            </>
-          )}
-          {env.auth_type === "bearer" && (
-            <Field id={`t-${env.id}`} name="token" label="Token" type="password" errors={e?.token} autoComplete="off" className="@xl/main:col-span-2" />
-          )}
-          {env.auth_type === "header" && (
-            <>
-              <Field id={`hn-${env.id}`} name="headerName" label="Nome do header" errors={e?.headerName} autoComplete="off" />
-              <Field id={`hv-${env.id}`} name="headerValue" label="Valor" type="password" errors={e?.headerValue} autoComplete="off" />
-            </>
-          )}
-          {env.auth_type === "oauth1" && (
-            <>
-              <Field id={`ck-${env.id}`} name="consumerKey" label="Consumer key" errors={e?.consumerKey} autoComplete="off" />
-              <Field id={`cs-${env.id}`} name="consumerSecret" label="Consumer secret" type="password" errors={e?.consumerSecret} autoComplete="off" />
-              <Field id={`tk-${env.id}`} name="token" label="Access token (opcional)" errors={e?.token} autoComplete="off" />
-              <Field id={`ts-${env.id}`} name="tokenSecret" label="Token secret (opcional)" type="password" errors={e?.tokenSecret} autoComplete="off" />
-            </>
-          )}
-        </div>
+        {env.auth_type === "basic" && (
+          <>
+            <Field id={`u-${env.id}`} name="username" label="Usuário" errors={e?.username} autoComplete="off" />
+            <Field id={`p-${env.id}`} name="password" label="Senha" type="password" errors={e?.password} autoComplete="new-password" />
+          </>
+        )}
+        {env.auth_type === "bearer" && <Field id={`t-${env.id}`} name="token" label="Token" type="password" errors={e?.token} autoComplete="off" />}
+        {env.auth_type === "header" && (
+          <>
+            <Field id={`hn-${env.id}`} name="headerName" label="Nome do header" errors={e?.headerName} autoComplete="off" />
+            <Field id={`hv-${env.id}`} name="headerValue" label="Valor" type="password" errors={e?.headerValue} autoComplete="off" />
+          </>
+        )}
+        {env.auth_type === "oauth1" && (
+          <>
+            <Field id={`ck-${env.id}`} name="consumerKey" label="Consumer key" errors={e?.consumerKey} autoComplete="off" />
+            <Field id={`cs-${env.id}`} name="consumerSecret" label="Consumer secret" type="password" errors={e?.consumerSecret} autoComplete="off" />
+            <Field id={`tk-${env.id}`} name="token" label="Access token (opcional)" errors={e?.token} autoComplete="off" />
+            <Field id={`ts-${env.id}`} name="tokenSecret" label="Token secret (opcional)" type="password" errors={e?.tokenSecret} autoComplete="off" />
+          </>
+        )}
         <FormMessage ok={state?.ok} message={state?.message} />
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={pending} className={primaryButton}>
-            {pending ? "Salvando..." : env.has_credentials ? "Substituir credenciais" : "Salvar credenciais"}
-          </button>
-          <span className="text-xs text-muted">
-            {env.has_credentials
-              ? "Credenciais cadastradas (cifradas; nunca exibidas)."
-              : "Nenhuma credencial cadastrada."}
-          </span>
-        </div>
+        <button type="submit" disabled={pending} className={primaryButton}>
+          {pending ? "Salvando..." : env.has_credentials ? "Substituir credenciais" : "Salvar credenciais"}
+        </button>
       </form>
       {env.has_credentials && (
         <form action={clearCredentials}>
@@ -159,70 +149,30 @@ function CredentialsForm({ env }: { env: EnvironmentSummary }) {
   );
 }
 
-export function EnvironmentCard({ env }: { env: EnvironmentSummary }) {
-  const [state, action, pending] = useActionState(updateEnvironment, undefined);
-
+/** Exclusão em dois passos (o primeiro clique só pede confirmação). */
+export function DeleteEnvironment({ env }: { env: EnvironmentSummary }) {
+  const [confirm, setConfirm] = useState(false);
+  if (!confirm) {
+    return (
+      <button type="button" onClick={() => setConfirm(true)} className="text-sm text-danger hover:underline">
+        Excluir ambiente
+      </button>
+    );
+  }
   return (
-    <article className="space-y-4 rounded-lg border border-border bg-surface p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-medium">{env.name}</h2>
-          <p className="font-mono text-xs text-muted">{env.base_url}</p>
-        </div>
-        <div className="flex gap-2 text-xs">
-          <span className="rounded border border-border px-2 py-0.5 text-muted">
-            {AUTH_LABELS[env.auth_type]}
-          </span>
-          <span className="rounded border border-border px-2 py-0.5 text-muted">
-            {env.allow_write_methods ? "Leitura e escrita" : "Somente leitura"}
-          </span>
-          {!env.is_active && (
-            <span className="rounded border border-danger/40 px-2 py-0.5 text-danger">
-              Inativo
-            </span>
-          )}
-        </div>
-      </header>
-
-      <details className="space-y-3">
-        <summary className="cursor-pointer text-sm text-accent">Editar ambiente</summary>
-        <form action={action} className="mt-3 space-y-4">
-          <input type="hidden" name="id" value={env.id} />
-          <div className="grid gap-4 @xl/main:grid-cols-2">
-            <Field id={`n-${env.id}`} name="name" label="Nome" defaultValue={env.name} errors={state?.errors?.name} />
-            <Field id={`b-${env.id}`} name="base_url" label="URL base" defaultValue={env.base_url} errors={state?.errors?.base_url} />
-            <AuthSelect defaultValue={env.auth_type} />
-          </div>
-          <div className="space-y-2">
-            <Checkbox id={`a-${env.id}`} name="is_active" label="Ambiente ativo" defaultChecked={env.is_active} />
-            <Checkbox
-              id={`w-${env.id}`}
-              name="allow_write_methods"
-              label="Permitir métodos que alteram dados (POST, PUT, PATCH, DELETE)"
-              defaultChecked={env.allow_write_methods}
-              hint="Alterar o tipo de autenticação remove as credenciais atuais."
-            />
-          </div>
-          <FormMessage ok={state?.ok} message={state?.message} />
-          <button type="submit" disabled={pending} className={primaryButton}>
-            {pending ? "Salvando..." : "Salvar alterações"}
-          </button>
-        </form>
-      </details>
-
-      <details className="space-y-3">
-        <summary className="cursor-pointer text-sm text-accent">Credenciais</summary>
-        <div className="mt-3">
-          <CredentialsForm env={env} />
-        </div>
-      </details>
-
-      <form action={deleteEnvironment} className="border-t border-border pt-3">
-        <input type="hidden" name="id" value={env.id} />
-        <button type="submit" className="text-sm text-danger hover:underline">
-          Excluir ambiente
+    <form action={deleteEnvironment} className="space-y-2 rounded-lg bg-danger/10 p-3">
+      <input type="hidden" name="id" value={env.id} />
+      <p className="text-sm">
+        Excluir <strong>{env.name}</strong>? O histórico de execuções fica, mas as credenciais e as métricas do ambiente são apagadas.
+      </p>
+      <div className="flex gap-2">
+        <button type="submit" className="rounded-md bg-danger px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+          Excluir
         </button>
-      </form>
-    </article>
+        <button type="button" onClick={() => setConfirm(false)} className={secondaryButton}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }

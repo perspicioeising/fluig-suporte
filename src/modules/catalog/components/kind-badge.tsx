@@ -1,17 +1,23 @@
+import { cn } from "@/lib/utils";
 import { KIND_LABELS, type EntryKind } from "../types";
 
 export function KindBadge({ kind }: { kind: EntryKind }) {
-  return (
-    <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
-      {KIND_LABELS[kind]}
-    </span>
-  );
+  return <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs text-muted">{KIND_LABELS[kind]}</span>;
 }
 
-export function MethodBadge({ method }: { method: string | null }) {
+/** Cor por verbo, como nas ferramentas de API: leitura em verde, criação no acento, alteração em âmbar, exclusão em vermelho. */
+const METHOD_TONE: Record<string, string> = {
+  GET: "bg-success/12 text-success",
+  POST: "bg-accent/12 text-accent",
+  PUT: "bg-warning/15 text-warning",
+  PATCH: "bg-warning/15 text-warning",
+  DELETE: "bg-danger/12 text-danger",
+};
+
+export function MethodBadge({ method, className }: { method: string | null; className?: string }) {
   if (!method) return null;
   return (
-    <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-xs font-medium text-accent">
+    <span className={cn("rounded-md px-2 py-0.5 font-mono text-xs font-semibold", METHOD_TONE[method] ?? "bg-surface-2 text-muted", className)}>
       {method}
     </span>
   );

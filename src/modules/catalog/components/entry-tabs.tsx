@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { BookText, Code2, PanelRightClose, PanelRightOpen, Send } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookText, Code2, MessageSquareText, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { BuilderEntry } from "@/modules/builder/types";
 import { BuilderPanel } from "@/modules/builder/components/builder-panel";
@@ -13,10 +14,9 @@ import { EntryAssist, type AssistTab } from "./entry-assist";
 type TabId = "doc" | "test" | "code";
 
 /**
- * Detalhe da API em duas colunas:
- * - esquerda: a API (abas Documentação / Testar / Código);
- * - direita: assistência contextual (Assistente / Diagnóstico), recolhível.
- * Um erro na aba Testar abre o painel direito já no Diagnóstico, com o resumo preenchido.
+ * Detalhe da API: abas Documentação / Testar / Código ocupando a largura toda. Assistente e
+ * Diagnóstico abrem sob demanda num painel lateral (não espremem o conteúdo) e continuam montados
+ * para não perder a conversa. Um erro na aba Testar abre o painel já no Diagnóstico.
  */
 export function EntryTabs({
   builderEntry,
@@ -35,14 +35,21 @@ export function EntryTabs({
   const activeEnvs = environments.filter((e) => e.is_active);
 
   const [tab, setTab] = useState<TabId>("doc");
-  const [assistOpen, setAssistOpen] = useState(true);
+  const [assistOpen, setAssistOpen] = useState(false);
   const [assistTab, setAssistTab] = useState<AssistTab>("chat");
   const [testerEnvId, setTesterEnvId] = useState(activeEnvs[0]?.id ?? "");
   const [diagSeed, setDiagSeed] = useState<{ text: string; key: number }>({ text: "", key: 0 });
 
+  useEffect(() => {
+    if (!assistOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAssistOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [assistOpen]);
+
   const suggestions = buildSuggestions(entry.name, entry.kind);
 
-  const leftTabs: { id: TabId; label: string; icon: typeof BookText }[] = [
+  const tabs: TabItem<TabId>[] = [
     { id: "doc", label: "Documentação", icon: BookText },
     ...(canTest ? [{ id: "test" as const, label: "Testar", icon: Send }] : []),
     { id: "code", label: "Código", icon: Code2 },
@@ -56,48 +63,28 @@ export function EntryTabs({
   }
 
   return (
-    <div className={cn("grid gap-4", assistOpen && "@5xl/main:grid-cols-[minmax(0,1fr)_26rem]")}>
-      {/* Coluna da API */}
-      <div className="min-w-0 space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-border">
-          <div role="tablist" aria-label="Documentação, teste e código" className="flex flex-wrap gap-1">
-            {leftTabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-3 py-2 text-sm text-muted hover:text-foreground",
-                  tab === id && "border-b-2 border-accent font-medium text-foreground",
-                )}
-              >
-                <Icon className="size-4" aria-hidden />
-                {label}
-              </button>
-            ))}
-          </div>
-          {!assistOpen && (
-            <button
-              type="button"
-              onClick={() => setAssistOpen(true)}
-              className="mb-1 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-foreground"
-            >
-              <PanelRightOpen className="size-4 text-accent" aria-hidden />
-              Assistente
-            </button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs label="Documentação, teste e código" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />
+        <button
+          type="button"
+          onClick={() => setAssistOpen((v) => !v)}
+          aria-expanded={assistOpen}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-[0.98]",
+            assistOpen ? "bg-surface-2 text-foreground" : "bg-accent text-accent-foreground hover:opacity-90",
           )}
-        </div>
+        >
+          <MessageSquareText className="size-4" aria-hidden />
+          Perguntar à IA
+        </button>
+      </div>
 
+      <div key={tab} className="animate-fade-in">
         <div hidden={tab !== "doc"}>{children}</div>
 
         {tab === "test" && isRest && (
-          <InlineTester
-            entry={entry}
-            parameters={parameters}
-            environments={environments}
-            onDiagnose={handleDiagnose}
-          />
+          <InlineTester entry={entry} parameters={parameters} environments={environments} onDiagnose={handleDiagnose} />
         )}
 
         {tab === "test" && isSoap && (
@@ -119,19 +106,25 @@ export function EntryTabs({
         )}
       </div>
 
-      {/* Coluna de assistência */}
-      {assistOpen && (
-        <aside className="min-w-0 @5xl/main:sticky @5xl/main:top-20 @5xl/main:self-start">
-          <div className="mb-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setAssistOpen(false)}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-foreground"
-            >
-              <PanelRightClose className="size-4" aria-hidden />
-              Ocultar
-            </button>
+      {/* Painel de assistência: fica montado (oculto) para preservar a conversa entre aberturas. */}
+      <aside
+        aria-label="Assistente e diagnóstico"
+        inert={!assistOpen}
+        className={cn(
+          "fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col bg-surface shadow-2xl transition-transform duration-200 motion-reduce:transition-none",
+          assistOpen ? "translate-x-0" : "pointer-events-none translate-x-full",
+        )}
+      >
+        <div className="flex items-center justify-between px-4 pt-4 pb-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Assistente</p>
+            <p className="truncate text-xs text-muted">Sobre {entry.name}</p>
           </div>
+          <button type="button" onClick={() => setAssistOpen(false)} aria-label="Fechar (Esc)" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1">
           <EntryAssist
             tab={assistTab}
             onTab={setAssistTab}
@@ -140,8 +133,8 @@ export function EntryTabs({
             diagSeedText={diagSeed.key > 0 ? diagSeed.text : undefined}
             diagSeedKey={diagSeed.key}
           />
-        </aside>
-      )}
+        </div>
+      </aside>
     </div>
   );
 }
