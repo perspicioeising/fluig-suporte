@@ -13,8 +13,7 @@ export default function TesterPage({ searchParams }: PageProps<"/tester">) {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">API Tester</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Execute requisições contra seus ambientes Fluig. As credenciais do
           ambiente são aplicadas no servidor e as chamadas são somente leitura
           por padrão.

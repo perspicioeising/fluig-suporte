@@ -40,7 +40,7 @@ const isJson = (s: string) => {
   }
 };
 
-const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
  * API Tester embutido no detalhe do catálogo: o usuário vê a documentação, preenche os
@@ -103,7 +103,7 @@ export function InlineTester({
     return (
       <p className="rounded-xl bg-surface p-5 shadow-sm text-sm text-muted">
         Para testar aqui, cadastre e ative um ambiente Fluig em{" "}
-        <Link href="/configuracoes" className="text-accent hover:underline">Configurações</Link>.
+        <Link href="/ambientes" className="text-accent hover:underline">Ambientes</Link>.
       </p>
     );
   }
@@ -138,7 +138,7 @@ export function InlineTester({
             void execute({ environmentId: envId, method, path: finalPath, query, headers, bodyType, body })
           }
           disabled={loading || !envId || writeBlocked || missing.length > 0}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
         >
           {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
           Executar
@@ -235,7 +235,7 @@ export function InlineTester({
       {writeBlocked && (
         <p role="alert" className="text-xs text-danger">
           O ambiente &quot;{env?.name}&quot; está em modo somente leitura. Habilite métodos de escrita em
-          Configurações para usar {method}.
+          Ambientes para usar {method}.
         </p>
       )}
       {missing.length > 0 && (
@@ -262,7 +262,7 @@ export function InlineTester({
             <button
               type="button"
               onClick={() => onDiagnose(summarizeError(method, response), envId)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
             >
               <Stethoscope className="size-4 text-accent" aria-hidden />
               Diagnosticar este erro

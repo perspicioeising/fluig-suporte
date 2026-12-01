@@ -45,7 +45,7 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
     return {
       ok: false,
       status: 403,
-      error: `O ambiente "${env.name}" está em modo somente leitura. Habilite métodos de escrita em Configurações para usar ${input.method}.`,
+      error: `O ambiente "${env.name}" está em modo somente leitura. Habilite métodos de escrita em Ambientes para usar ${input.method}.`,
     };
   }
 

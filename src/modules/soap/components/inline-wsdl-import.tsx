@@ -8,7 +8,7 @@ import type { EnvironmentSummary } from "@/modules/environments/constants";
 import { importWsdlFile, importWsdlFromEnvironment } from "../actions";
 import type { SoapImportState } from "../schemas";
 
-const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 function Warnings({ warnings }: { warnings?: string[] }) {
   if (!warnings?.length) return null;
@@ -96,7 +96,7 @@ function EnvImport({
   if (environments.length === 0) {
     return (
       <p className="text-xs text-muted">
-        Nenhum ambiente ativo. Cadastre um em Configurações, ou importe o WSDL por arquivo.
+        Nenhum ambiente ativo. Cadastre um em Ambientes, ou importe o WSDL por arquivo.
       </p>
     );
   }
@@ -117,7 +117,7 @@ function EnvImport({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
         >
           {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Server className="size-4" aria-hidden />}
           Importar o WSDL de {serviceName}
@@ -168,7 +168,7 @@ function FileImport({ serviceName, onDone }: { serviceName: string; onDone: () =
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+        className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
       >
         {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
         Importar arquivo

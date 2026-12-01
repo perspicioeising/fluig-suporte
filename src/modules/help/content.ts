@@ -44,7 +44,7 @@ O **Fluig Radar** é uma ferramenta para desenvolvedores e analistas que trabalh
 | **Monitoramento** | Saúde do ambiente Fluig: healthCheck, memória da JVM, disco, logs, pools, banco, licenças e artefatos, com alertas por severidade. |
 | **Análise** | Investiga o server.log e os arquivos de configuração: indisponibilidade/reinícios, problemas conhecidos, lentidão, busca e diagnóstico com IA. |
 | **Histórico** | Todas as execuções REST e SOAP do workspace, com filtros, detalhe, reabertura no API Tester e exclusão dos seus registros. |
-| **Configurações** | Cadastro dos ambientes Fluig e das credenciais. |
+| **Ambientes** (menu da conta) | Cadastro dos ambientes Fluig e das credenciais. |
 
 ### Princípios que valem para o app inteiro
 
@@ -62,7 +62,7 @@ O **Fluig Radar** é uma ferramenta para desenvolvedores e analistas que trabalh
 Siga esta ordem na primeira vez. Leva poucos minutos.
 
 1. **Crie sua conta ou entre.** Na tela inicial use e-mail e senha (mínimo de 8 caracteres, com ao menos uma letra e um número). Dependendo da configuração, você receberá um e-mail de confirmação. Ao criar a conta, o app cria automaticamente o seu **workspace pessoal**, onde você é o proprietário.
-2. **Cadastre um ambiente** em **Configurações**. Informe um nome (por exemplo "QA"), a URL base (por exemplo ‵https://meu-ambiente.fluig.com‵) e o tipo de autenticação. Veja [Ambientes e credenciais](#ambientes-credenciais) para escolher o tipo certo.
+2. **Cadastre um ambiente** em **Ambientes** (menu do avatar). Informe um nome (por exemplo "QA"), a URL base (por exemplo ‵https://meu-ambiente.fluig.com‵) e o tipo de autenticação. Veja [Ambientes e credenciais](#ambientes-credenciais) para escolher o tipo certo.
 3. **Cadastre as credenciais** do ambiente (no cartão do ambiente, abra "Credenciais"). Elas são cifradas e nunca mais exibidas.
 4. **Explore o catálogo** em **APIs Fluig**. Busque por um método (ex.: ‵getAvailableDatasets‵), serviço (‵ECMDatasetService‵) ou caminho.
 5. Abra uma entrada: no detalhe você **vê a documentação**, **testa a chamada** (aba Testar, para REST) e **gera código** (aba Código), tudo no mesmo lugar.
@@ -140,7 +140,7 @@ O **Dashboard** é a tela inicial depois do login. Ele mostra:
 
 Use-o para navegar; as ações acontecem nos módulos.
 
-A barra lateral (ou a barra superior, em telas pequenas) dá acesso aos módulos principais: **Dashboard**, **APIs Fluig**, **Webservices SOAP**, **Histórico**, **Configurações** e **Ajuda**. Construtor, API Tester, Laboratório SOAP, Assistente IA e Diagnóstico ficam **embutidos no detalhe de cada API** (em **Catálogo**), que é o lugar onde você vê, testa, gera código, pergunta ao assistente e diagnostica sem trocar de tela. O botão **Sair** fica no canto superior direito. No desktop dá para recolher a barra lateral (atalho **Ctrl/⌘ + B**). No cabeçalho também há o botão de **tema claro/escuro** (ícone de sol/lua); a escolha fica salva no navegador e, na primeira visita, segue a preferência do seu sistema.
+A barra lateral dá acesso às quatro áreas de trabalho: **Início**, **Catálogo**, **Análise** (logs e configurações) e **Monitoramento**. **Ambientes** e **Ajuda** ficam no menu do avatar, no canto superior direito. Construtor, API Tester, Laboratório SOAP, Assistente IA e Diagnóstico ficam **embutidos no detalhe de cada API** (em **Catálogo**) e também abrem pela paleta **Ctrl+K**, que busca telas, APIs do catálogo e erros do log analisado.
 `,
   },
   {
@@ -447,7 +447,7 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 
 ### Requisitos
 
-- Um ambiente **ativo** com autenticação **Basic** (usuário e senha) em **Configurações**. O relatório e as licenças do Fluig só respondem com a **sessão do portal**; por isso o app entra com o usuário e a senha do ambiente. OAuth e token não funcionam nesses endpoints, e esses ambientes não aparecem na lista.
+- Um ambiente **ativo** com autenticação **Basic** (usuário e senha) em **Ambientes**. O relatório e as licenças do Fluig só respondem com a **sessão do portal**; por isso o app entra com o usuário e a senha do ambiente. OAuth e token não funcionam nesses endpoints, e esses ambientes não aparecem na lista.
 - O usuário precisa ser **administrador** do Fluig. Sem permissão, o app informa o motivo.
 
 ### Abas
@@ -534,10 +534,10 @@ No SOAP, o histórico guarda o envelope **com os marcadores** ‵{{ENV_USERNAME}
   {
     id: "configuracoes",
     group: "Módulos",
-    title: "Configurações",
+    title: "Ambientes",
     summary: "Gerenciar ambientes e credenciais.",
     body: md`
-Em **Configurações** você cria e edita os ambientes (veja [Ambientes e credenciais](#ambientes-credenciais)).
+Em **Ambientes** você cria e edita os ambientes (veja [Ambientes e credenciais](#ambientes-credenciais)).
 
 - **Novo ambiente:** nome, URL base, autenticação, "ativo" e "permitir métodos que alteram dados".
 - **Editar ambiente:** altera esses campos. Mudar o tipo de autenticação apaga as credenciais.
@@ -639,7 +639,7 @@ Os métodos SOAP recebem usuário e senha como parâmetros. Verifique se o ambie
 
 ### "O ambiente está em modo somente leitura"
 
-A operação não é uma consulta. Se for realmente necessário, um proprietário ou administrador pode ligar **Permitir métodos que alteram dados** em **Configurações**. Prefira fazer isso em ambiente de homologação.
+A operação não é uma consulta. Se for realmente necessário, um proprietário ou administrador pode ligar **Permitir métodos que alteram dados** em **Ambientes**. Prefira fazer isso em ambiente de homologação.
 
 ### "O caminho informado sai da URL base do ambiente"
 

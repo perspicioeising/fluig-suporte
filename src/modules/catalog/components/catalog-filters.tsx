@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TOPICS } from "../topics";
 import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS, type CatalogSearch } from "../types";
 
-const selectClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm";
+const selectClass = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const DEBOUNCE_MS = 250;
 
 type Values = {
@@ -79,7 +79,7 @@ export function CatalogFilters({
           value={values.q}
           onChange={(e) => navigate({ ...values, q: e.target.value }, false)}
           placeholder="Buscar por nome, caminho ou descrição (sem diferenciar maiúsculas)"
-          className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted"
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
         />
         <button
           type="button"

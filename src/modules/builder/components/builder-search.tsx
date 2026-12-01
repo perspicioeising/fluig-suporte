@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TOPICS } from "@/modules/catalog/topics";
 import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS } from "@/modules/catalog/types";
 
-const fieldClass = "w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "w-full rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const DEBOUNCE_MS = 250;
 
 type Values = { q: string; kind: string; method: string; topic: string };

@@ -35,7 +35,7 @@ const BODY_LABELS: Record<BodyType, string> = {
 };
 
 const fieldClass =
-  "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+  "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 function guessBodyType(body: string | null): BodyType {
   if (!body) return "none";
@@ -159,10 +159,10 @@ export function TesterWorkspace({
 
   if (environments.length === 0) {
     return (
-      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
         Nenhum ambiente cadastrado. Cadastre um ambiente Fluig em{" "}
-        <Link href="/configuracoes" className="text-accent hover:underline">
-          Configurações
+        <Link href="/ambientes" className="text-accent hover:underline">
+          Ambientes
         </Link>{" "}
         para começar.
       </p>
@@ -245,7 +245,7 @@ export function TesterWorkspace({
               <button
                 type="submit"
                 disabled={loading || !envId || writeBlocked || unresolved.length > 0}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
               >
                 {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
                 Enviar
@@ -254,7 +254,7 @@ export function TesterWorkspace({
                 type="button"
                 onClick={() => setSaveOpen((v) => !v)}
                 aria-expanded={saveOpen}
-                className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2"
+                className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
               >
                 <Save className="size-4" aria-hidden />
                 Salvar
@@ -265,7 +265,7 @@ export function TesterWorkspace({
           {writeBlocked && (
             <p role="alert" className="text-xs text-danger">
               O ambiente &quot;{env?.name}&quot; está em modo somente leitura. Habilite métodos de escrita em
-              Configurações para usar {method}.
+              Ambientes para usar {method}.
             </p>
           )}
 
@@ -281,7 +281,7 @@ export function TesterWorkspace({
           )}
 
           {saveOpen && (
-            <div className="space-y-2 rounded-md border border-border bg-surface-2 p-3">
+            <div className="space-y-2 rounded-lg bg-surface-2 p-3">
               <div className="grid gap-2 @xl/main:grid-cols-3">
                 <div className="space-y-1">
                   <label htmlFor="save-name" className="text-xs font-medium">Nome da requisição</label>
@@ -307,7 +307,7 @@ export function TesterWorkspace({
                 Não salve tokens ou senhas em headers: as credenciais do ambiente já são aplicadas automaticamente.
               </p>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => void save()} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90">
+                <button type="button" onClick={() => void save()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90">
                   Salvar na coleção
                 </button>
                 {saveMessage && (

@@ -72,7 +72,7 @@ export async function executeSoap(input: SoapExecuteInput): Promise<SoapOutcome>
     return {
       ok: false,
       status: 403,
-      error: `A operação "${info.bodyElement}" não é reconhecida como consulta e o ambiente "${env.name}" está em modo somente leitura. Habilite métodos de escrita em Configurações para executá-la.`,
+      error: `A operação "${info.bodyElement}" não é reconhecida como consulta e o ambiente "${env.name}" está em modo somente leitura. Habilite métodos de escrita em Ambientes para executá-la.`,
     };
   }
 

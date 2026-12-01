@@ -170,7 +170,7 @@ export function LogChatPanel({
                   key={q}
                   type="button"
                   onClick={() => submit(q)}
-                  className="rounded-lg border border-border px-3 py-2 text-left text-sm transition active:scale-[0.99] hover:border-accent/50 hover:bg-surface-2"
+                  className="rounded-lg bg-surface-2 px-3 py-2 text-left text-sm transition active:scale-[0.99] hover:border-accent/50 hover:bg-surface-2"
                 >
                   {q}
                 </button>
@@ -203,7 +203,7 @@ export function LogChatPanel({
                         type="button"
                         onClick={() => void chat.retry(pkg)}
                         disabled={chat.running}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
                       >
                         <RotateCcw className="size-3.5" aria-hidden />
                         Tentar novamente
@@ -211,7 +211,7 @@ export function LogChatPanel({
                       <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-md border border-border px-3 py-1.5 text-xs transition hover:bg-surface-2"
+                        className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70"
                       >
                         Ver análise local (sem IA)
                       </button>
@@ -233,7 +233,7 @@ export function LogChatPanel({
                     }}
                   >
                     {diagnosis.intro && <Markdown text={linkLogCitations(diagnosis.intro, knownLines)} sources={t.sources} />}
-                    <section className="space-y-2 rounded-xl border border-border bg-surface-2/40 p-3">
+                    <section className="space-y-2 rounded-xl bg-surface-2/50 p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
                           <Target className="size-3.5" aria-hidden />
@@ -293,7 +293,7 @@ export function LogChatPanel({
                         key={n}
                         type="button"
                         onClick={() => onOpenLine(n)}
-                        className="rounded-full border border-border px-2 py-0.5 font-mono text-[11px] transition-colors hover:border-accent/60 hover:bg-surface-2"
+                        className="rounded-full bg-surface-2 px-2 py-0.5 font-mono text-[11px] transition-colors hover:border-accent/60 hover:bg-surface-2"
                       >
                         linha {n}
                       </button>
@@ -331,14 +331,14 @@ export function LogChatPanel({
             maxLength={2000}
             placeholder="Pergunte sobre o log…"
             aria-label="Pergunta sobre o log"
-            className="min-h-11 flex-1 resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm transition-colors placeholder:text-muted hover:border-accent/50"
+            className="min-h-11 flex-1 resize-none rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
           />
           {chat.running ? (
             <button
               type="button"
               onClick={chat.stop}
               aria-label="Parar resposta"
-              className="grid size-10 shrink-0 place-items-center rounded-lg border border-border transition active:scale-95 hover:bg-surface-2"
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 transition active:scale-95 hover:bg-surface-2"
             >
               <Square className="size-4" aria-hidden />
             </button>

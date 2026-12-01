@@ -39,7 +39,7 @@ export function TesterSidebar({
     });
 
   return (
-    <aside aria-label="Coleções e histórico" className="space-y-3 rounded-lg border border-border bg-surface p-3">
+    <aside aria-label="Coleções e histórico" className="space-y-3 rounded-xl bg-surface p-3 shadow-sm">
       <div role="tablist" aria-label="Painel lateral" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(["collections", "history"] as const).map((t) => (
           <button

@@ -83,7 +83,7 @@ async function login(url: URL, credentials: { username: string; password: string
     return {
       ok: false,
       status: 401,
-      error: `O portal recusou o login com o usuário e a senha cadastrados no ambiente (HTTP ${res.status}${where}). Confira as credenciais em Configurações.`,
+      error: `O portal recusou o login com o usuário e a senha cadastrados no ambiente (HTTP ${res.status}${where}). Confira as credenciais em Ambientes.`,
     };
   }
   return { ok: true, cookie };

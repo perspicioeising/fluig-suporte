@@ -8,7 +8,7 @@ import { validateConfig, type ConfigIssue, type VersionContext } from "../config
 import type { Severity } from "../known-issues";
 import { SolutionLink, useSolutions } from "./solution-link";
 
-const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   alta: "border-danger/40 bg-danger/10 text-danger",
@@ -119,7 +119,7 @@ export function ConfigValidator({
           Processados no seu navegador — <strong>não são enviados</strong> a nenhum servidor. Senhas de datasource são
           mascaradas automaticamente. Pode selecionar vários.
         </p>
-        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
+        <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
           <Upload className="size-4" aria-hidden />
           Selecionar arquivos
           <input
@@ -173,7 +173,7 @@ function ConfigCard({ analyzed }: { analyzed: Analyzed }) {
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium">
         <Server className="size-4 text-accent" aria-hidden />
         {fileName}
-        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-xs font-normal text-muted">
+        <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs font-normal text-muted">
           {info.label}{info.versionHint ? ` · ${info.versionHint}` : ""}
         </span>
       </h2>
@@ -235,7 +235,7 @@ function ConfigCard({ analyzed }: { analyzed: Analyzed }) {
         ) : (
           <ul className="space-y-2">
             {issues.map((i) => (
-              <li key={i.id} className="rounded-md border border-border bg-surface-2 p-3">
+              <li key={i.id} className="rounded-lg bg-surface-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", SEVERITY_STYLE[i.severity])}>
                     {SEVERITY_LABEL[i.severity]}

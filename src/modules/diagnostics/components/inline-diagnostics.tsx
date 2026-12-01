@@ -8,7 +8,7 @@ import { Markdown } from "@/modules/assistant/components/markdown";
 import { SourcesList } from "@/modules/assistant/components/sources-list";
 import { useDiagnoseStream } from "../use-diagnose";
 
-const fieldClass = "w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "w-full rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
  * Diagnóstico embutido (painel lateral do catálogo). Sem a lista de diagnósticos anteriores.
@@ -64,7 +64,7 @@ export function InlineDiagnostics({
         </p>
         <div className="flex items-center gap-2">
           {running ? (
-            <button type="button" onClick={stop} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">
+            <button type="button" onClick={stop} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70">
               <Square className="size-4" aria-hidden />
               Parar
             </button>
@@ -72,7 +72,7 @@ export function InlineDiagnostics({
             <button
               type="submit"
               disabled={errorText.trim().length < 10}
-              className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
             >
               <Stethoscope className="size-4" aria-hidden />
               Diagnosticar
@@ -95,7 +95,7 @@ export function InlineDiagnostics({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-muted">Sinais:</span>
                   {result.signals.map((s) => (
-                    <span key={s.id} className="rounded border border-border bg-surface-2 px-2 py-0.5 text-xs" title={s.evidence}>
+                    <span key={s.id} className="rounded bg-surface-2 px-2 py-0.5 text-xs" title={s.evidence}>
                       {s.label}
                     </span>
                   ))}

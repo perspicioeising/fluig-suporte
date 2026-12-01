@@ -56,7 +56,7 @@ function EnvironmentImport({ environments }: { environments: EnvironmentSummary[
   if (active.length === 0) {
     return (
       <p className="text-xs text-muted">
-        Cadastre um ambiente ativo em Configurações para importar WSDLs direto dele.
+        Cadastre um ambiente ativo em Ambientes para importar WSDLs direto dele.
       </p>
     );
   }
@@ -102,7 +102,7 @@ function EnvironmentImport({ environments }: { environments: EnvironmentSummary[
           >
             {selected.size === services.length ? "Limpar seleção" : "Selecionar todos"}
           </button>
-          <div className="max-h-56 space-y-1 overflow-auto rounded-md border border-border bg-surface-2 p-2">
+          <div className="max-h-56 space-y-1 overflow-auto rounded-lg bg-surface-2 p-2">
             {services.map((name) => (
               <label key={name} className="flex items-center gap-2 text-xs">
                 <input
@@ -171,7 +171,7 @@ function FileImport() {
 export function ImportPanel({ environments }: { environments: EnvironmentSummary[] }) {
   const [tab, setTab] = useState<"env" | "file">("env");
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
+    <div className="space-y-3 rounded-xl bg-surface p-3 shadow-sm">
       <div role="tablist" aria-label="Origem do WSDL" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(
           [

@@ -9,8 +9,7 @@ export default function CatalogPage({ searchParams }: PageProps<"/catalogo">) {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">APIs Fluig</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Catálogo de APIs REST, Webservices SOAP e métodos do SDK, com base na
           documentação oficial.
         </p>

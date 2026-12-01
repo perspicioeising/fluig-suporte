@@ -52,7 +52,7 @@ function Kpi({
     <button
       type="button"
       onClick={onClick}
-      className="group flex flex-col gap-1 rounded-xl border border-border bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md active:scale-[0.99]"
+      className="group flex flex-col gap-1 rounded-xl bg-surface p-4 shadow-sm text-left transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md active:scale-[0.99]"
     >
       <span className="flex items-center gap-2 text-xs font-medium text-muted">
         <Icon className={cn("size-4", zero ? "text-muted" : TONE[tone])} aria-hidden />

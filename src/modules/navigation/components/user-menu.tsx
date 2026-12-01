@@ -46,7 +46,7 @@ export function UserMenu({ email }: { email: string }) {
             <p className="truncate text-sm font-medium" title={email}>{email}</p>
           </div>
           <div className="my-1 h-px bg-surface-2" />
-          <Link role="menuitem" href="/configuracoes" onClick={() => setOpen(false)} className={item}>
+          <Link role="menuitem" href="/ambientes" onClick={() => setOpen(false)} className={item}>
             <Settings className="size-4 text-muted" aria-hidden />
             Ambientes
           </Link>

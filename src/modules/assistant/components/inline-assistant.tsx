@@ -40,7 +40,7 @@ export function InlineAssistant({ suggestions }: { suggestions: string[] }) {
                   key={s}
                   type="button"
                   onClick={() => void send(s)}
-                  className="block w-full rounded-md border border-border bg-surface-2 p-2.5 text-left text-xs hover:border-accent"
+                  className="block w-full rounded-lg bg-surface-2 p-2.5 text-left text-xs hover:border-accent"
                 >
                   {s}
                 </button>
@@ -97,14 +97,14 @@ export function InlineAssistant({ suggestions }: { suggestions: string[] }) {
           rows={2}
           maxLength={4000}
           placeholder="Pergunte sobre esta API... (Enter envia)"
-          className="min-h-[3rem] w-full resize-y rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted"
+          className="min-h-[3rem] w-full resize-y rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
         />
         <div className="mt-2 flex justify-end">
           {streaming ? (
             <button
               type="button"
               onClick={stop}
-              className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+              className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
             >
               <Square className="size-4" aria-hidden />
               Parar
@@ -112,7 +112,7 @@ export function InlineAssistant({ suggestions }: { suggestions: string[] }) {
           ) : (
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground hover:opacity-90"
             >
               <Send className="size-4" aria-hidden />
               Enviar

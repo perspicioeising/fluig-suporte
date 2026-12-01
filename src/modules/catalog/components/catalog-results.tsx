@@ -22,7 +22,7 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
   if (entries.length === 0) {
     const filtered = Boolean(search.q || search.kind || search.method || search.topic || search.group);
     return (
-      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
         {filtered
           ? "Nenhuma entrada encontrada para os filtros informados."
           : "O catálogo ainda está vazio. As entradas serão carregadas pela importação da documentação oficial (fase 4)."}
@@ -36,7 +36,7 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
         {total} {total === 1 ? "entrada" : "entradas"}
       </p>
 
-      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+      <ul className="divide-y divide-border/60 rounded-xl bg-surface shadow-sm">
         {entries.map((entry) => (
           <li key={entry.id}>
             <Link

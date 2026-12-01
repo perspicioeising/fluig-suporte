@@ -106,14 +106,14 @@ function Detail({
 
       <div className="flex flex-wrap gap-2">
         {testerHref && (
-          <Link href={testerHref} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">
+          <Link href={testerHref} className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70">
             <FlaskConical className="size-4 text-accent" aria-hidden />
             Reabrir no API Tester
           </Link>
         )}
         <Link
           href={`/diagnostico?history=${item.id}`}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
         >
           <Stethoscope className="size-4 text-accent" aria-hidden />
           Diagnosticar
@@ -188,13 +188,13 @@ export async function HistoryView({ searchParams }: { searchParams: Promise<RawS
 
       <div className={cn("grid gap-4", detail && "@5xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
         {rows.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+          <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
             {filtered || filter.mine
               ? "Nenhum registro encontrado para os filtros informados."
               : "Nenhuma requisição executada ainda. As chamadas feitas no API Tester e no Laboratório SOAP aparecem aqui."}
           </p>
         ) : (
-          <ul className="divide-y divide-border self-start rounded-lg border border-border bg-surface">
+          <ul className="divide-y divide-border/60 self-start rounded-xl bg-surface shadow-sm">
             {rows.map((row) => {
               const [url, operation] = row.url.split(" :: ");
               const active = detail?.id === row.id;
@@ -216,7 +216,7 @@ export async function HistoryView({ searchParams }: { searchParams: Promise<RawS
                       <span className="text-muted">
                         {row.environment_id ? (envById.get(row.environment_id)?.name ?? "ambiente removido") : "ambiente removido"}
                       </span>
-                      {row.user_id !== userId && <span className="rounded border border-border px-1.5 text-muted">outro membro</span>}
+                      {row.user_id !== userId && <span className="rounded bg-surface-2 px-1.5 text-muted">outro membro</span>}
                     </div>
                     <p className="truncate font-mono text-xs">{operation ? `${operation} · ${url}` : url}</p>
                     {row.error && <p className="truncate text-xs text-danger">{row.error}</p>}

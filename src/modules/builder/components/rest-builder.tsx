@@ -13,7 +13,7 @@ import type { BuilderEntry, Snippet } from "../types";
 import { SnippetView } from "./snippet-view";
 
 const fieldClass =
-  "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+  "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
  * Construtor REST: lista TODOS os parâmetros documentados (obrigatórios em destaque,
@@ -201,7 +201,7 @@ export function RestBuilder({
                 </div>
               )}
               {optionalQuery.length > 0 && (
-                <details className="rounded-md border border-border bg-surface-2 p-3">
+                <details className="rounded-lg bg-surface-2 p-3">
                   <summary className="cursor-pointer text-xs">
                     Parâmetros opcionais ({optionalQuery.length}){" "}
                     <span className="text-muted">— preencha apenas os que precisar</span>
@@ -223,7 +223,7 @@ export function RestBuilder({
                 </div>
               )}
               {optionalHeaders.length > 0 && (
-                <details className="rounded-md border border-border bg-surface-2 p-3">
+                <details className="rounded-lg bg-surface-2 p-3">
                   <summary className="cursor-pointer text-xs">Headers opcionais ({optionalHeaders.length})</summary>
                   <div className="mt-3 grid gap-3 @md/main:grid-cols-2">
                     {optionalHeaders.map((r) => renderField("h", r, headerValues, setHeaderValues))}
@@ -273,7 +273,7 @@ export function RestBuilder({
       <div className="space-y-1 text-sm">
         <Link
           href={testerHref}
-          className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 hover:bg-surface-2"
+          className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
         >
           <Send className="size-4 text-accent" aria-hidden />
           Executar no API Tester

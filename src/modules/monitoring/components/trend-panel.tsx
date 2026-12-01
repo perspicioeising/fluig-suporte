@@ -18,7 +18,7 @@ function Metric({ label, values, format, tone = "text-accent" }: { label: string
   const last = values[values.length - 1];
   const delta = last - first;
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface-2 p-3">
+    <div className="flex flex-col gap-1 rounded-lg bg-surface-2 p-3">
       <span className="text-xs text-muted">{label}</span>
       <span className="flex items-end justify-between gap-2">
         <span className="text-lg font-semibold tabular-nums">{format(last)}</span>

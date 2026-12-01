@@ -35,7 +35,7 @@ export function HelpMarkdown({ text }: { text: string }) {
           ul: ({ children }) => <ul className="list-disc space-y-1.5 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5">{children}</ol>,
           pre: ({ children }) => (
-            <pre className="overflow-x-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs">
+            <pre className="overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-xs">
               {children}
             </pre>
           ),

@@ -13,8 +13,7 @@ export default function SoapPage({ searchParams }: PageProps<"/soap">) {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Webservices SOAP</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Importe WSDLs, explore operações e parâmetros, gere envelopes e teste
           chamadas. Operações que não são consultas só rodam em ambientes com
           escrita liberada.

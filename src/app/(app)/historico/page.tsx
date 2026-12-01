@@ -9,8 +9,7 @@ export default function HistoryPage({ searchParams }: PageProps<"/historico">) {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Histórico de requisições</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Chamadas feitas no API Tester e no Laboratório SOAP neste workspace, com credenciais mascaradas. Você pode
           filtrar, abrir o detalhe, reabrir no Tester, diagnosticar e excluir os registros que fez.
         </p>

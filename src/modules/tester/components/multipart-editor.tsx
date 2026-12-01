@@ -11,7 +11,7 @@ type Spec = { fields: Field[]; file: FileSpec | null };
 /** Mesmo limite do servidor (src/modules/tester/multipart.ts), repetido aqui para não importar código de servidor. */
 const MAX_FILE_BYTES = 3_000_000;
 
-const inputClass = "rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-sm placeholder:text-muted";
+const inputClass = "rounded-lg bg-surface px-2.5 py-1.5 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 function read(value: string): Spec {
   try {
@@ -60,7 +60,7 @@ export function MultipartEditor({ value, onChange }: { value: string; onChange: 
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-3">
+    <div className="space-y-3 rounded-lg bg-surface-2/50 p-3">
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted">Campos de texto</p>
         {spec.fields.map((f, i) => (
@@ -92,7 +92,7 @@ export function MultipartEditor({ value, onChange }: { value: string; onChange: 
         <button
           type="button"
           onClick={() => commit({ ...spec, fields: [...spec.fields, { name: "", value: "" }] })}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface-2"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
         >
           <Plus className="size-3.5" aria-hidden />
           Adicionar campo
@@ -125,7 +125,7 @@ export function MultipartEditor({ value, onChange }: { value: string; onChange: 
             </button>
           </div>
         ) : (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70">
             <FileUp className="size-4" aria-hidden />
             Selecionar arquivo
             <input type="file" className="sr-only" onChange={(e) => void pick(e.target.files)} />

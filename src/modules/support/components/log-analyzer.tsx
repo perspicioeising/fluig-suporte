@@ -112,7 +112,7 @@ export function LogAnalyzer({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={phase === "reading"}
-          className="mt-3 inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+          className="mt-3 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
         >
           <Upload className="size-4" aria-hidden />
           Selecionar arquivo
@@ -131,7 +131,7 @@ export function LogAnalyzer({
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-surface-2"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs hover:bg-border/70"
             >
               <X className="size-3.5" aria-hidden />
               Cancelar
@@ -152,7 +152,7 @@ export function LogAnalyzer({
 
       {phase === "done" && result && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface shadow-sm px-4 py-2.5 text-sm">
             <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
             <span className="min-w-0 truncate font-medium" title={result.fileName}>{result.fileName}</span>
             <span className="text-xs text-muted">
@@ -161,7 +161,7 @@ export function LogAnalyzer({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs transition active:scale-[0.98] hover:bg-surface-2"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs transition active:scale-[0.98] hover:bg-border/70"
             >
               <Upload className="size-3.5" aria-hidden />
               Analisar outro arquivo

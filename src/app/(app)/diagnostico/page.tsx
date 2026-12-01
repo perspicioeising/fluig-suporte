@@ -15,8 +15,7 @@ export default function DiagnosticPage({ searchParams }: PageProps<"/diagnostico
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Diagnóstico de integrações</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Cole um erro (HTTP 401/403, timeout, SOAP Fault, JSON/XML inválido, falha do SDK...) e receba descrição,
           causas prováveis, evidências, validações e próximos passos, com base na documentação oficial. Quando as
           evidências não bastarem, o diagnóstico diz isso.

@@ -76,7 +76,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
         <p className="text-sm">
           <Link
             href={`/diagnostico?history=${response.historyId}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 hover:bg-surface-2"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
           >
             <Stethoscope className="size-4 text-accent" aria-hidden />
             Diagnosticar este erro
@@ -110,7 +110,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
           {response.truncated && (
             <p className="text-xs text-accent">Resposta truncada pelo limite de tamanho.</p>
           )}
-          <pre className="max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+          <pre className="max-h-[28rem] overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs whitespace-pre-wrap break-words">
             <code>{pretty || "(corpo vazio)"}</code>
           </pre>
         </div>

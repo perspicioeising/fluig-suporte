@@ -23,8 +23,7 @@ export default function MonitoringPage({ searchParams }: PageProps<"/monitoramen
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Monitoramento do ambiente</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Saúde, recursos, banco, licenças e artefatos do Fluig em um só lugar, com alertas por severidade. As consultas
           são somente leitura e usam o usuário e a senha do ambiente (autenticação Basic) com perfil de administrador.
         </p>
@@ -46,17 +45,17 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
 
   if (environments.length === 0) {
     return (
-      <div className="rounded-xl border border-border bg-surface p-8 text-center">
+      <div className="rounded-xl bg-surface p-8 shadow-sm text-center">
         <p className="font-medium">Nenhum ambiente Basic disponível</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted">
           O monitoramento do Fluig não aceita OAuth nem token. Cadastre um ambiente ativo com usuário e senha de
           administrador.
         </p>
         <Link
-          href="/configuracoes"
-          className="mt-4 inline-flex rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+          href="/ambientes"
+          className="mt-4 inline-flex rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
         >
-          Ir para Configurações
+          Ir para Ambientes
         </Link>
       </div>
     );

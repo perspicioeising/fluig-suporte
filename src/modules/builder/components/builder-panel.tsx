@@ -13,7 +13,7 @@ import { RestBuilder } from "./rest-builder";
 import { SnippetView } from "./snippet-view";
 
 const fieldClass =
-  "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+  "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const PLACEHOLDER_BASE = "https://SEU_FLUIG";
 
 export function BuilderPanel({
@@ -166,7 +166,7 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
       <p className="text-sm">
         <Link
           href={data.soapWsdlId ? `/soap?wsdl=${data.soapWsdlId}` : "/soap"}
-          className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 hover:bg-surface-2"
+          className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
         >
           <FlaskConical className="size-4 text-accent" aria-hidden />
           {data.soapWsdlId ? "Testar no Laboratório SOAP" : "Importar o WSDL no Laboratório SOAP"}
@@ -190,7 +190,7 @@ function SdkBuilder({ data }: { data: BuilderEntry }) {
   return (
     <div className="space-y-4">
       {entry.path && (
-        <p className="rounded-md border border-border bg-surface p-3 font-mono text-xs break-all">
+        <p className="rounded-lg bg-surface-2 p-3 font-mono text-xs break-all">
           <span className="text-muted">Assinatura (Javadoc): </span>
           {entry.path}
         </p>

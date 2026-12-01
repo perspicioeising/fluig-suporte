@@ -46,7 +46,7 @@ export function SnippetView({ snippets }: { snippets: Snippet[] }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
         >
           {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
           {copied ? "Copiado" : "Copiar"}
@@ -54,14 +54,14 @@ export function SnippetView({ snippets }: { snippets: Snippet[] }) {
       </div>
 
       {active.notes && active.notes.length > 0 && (
-        <ul className="space-y-1 rounded-md border border-border bg-surface-2 p-3 text-xs text-muted">
+        <ul className="space-y-1 rounded-lg bg-surface-2 p-3 text-xs text-muted">
           {active.notes.map((note, i) => (
             <li key={i}>• {note}</li>
           ))}
         </ul>
       )}
 
-      <pre className="max-h-[32rem] overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs whitespace-pre">
+      <pre className="max-h-[32rem] overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs whitespace-pre">
         <code>{active.code}</code>
       </pre>
     </section>

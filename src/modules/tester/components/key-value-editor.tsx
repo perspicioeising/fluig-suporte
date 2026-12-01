@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { KeyValue } from "../schemas";
 
 const inputClass =
-  "min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1.5 font-mono text-xs placeholder:text-muted";
+  "min-w-0 flex-1 rounded-lg bg-surface-2 px-2 py-1.5 font-mono text-xs placeholder:text-muted";
 
 export function KeyValueEditor({
   label,

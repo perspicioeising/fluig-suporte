@@ -34,7 +34,7 @@ function Node({ node, depth }: { node: ParamNode; depth: number }) {
 
 export function ParamTree({ title, shape }: { title: string; shape: MessageShape }) {
   return (
-    <details className="rounded-md border border-border bg-surface-2 p-3" open>
+    <details className="rounded-lg bg-surface-2 p-3" open>
       <summary className="cursor-pointer text-sm font-medium">
         {title}
         {shape.wrapper && (

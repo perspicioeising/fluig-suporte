@@ -39,7 +39,7 @@ export function ServicesPanel({ services, error }: { services: ServiceMonitor[];
           const st = STATUS[s.status];
           const Icon = st.icon;
           return (
-            <li key={s.key} className="flex items-start gap-3 rounded-lg border border-border bg-surface-2 p-3">
+            <li key={s.key} className="flex items-start gap-3 rounded-lg bg-surface-2 p-3">
               <Icon className={cn("mt-0.5 size-4 shrink-0", st.cls)} aria-hidden />
               <div className="min-w-0">
                 <p className="text-sm font-medium">

@@ -13,7 +13,7 @@ import {
   type HistoryFilter,
 } from "../schemas";
 
-const selectClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm";
+const selectClass = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const DEBOUNCE_MS = 250;
 const EMPTY: Required<{ [K in keyof HistoryFilter]: string }> = {
   q: "",
@@ -81,7 +81,7 @@ export function HistoryFilters({
           value={values.q}
           onChange={(e) => navigate({ ...values, q: e.target.value }, false)}
           placeholder="Buscar por URL, método, operação SOAP ou mensagem de erro"
-          className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted"
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
         />
         <button
           type="button"

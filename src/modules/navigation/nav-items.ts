@@ -4,6 +4,7 @@ import {
   Bug,
   FileSearch,
   FlaskConical,
+  History,
   LayoutDashboard,
   LifeBuoy,
   Send,
@@ -89,7 +90,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Bug,
   },
   {
-    href: "/configuracoes",
+    href: "/historico",
+    advanced: true,
+    label: "Histórico",
+    description: "Execuções REST e SOAP do workspace, com filtros.",
+    icon: History,
+  },
+  {
+    href: "/ambientes",
     accountMenu: true,
     label: "Ambientes",
     description: "Cadastro de ambientes Fluig e credenciais.",

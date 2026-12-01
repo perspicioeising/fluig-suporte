@@ -21,8 +21,7 @@ export default function BuilderPage({ searchParams }: PageProps<"/construtor">) 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Construtor de integrações</h1>
-        <p className="text-sm text-muted">
+        <p className="max-w-3xl text-sm text-muted">
           Escolha uma API, um serviço SOAP ou um método do SDK e gere exemplos em cURL, JavaScript, Java, JSON e XML.
           O código usa apenas o que consta na documentação oficial; o que não é documentado fica como marcador.
         </p>
@@ -61,7 +60,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<RawSearc
 
   return (
     <div className="grid gap-4 @2xl/main:grid-cols-[20rem_minmax(0,1fr)]">
-      <aside aria-label="Escolher API" className="space-y-3 rounded-lg border border-border bg-surface p-3 @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
+      <aside aria-label="Escolher API" className="space-y-3 rounded-xl bg-surface p-3 shadow-sm @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
         <BuilderSearch
           initial={{ q: search.q ?? "", kind: search.kind ?? "", method: search.method ?? "", topic: search.topic ?? "" }}
           entryId={entryId}
@@ -117,7 +116,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<RawSearc
               .map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
           />
         ) : (
-          <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+          <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
             {entryId
               ? "Entrada não encontrada."
               : "Selecione uma entrada na lista (ou abra uma API no catálogo e use a aba \"Código\") para ver os exemplos."}

@@ -16,7 +16,7 @@ export function SourcesList({ sources }: { sources: Source[] }) {
   const cited = sources.filter((s) => s.cited);
 
   return (
-    <details className="rounded-md border border-border bg-surface-2 text-xs">
+    <details className="rounded-lg bg-surface-2 text-xs">
       <summary className="cursor-pointer px-3 py-2 text-muted hover:text-foreground">
         Fontes consultadas ({sources.length}
         {cited.length > 0 ? `, ${cited.length} citada${cited.length > 1 ? "s" : ""}` : ""})
@@ -26,7 +26,7 @@ export function SourcesList({ sources }: { sources: Source[] }) {
           <li key={source.index} className={cn("space-y-0.5", source.cited === false && "opacity-60")}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-accent">[{source.index}]</span>
-              <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-muted">
+              <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">
                 {KIND_LABEL[source.kind] ?? source.kind}
               </span>
               <a

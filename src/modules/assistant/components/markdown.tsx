@@ -43,7 +43,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
 
   return (
     <div className="group relative my-3">
-      <pre className="overflow-x-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs">
+      <pre className="overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-xs">
         {children}
       </pre>
       <button

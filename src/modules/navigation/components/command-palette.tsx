@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Bug, CornerDownLeft, History, Moon, PanelLeft, Search, Sun, TextSearch, type LucideIcon } from "lucide-react";
+import { BookOpen, Bug, CornerDownLeft, Moon, PanelLeft, Search, Sun, TextSearch, type LucideIcon } from "lucide-react";
 import { loadAnalysis } from "@/modules/support/persistence";
 import { requestLogSearch } from "../log-search-bridge";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { toggleTheme, useTheme } from "../theme-store";
 
 type Command = {
   id: string;
-  group: "Ir para" | "Ações" | "No log analisado";
+  group: "Buscar" | "Ir para" | "Ações" | "No log analisado";
   label: string;
   hint: string;
   icon: LucideIcon;
@@ -87,19 +87,25 @@ export function CommandPalette() {
             },
           ]
         : [];
+    const catalogSearch: Command[] =
+      query.trim().length >= 2
+        ? [
+            {
+              id: "catalog:free",
+              group: "Buscar",
+              label: `Buscar “${query.trim()}” no catálogo`,
+              hint: "APIs REST, SOAP e SDK da documentação oficial.",
+              icon: BookOpen,
+              keywords: query,
+              run: go(`/catalogo?q=${encodeURIComponent(query.trim())}`),
+            },
+          ]
+        : [];
     return [
+      ...catalogSearch,
       ...freeText,
       ...nav,
       ...fromLog,
-      {
-        id: "/historico",
-        group: "Ir para",
-        label: "Histórico de requisições",
-        hint: "Execuções REST e SOAP do workspace, com filtros.",
-        icon: History,
-        keywords: "requests execuções auditoria",
-        run: go("/historico"),
-      },
       {
         id: "tema",
         group: "Ações",
@@ -190,11 +196,11 @@ export function CommandPalette() {
         onClick={show}
         aria-label="Abrir busca e comandos (Ctrl+K)"
         title="Buscar e executar comandos (Ctrl+K)"
-        className="inline-flex h-8 items-center gap-2 rounded-lg bg-surface-2 px-2.5 text-sm text-muted transition-colors hover:text-foreground md:w-56"
+        className="inline-flex h-8 items-center gap-2 rounded-lg bg-surface px-2.5 text-sm whitespace-nowrap text-muted ring-1 ring-border transition-colors hover:text-foreground md:w-64"
       >
         <Search className="size-4" aria-hidden />
-        <span className="hidden md:inline">Buscar…</span>
-        <kbd className="ml-auto hidden rounded bg-surface px-1.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
+        <span className="hidden truncate md:inline">Buscar API ou tela…</span>
+        <kbd className="ml-auto hidden shrink-0 rounded bg-surface-2 px-1.5 font-mono text-[10px] whitespace-nowrap md:inline">Ctrl K</kbd>
       </button>
 
       {/* Portal: o cabeçalho tem backdrop-filter, que prenderia o "fixed" dentro dele. */}
@@ -232,14 +238,14 @@ export function CommandPalette() {
                   setQuery(e.target.value);
                   setActive(0);
                 }}
-                placeholder="Ir para uma tela, buscar um erro do log ou executar uma ação…"
+                placeholder="Buscar API, tela, erro do log ou ação…"
                 aria-label="Buscar comando"
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="cmd-list"
                 className="h-12 w-full bg-transparent text-sm outline-none focus-visible:outline-none placeholder:text-muted"
               />
-              <kbd className="rounded border border-border px-1.5 font-mono text-[10px] text-muted">Esc</kbd>
+              <kbd className="rounded bg-surface-2 px-1.5 font-mono text-[10px] text-muted">Esc</kbd>
             </div>
 
             <ul id="cmd-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
@@ -278,8 +284,8 @@ export function CommandPalette() {
             </ul>
 
             <div className="flex items-center gap-4 bg-surface-2/50 px-4 py-2 text-[11px] text-muted">
-              <span><kbd className="rounded border border-border px-1">↑</kbd> <kbd className="rounded border border-border px-1">↓</kbd> navegar</span>
-              <span><kbd className="rounded border border-border px-1">Enter</kbd> abrir</span>
+              <span><kbd className="rounded bg-surface-2 px-1">↑</kbd> <kbd className="rounded bg-surface-2 px-1">↓</kbd> navegar</span>
+              <span><kbd className="rounded bg-surface-2 px-1">Enter</kbd> abrir</span>
               <span className="ml-auto">Ferramentas avançadas também abrem por aqui</span>
             </div>
           </div>

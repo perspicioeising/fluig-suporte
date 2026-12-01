@@ -20,7 +20,7 @@ import type { SoapExecuteResponse, SoapOperationRecord } from "../schemas";
 import { ParamTree } from "./param-tree";
 
 const fieldClass =
-  "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+  "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 export function OperationPanel({
   op,
@@ -84,10 +84,10 @@ export function OperationPanel({
       <header className="space-y-1 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold">{op.name}</h2>
-          <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted">
+          <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
             SOAP {op.soapVersion}
           </span>
-          <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted">
+          <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
             {op.style}/{op.use}
           </span>
         </div>
@@ -124,16 +124,16 @@ export function OperationPanel({
             type="button"
             onClick={() => void send()}
             disabled={loading || !envId || writeBlocked}
-            className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
           >
             {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
             Enviar
           </button>
-          <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2">
+          <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
             <Wand2 className="size-4" aria-hidden />
             Formatar
           </button>
-          <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2">
+          <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
             <RotateCcw className="size-4" aria-hidden />
             Restaurar exemplo
           </button>
@@ -142,7 +142,7 @@ export function OperationPanel({
         {writeBlocked && (
           <p role="alert" className="text-xs text-danger">
             &quot;{op.name}&quot; não é reconhecida como consulta e o ambiente &quot;{env?.name}&quot; está em modo
-            somente leitura. Habilite métodos de escrita em Configurações para executá-la.
+            somente leitura. Habilite métodos de escrita em Ambientes para executá-la.
           </p>
         )}
         {usesPlaceholders && (
@@ -205,7 +205,7 @@ export function OperationPanel({
           Gerado a partir do envelope acima. Troque <code className="font-mono">SEU_USUARIO</code> e{" "}
           <code className="font-mono">SUA_SENHA</code> pelas credenciais reais.
         </p>
-        <pre className="max-h-80 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+        <pre className="max-h-80 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs whitespace-pre-wrap break-words">
           <code>{sampleCode}</code>
         </pre>
       </section>

@@ -58,11 +58,11 @@ export function AssistantChat({
 
   return (
     <div className="grid gap-4 @2xl/main:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside aria-label="Conversas" className="space-y-2 rounded-lg border border-border bg-surface p-3 @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
+      <aside aria-label="Conversas" className="space-y-2 rounded-xl bg-surface p-3 shadow-sm @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
         <button
           type="button"
           onClick={newConversation}
-          className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
         >
           <MessageSquarePlus className="size-4 text-accent" aria-hidden />
           Nova conversa
@@ -106,7 +106,7 @@ export function AssistantChat({
         )}
       </aside>
 
-      <section aria-label="Conversa" className="flex min-w-0 flex-col rounded-lg border border-border bg-surface">
+      <section aria-label="Conversa" className="flex min-w-0 flex-col rounded-xl bg-surface shadow-sm">
         <div className="flex-1 space-y-5 overflow-y-auto p-4 @2xl/main:max-h-[calc(100vh-18rem)] @2xl/main:min-h-[24rem]" aria-live="polite" aria-busy={streaming}>
           {messages.length === 0 ? (
             <div className="space-y-4 py-6">
@@ -123,7 +123,7 @@ export function AssistantChat({
                     key={s}
                     type="button"
                     onClick={() => void send(s)}
-                    className="rounded-md border border-border bg-surface-2 p-3 text-left text-sm hover:border-accent"
+                    className="rounded-lg bg-surface-2 p-3 text-left text-sm hover:border-accent"
                   >
                     {s}
                   </button>
@@ -184,13 +184,13 @@ export function AssistantChat({
               rows={2}
               maxLength={4000}
               placeholder="Pergunte sobre APIs, métodos, erros ou peça um exemplo de código... (Enter envia, Shift+Enter quebra linha)"
-              className="min-h-[3rem] flex-1 resize-y rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted"
+              className="min-h-[3rem] flex-1 resize-y rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
             />
             {streaming ? (
               <button
                 type="button"
                 onClick={stop}
-                className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2"
+                className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
               >
                 <Square className="size-4" aria-hidden />
                 Parar
@@ -199,7 +199,7 @@ export function AssistantChat({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
               >
                 <Send className="size-4" aria-hidden />
                 Enviar

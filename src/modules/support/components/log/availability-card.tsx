@@ -51,7 +51,7 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
                 {RESTART_CAUSE[r.precededByCrashSignal]}
               </span>
             ) : r.precededByShutdown ? (
-              <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted">
+              <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted">
                 parada registrada antes (possível manutenção)
               </span>
             ) : (

@@ -110,7 +110,7 @@ function VolumeHistogram({
           onChange([buckets[lo].startEpochMs, buckets[hi].startEpochMs + bucketMs]);
           setDrag(null);
         }}
-        className="relative flex h-24 cursor-crosshair touch-none items-end gap-px overflow-hidden rounded-lg border border-border bg-surface-2 p-1 select-none"
+        className="relative flex h-24 cursor-crosshair touch-none items-end gap-px overflow-hidden rounded-lg bg-surface-2 p-1 select-none"
       >
         {buckets.map((b) => {
           const h = (v: number) => `${Math.max(v > 0 ? 8 : 0, (v / max) * 100)}%`;
@@ -264,7 +264,7 @@ function DetailPanel({
       <p className="text-sm break-words">{event.message}</p>
 
       {event.detail ? (
-        <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/90">
+        <pre className="max-h-72 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/90">
           {event.detail}
         </pre>
       ) : (
@@ -274,7 +274,7 @@ function DetailPanel({
       {context && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted">Contexto no arquivo (linhas {context.startLine}–{context.startLine + context.lines.length - 1})</p>
-          <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed">
+          <pre className="max-h-64 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] leading-relaxed">
             {context.lines.map((l, i) => {
               const n = context.startLine + i;
               const inEvent = n >= event.line && n <= eventEnd;
@@ -292,7 +292,7 @@ function DetailPanel({
         <button
           type="button"
           onClick={() => void copy("ticket")}
-          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90"
         >
           {copied === "ticket" ? <Check className="size-3.5" aria-hidden /> : <ClipboardList className="size-3.5" aria-hidden />}
           {copied === "ticket" ? "Copiado" : "Copiar para ticket"}
@@ -300,7 +300,7 @@ function DetailPanel({
         <button
           type="button"
           onClick={() => void copy("raw")}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
         >
           {copied === "raw" ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
           {copied === "raw" ? "Copiado" : "Copiar bruto"}
@@ -311,7 +311,7 @@ function DetailPanel({
             onClick={() => void loadContext()}
             disabled={!file || ctxState === "loading"}
             title={file ? "Lê as linhas antes e depois direto do arquivo, no navegador" : "Selecione o arquivo novamente nesta sessão para ver o contexto"}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70 disabled:opacity-50"
           >
             <Rows3 className="size-3.5" aria-hidden />
             {ctxState === "loading" ? "Lendo…" : "Ver contexto"}
@@ -321,7 +321,7 @@ function DetailPanel({
           <button
             type="button"
             onClick={() => onFilterCategory(event.category)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-surface"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
           >
             Filtrar por esta categoria
           </button>
@@ -589,7 +589,7 @@ export function EventsExplorer({
       title="Explorador de eventos"
       icon={Search}
       aside={
-        <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Modo de exibição">
+        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Modo de exibição">
           {([
             { id: true, label: "Agrupado", icon: Layers },
             { id: false, label: "Linha a linha", icon: List },
@@ -624,10 +624,10 @@ export function EventsExplorer({
             onChange={(e) => setTerm(e.target.value)}
             placeholder="Buscar na mensagem e no stack trace…  ( / )"
             aria-label="Buscar nos eventos"
-            className="w-full rounded-md border border-border bg-surface-2 py-2 pr-3 pl-9 text-sm transition-colors placeholder:text-muted hover:border-accent/50"
+            className="w-full rounded-lg bg-surface-2 py-2 pr-3 pl-9 text-sm transition-colors placeholder:text-muted hover:border-accent/50"
           />
         </div>
-        <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Nível">
+        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Nível">
           {(["todos", "erros", "avisos"] as Mode[]).map((m) => (
             <button
               key={m}
@@ -666,7 +666,7 @@ export function EventsExplorer({
                 type="button"
                 onClick={() => setCategory(c)}
                 title={c}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground"
               >
                 {shortCategory(c)}
                 <span className="tabular-nums opacity-70">{n}</span>
@@ -681,21 +681,21 @@ export function EventsExplorer({
       )}
 
       <p className="text-xs text-muted">
-        {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded border border-border px-1">/</kbd> buscar,{" "}
-        <kbd className="rounded border border-border px-1">j</kbd>/<kbd className="rounded border border-border px-1">k</kbd> navegar,{" "}
-        <kbd className="rounded border border-border px-1">e</kbd> só erros, <kbd className="rounded border border-border px-1">g</kbd> agrupar.
+        {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded bg-surface-2 px-1">/</kbd> buscar,{" "}
+        <kbd className="rounded bg-surface-2 px-1">j</kbd>/<kbd className="rounded bg-surface-2 px-1">k</kbd> navegar,{" "}
+        <kbd className="rounded bg-surface-2 px-1">e</kbd> só erros, <kbd className="rounded bg-surface-2 px-1">g</kbd> agrupar.
         {truncatedEvents && " O detalhe de cada padrão é uma amostra (primeiras e últimas ocorrências); as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca por texto (≈), que considera só as amostras." : ".")}
       </p>
 
       <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
         {/* Lista virtualizada */}
         {rows.length === 0 ? (
-          <div className="grid place-items-center gap-2 rounded-lg border border-border py-12 text-center">
+          <div className="grid place-items-center gap-2 rounded-lg bg-surface-2/50 py-12 text-center">
             <SearchX className="size-6 text-muted" aria-hidden />
             <p className="text-sm font-medium">Nenhum evento com esses filtros</p>
             <p className="max-w-xs text-xs text-muted">Amplie o período no histograma, remova a categoria ou busque outro termo.</p>
             {activeFilters > 0 && (
-              <button type="button" onClick={clearFilters} className="rounded-md border border-border px-3 py-1.5 text-xs transition hover:bg-surface-2">
+              <button type="button" onClick={clearFilters} className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70">
                 Limpar filtros
               </button>
             )}
@@ -719,7 +719,7 @@ export function EventsExplorer({
               }
             }}
             style={{ height: Math.min(LIST_H, rows.length * ROW_H) }}
-            className="overflow-y-auto rounded-lg border border-border bg-surface outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="overflow-y-auto rounded-xl bg-surface shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <div className="relative" style={{ height: rows.length * ROW_H }}>
               {rows.slice(start, end).map((row, i) => {

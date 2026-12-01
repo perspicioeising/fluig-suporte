@@ -34,7 +34,7 @@ export function SupportDiagnosis({
 
   if (!logResult && configs.length === 0) {
     return (
-      <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+      <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
         Analise um <strong>server.log</strong> na aba Logs e/ou valide arquivos de configuração na aba Configurações.
         As correlações e o relatório técnico aparecem aqui.
       </p>
@@ -53,7 +53,7 @@ export function SupportDiagnosis({
         ) : (
           <ul className="space-y-2">
             {correlations.map((c) => (
-              <li key={c.logIssueId} className="rounded-md border border-border bg-surface-2 p-3">
+              <li key={c.logIssueId} className="rounded-lg bg-surface-2 p-3">
                 <p className="text-sm font-medium">{c.title}</p>
                 <p className="mt-1 text-sm text-muted">{c.detail}</p>
               </li>
@@ -109,7 +109,7 @@ function ReportCard({ markdown }: { markdown: string }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70"
         >
           {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
           {copied ? "Copiado" : "Copiar"}
@@ -120,7 +120,7 @@ function ReportCard({ markdown }: { markdown: string }) {
         Resumo pronto para colar no atendimento: ambiente, achados do log, configurações e correlações. Sem log bruto
         nem credenciais.
       </p>
-      <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label="Formato do relatório">
+      <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Formato do relatório">
         {([
           { id: false, label: "Visual" },
           { id: true, label: "Markdown" },
@@ -144,10 +144,10 @@ function ReportCard({ markdown }: { markdown: string }) {
           rows={16}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Relatório técnico em Markdown"
-          className="w-full resize-y rounded-md border border-border bg-surface-2 p-3 font-mono text-xs"
+          className="w-full resize-y rounded-lg bg-surface-2 p-3 font-mono text-xs"
         />
       ) : (
-        <div className="rounded-lg border border-border bg-surface-2/50 p-4">
+        <div className="rounded-lg bg-surface-2/50 p-4">
           <Markdown text={markdown} />
         </div>
       )}

@@ -64,7 +64,7 @@ export async function createEnvironment(
     };
   }
 
-  revalidatePath("/configuracoes");
+  revalidatePath("/ambientes");
   return { ok: true, message: "Ambiente criado. Agora cadastre as credenciais, se houver." };
 }
 
@@ -128,7 +128,7 @@ export async function updateEnvironment(
       .eq("workspace_id", current.workspace_id);
   }
 
-  revalidatePath("/configuracoes");
+  revalidatePath("/ambientes");
   return { ok: true, message: "Ambiente atualizado." };
 }
 
@@ -169,7 +169,7 @@ export async function saveCredentials(
     .eq("workspace_id", env.workspace_id);
   if (error) return { message: "Não foi possível salvar as credenciais." };
 
-  revalidatePath("/configuracoes");
+  revalidatePath("/ambientes");
   return { ok: true, message: "Credenciais salvas com segurança (cifradas)." };
 }
 
@@ -196,7 +196,7 @@ export async function clearCredentials(formData: FormData): Promise<void> {
     .update({ encrypted_credentials: null })
     .eq("id", env.id)
     .eq("workspace_id", env.workspace_id);
-  revalidatePath("/configuracoes");
+  revalidatePath("/ambientes");
 }
 
 export async function deleteEnvironment(formData: FormData): Promise<void> {
@@ -206,5 +206,5 @@ export async function deleteEnvironment(formData: FormData): Promise<void> {
   // O RLS só permite a owner/admin do workspace.
   const supabase = await createClient();
   await supabase.from("fluig_environments").delete().eq("id", id.data);
-  revalidatePath("/configuracoes");
+  revalidatePath("/ambientes");
 }

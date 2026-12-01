@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, ArrowRight, BellRing, BookOpen, CircleCheck, FileSearch, Info, OctagonAlert, Search, TriangleAlert } from "lucide-react";
+import { Activity, ArrowRight, BellRing, BookOpen, CircleCheck, FileSearch, Info, OctagonAlert, TriangleAlert } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Início" };
 const ACTIONS = [
   { href: "/analise", icon: FileSearch, title: "Analisar um server.log", text: "Reinícios, erros agrupados, problemas conhecidos e operações lentas." },
   { href: "/monitoramento", icon: Activity, title: "Ver a saúde de um ambiente", text: "Memória, disco, serviços de apoio, licenças e previsão de disco." },
-  { href: "/catalogo", icon: BookOpen, title: "Consultar o catálogo", text: "APIs REST, SOAP e SDK com teste, código e IA." },
+  { href: "/catalogo", icon: BookOpen, title: "Consultar o catálogo", text: "APIs REST, SOAP e SDK com teste, código e IA. Atalho: Ctrl+K." },
 ];
 
 /**
@@ -24,22 +24,7 @@ const ACTIONS = [
 export default function HomePage() {
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Início</h1>
-          <p className="mt-1 text-sm text-muted">Comece pelo que precisa de atenção ou escolha uma investigação.</p>
-        </div>
-        <form action="/catalogo" className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            name="q"
-            type="search"
-            placeholder="Buscar API, serviço ou método…"
-            aria-label="Buscar no catálogo"
-            className="h-10 w-full rounded-lg bg-surface pr-3 pl-9 text-sm shadow-sm placeholder:text-muted"
-          />
-        </form>
-      </div>
+      <p className="text-sm text-muted">Comece pelo que precisa de atenção ou escolha uma investigação.</p>
 
       <div className="grid gap-3 @2xl/main:grid-cols-3">
         {ACTIONS.map(({ href, icon: Icon, title, text }) => (
@@ -135,7 +120,7 @@ async function Attention() {
         {monitored.length === 0 ? (
           <p className="text-sm text-muted">
             Nenhum ambiente com usuário e senha de administrador.{" "}
-            <Link href="/configuracoes" className="text-accent hover:underline">Cadastrar ambiente</Link>
+            <Link href="/ambientes" className="text-accent hover:underline">Cadastrar ambiente</Link>
           </p>
         ) : envRows.length === 0 ? (
           <p className="text-sm text-muted">

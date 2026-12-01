@@ -46,7 +46,7 @@ const AUTO_OPTIONS = [
   { label: "A cada 5 min", seconds: 300 },
 ];
 
-const field = "rounded-md border border-border bg-surface px-3 py-2 text-sm transition-colors hover:border-accent/50";
+const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none-colors hover:border-accent/50";
 
 function toPoint(s: MonitoringSnapshot): Point {
   const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
@@ -151,7 +151,7 @@ export function MonitoringDashboard({
   return (
     <div className="space-y-4">
       {/* Barra de controle */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface p-3 shadow-sm">
         <div className="space-y-1">
           <label htmlFor="mon-env" className="block text-xs font-medium text-muted">Ambiente</label>
           <select
@@ -183,7 +183,7 @@ export function MonitoringDashboard({
           type="button"
           onClick={() => load(envId)}
           disabled={pending || !envId}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
         >
           <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
           {pending ? "Coletando..." : "Atualizar"}
@@ -290,7 +290,7 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
   }
 
   const toggle = <T extends string | boolean>(label: string, options: { id: T; label: string }[], value: T, onChange: (v: T) => void) => (
-    <div className="inline-flex rounded-md border border-border p-0.5 text-xs" role="group" aria-label={label}>
+    <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.label}
@@ -315,7 +315,7 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
             type="button"
             onClick={downloadJson}
             title="Baixa a coleta completa em JSON"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70"
           >
             <Download className="size-4" aria-hidden />
             JSON
@@ -323,7 +323,7 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
           <button
             type="button"
             onClick={() => void copy()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-surface-2"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70"
           >
             {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
             {copied ? "Copiado" : "Copiar"}
@@ -345,10 +345,10 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
           rows={14}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Resumo do monitoramento em Markdown"
-          className="w-full resize-y rounded-md border border-border bg-surface-2 p-3 font-mono text-xs"
+          className="w-full resize-y rounded-lg bg-surface-2 p-3 font-mono text-xs"
         />
       ) : (
-        <div className="rounded-lg border border-border bg-surface-2/50 p-4">
+        <div className="rounded-lg bg-surface-2/50 p-4">
           <Markdown text={markdown} />
         </div>
       )}

@@ -52,7 +52,7 @@ export function ArtifactsPanel({ artifacts }: { artifacts: MonitoringSnapshot["a
           onChange={(e) => setTerm(e.target.value)}
           placeholder="Buscar por nome ou md5…"
           aria-label="Buscar artefatos"
-          className="w-full rounded-md border border-border bg-surface-2 py-2 pr-3 pl-9 text-sm placeholder:text-muted"
+          className="w-full rounded-lg bg-surface-2 py-2 pr-3 pl-9 text-sm placeholder:text-muted"
         />
       </div>
 

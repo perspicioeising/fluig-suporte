@@ -12,7 +12,7 @@ import { CATEGORY_LABELS, type Category } from "../signals";
 import { CATEGORIES, type DiagnosticRecord, type DiagnosticSummary, type HistoryOption } from "../types";
 
 const fieldClass =
-  "w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+  "w-full rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 function describeHistory(h: HistoryOption) {
   const status = h.status_code ?? "sem resposta";
@@ -70,10 +70,10 @@ export function DiagnosticWorkspace({
 
   return (
     <div className="grid gap-4 @2xl/main:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside aria-label="Diagnósticos anteriores" className="space-y-2 rounded-lg border border-border bg-surface p-3 @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
+      <aside aria-label="Diagnósticos anteriores" className="space-y-2 rounded-xl bg-surface p-3 shadow-sm @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
         <Link
           href="/diagnostico"
-          className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
         >
           <Stethoscope className="size-4 text-accent" aria-hidden />
           Novo diagnóstico
@@ -175,12 +175,12 @@ export function DiagnosticWorkspace({
 
           <div className="flex items-center gap-2">
             {running ? (
-              <button type="button" onClick={stop} className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-2">
+              <button type="button" onClick={stop} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-4 py-2 text-sm hover:bg-border/70">
                 <Square className="size-4" aria-hidden />
                 Parar
               </button>
             ) : viewingSaved ? (
-              <Link href="/diagnostico" className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
+              <Link href="/diagnostico" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90">
                 <Stethoscope className="size-4" aria-hidden />
                 Novo diagnóstico
               </Link>
@@ -188,7 +188,7 @@ export function DiagnosticWorkspace({
               <button
                 type="submit"
                 disabled={errorText.trim().length < 10}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
               >
                 <Stethoscope className="size-4" aria-hidden />
                 Diagnosticar
@@ -212,7 +212,7 @@ export function DiagnosticWorkspace({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-muted">Sinais detectados:</span>
                     {shown.signals.map((s) => (
-                      <span key={s.id} className="rounded border border-border bg-surface-2 px-2 py-0.5 text-xs" title={s.evidence}>
+                      <span key={s.id} className="rounded bg-surface-2 px-2 py-0.5 text-xs" title={s.evidence}>
                         {s.label}
                       </span>
                     ))}

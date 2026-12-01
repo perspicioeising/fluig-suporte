@@ -29,7 +29,7 @@ function PageTitle() {
           <span aria-current="page" className="truncate font-medium">Detalhe</span>
         </>
       ) : (
-        <span aria-current="page" className="truncate font-semibold">{item.label}</span>
+        <h1 aria-current="page" className="truncate text-base font-semibold">{item.label}</h1>
       )}
     </nav>
   );

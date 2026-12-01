@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "w-full rounded-md border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted";
+  "w-full rounded-lg bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 export function Field({
   id,
@@ -82,6 +82,6 @@ export function FormMessage({ ok, message }: { ok?: boolean; message?: string })
 }
 
 export const primaryButton =
-  "rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60";
+  "rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60";
 export const secondaryButton =
-  "rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2 disabled:opacity-60";
+  "rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70 disabled:opacity-60";

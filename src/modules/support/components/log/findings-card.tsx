@@ -27,7 +27,7 @@ export function FindingsCard({
           {findings.map((f) => {
             const solution = solutions.get(f.issue.id);
             return (
-              <li key={f.issue.id} className="rounded-lg border border-border bg-surface-2 p-3">
+              <li key={f.issue.id} className="rounded-lg bg-surface-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", SEVERITY_STYLE[f.issue.severity])}>
                     {SEVERITY_LABEL[f.issue.severity]}

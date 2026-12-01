@@ -12,7 +12,7 @@ import { isReadOnlySoapName } from "../guard";
 import type { SoapExecuteResponse, SoapOperationRecord } from "../schemas";
 import { InlineWsdlImport } from "./inline-wsdl-import";
 
-const fieldClass = "rounded-md border border-border bg-surface-2 px-3 py-2 text-sm placeholder:text-muted";
+const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
  * Teste SOAP embutido no detalhe do catálogo. Só é possível quando o WSDL da operação foi
@@ -113,16 +113,16 @@ export function InlineSoapTester({
           type="button"
           onClick={() => void send()}
           disabled={loading || !envId || writeBlocked}
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90 disabled:opacity-60"
         >
           {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
           Enviar
         </button>
-        <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2">
+        <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
           <Wand2 className="size-4" aria-hidden />
           Formatar
         </button>
-        <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2">
+        <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
           <RotateCcw className="size-4" aria-hidden />
           Restaurar exemplo
         </button>
@@ -131,7 +131,7 @@ export function InlineSoapTester({
       {writeBlocked && (
         <p role="alert" className="text-xs text-danger">
           &quot;{op.name}&quot; não é reconhecida como consulta e o ambiente &quot;{env?.name}&quot; está em modo
-          somente leitura. Habilite métodos de escrita em Configurações para executá-la.
+          somente leitura. Habilite métodos de escrita em Ambientes para executá-la.
         </p>
       )}
       {usesPlaceholders && (
@@ -173,7 +173,7 @@ export function InlineSoapTester({
             <button
               type="button"
               onClick={diagnose}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
             >
               <Stethoscope className="size-4 text-accent" aria-hidden />
               Diagnosticar este erro

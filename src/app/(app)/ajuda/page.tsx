@@ -23,7 +23,6 @@ export default function HelpPage() {
   return (
     <div className="space-y-8" id="topo">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Ajuda e documentação</h1>
         <p className="max-w-3xl text-sm text-muted">
           Guia completo do Fluig Radar: como configurar ambientes, usar cada módulo, interpretar
           resultados e resolver problemas. Use o índice para ir direto ao assunto.
@@ -36,7 +35,7 @@ export default function HelpPage() {
             <li key={href}>
               <a
                 href={href}
-                className="flex items-center gap-2 rounded-lg border border-border bg-surface p-3 text-sm hover:border-accent"
+                className="flex items-center gap-2 rounded-xl bg-surface p-3 shadow-sm text-sm hover:border-accent"
               >
                 <Icon className="size-4 shrink-0 text-accent" aria-hidden />
                 {label}
@@ -49,7 +48,7 @@ export default function HelpPage() {
       <div className="grid gap-8 @2xl/main:grid-cols-[15rem_minmax(0,1fr)]">
         {/* Índice: fixo em telas largas; recolhível em telas pequenas */}
         <aside className="@2xl/main:sticky @2xl/main:top-20 @2xl/main:self-start">
-          <nav aria-label="Índice da ajuda" className="rounded-lg border border-border bg-surface p-3">
+          <nav aria-label="Índice da ajuda" className="rounded-xl bg-surface p-3 shadow-sm">
             <details open className="group @2xl/main:[&>summary]:hidden" >
               <summary className="cursor-pointer text-sm font-medium @2xl/main:hidden">Índice</summary>
               <div className="space-y-4 pt-2 @2xl/main:pt-0">
@@ -78,7 +77,7 @@ export default function HelpPage() {
               key={section.id}
               id={section.id}
               aria-labelledby={`${section.id}-titulo`}
-              className="scroll-mt-4 space-y-4 rounded-lg border border-border bg-surface p-5"
+              className="scroll-mt-4 space-y-4 rounded-xl bg-surface p-5 shadow-sm"
             >
               <div className="space-y-1">
                 <p className="text-[11px] font-semibold tracking-wide text-accent uppercase">{section.group}</p>

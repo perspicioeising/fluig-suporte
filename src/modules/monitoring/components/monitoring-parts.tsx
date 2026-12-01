@@ -134,7 +134,7 @@ function Kpi({
   unit?: string;
 }) {
   return (
-    <div className="group rounded-xl border border-border bg-surface p-4 transition-colors duration-150 hover:border-accent/40 animate-fade-in">
+    <div className="group rounded-xl bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-accent/40 animate-fade-in">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-sm text-muted">
           <Icon className="size-4" aria-hidden />
@@ -198,7 +198,7 @@ export function AttentionPanel({ alerts }: { alerts: MonitoringAlert[] }) {
           {alerts.map((a) => {
             const Icon = SEVERITY_ICON[a.severity];
             return (
-              <li key={a.id} className="flex gap-3 rounded-lg border border-border bg-surface-2 p-3 animate-fade-in">
+              <li key={a.id} className="flex gap-3 rounded-lg bg-surface-2 p-3 animate-fade-in">
                 <Icon className={cn("mt-0.5 size-4 shrink-0", SEVERITY_TEXT[a.severity])} aria-hidden />
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
@@ -228,7 +228,7 @@ function gaugeColor(pct: number) {
 function GaugeCard({ gauge }: { gauge: Gauge }) {
   const pct = Math.round(gauge.pct);
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 animate-fade-in">
+    <div className="rounded-xl bg-surface p-4 shadow-sm animate-fade-in">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm text-muted">{gauge.label}</p>
         <p className="text-lg font-semibold tabular-nums">{formatPct(gauge.pct)}</p>
@@ -326,7 +326,7 @@ export function LicensesPanel({ licenses, error }: { licenses: LicenseItem[]; er
             const over = l.remaining !== null && l.remaining < 0;
             const pct = total > 0 ? Math.min(100, (active / total) * 100) : over ? 100 : 0;
             return (
-              <li key={l.tenantId ?? i} className="rounded-lg border border-border bg-surface-2 p-3">
+              <li key={l.tenantId ?? i} className="rounded-lg bg-surface-2 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm font-medium">Tenant {l.tenantId ?? "?"}</p>
                   <p className="text-xs text-muted tabular-nums">
