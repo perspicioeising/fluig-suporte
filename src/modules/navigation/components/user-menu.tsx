@@ -48,7 +48,7 @@ export function UserMenu({ email }: { email: string }) {
           <div className="my-1 h-px bg-surface-2" />
           <Link role="menuitem" href="/configuracoes" onClick={() => setOpen(false)} className={item}>
             <Settings className="size-4 text-muted" aria-hidden />
-            Configurações
+            Ambientes
           </Link>
           <Link role="menuitem" href="/ajuda" onClick={() => setOpen(false)} className={item}>
             <LifeBuoy className="size-4 text-muted" aria-hidden />

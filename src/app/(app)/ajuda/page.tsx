@@ -6,7 +6,7 @@ import { HelpMarkdown } from "@/modules/help/components/help-markdown";
 
 export const metadata: Metadata = {
   title: "Ajuda",
-  description: "Guia de uso do Fluig Integration Studio.",
+  description: "Guia de uso do Fluig Radar.",
 };
 
 const QUICK_LINKS = [
@@ -25,7 +25,7 @@ export default function HelpPage() {
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Ajuda e documentação</h1>
         <p className="max-w-3xl text-sm text-muted">
-          Guia completo do Fluig Integration Studio: como configurar ambientes, usar cada módulo, interpretar
+          Guia completo do Fluig Radar: como configurar ambientes, usar cada módulo, interpretar
           resultados e resolver problemas. Use o índice para ir direto ao assunto.
         </p>
       </header>

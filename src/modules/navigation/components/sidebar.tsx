@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, Plug, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Radar, X } from "lucide-react";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { PRIMARY_NAV_ITEMS, type NavItem } from "../nav-items";
 import {
@@ -137,7 +138,7 @@ export function Sidebar() {
         aria-label="Navegação principal"
         className={cn(
           // celular/tablet: gaveta
-          "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-chrome-border bg-chrome text-chrome-foreground shadow-2xl",
+          "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-chrome text-chrome-foreground shadow-2xl",
           "transition-[translate,width,visibility] duration-200 ease-out motion-reduce:transition-none",
           mobileOpen ? "visible translate-x-0" : "invisible -translate-x-full",
           // desktop: coluna fixa ao lado do conteúdo, que acompanha a largura
@@ -146,13 +147,12 @@ export function Sidebar() {
         )}
       >
         {/* Marca */}
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-chrome-border px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#753399] text-white shadow-sm shadow-black/30">
-            <Plug className="size-4.5" aria-hidden />
+            <Radar className="size-4.5" aria-hidden />
           </span>
           <span className="min-w-0 leading-tight lg:sidebar-collapsed:sr-only">
-            <span className="block truncate text-sm font-semibold">Fluig Integration</span>
-            <span className="block text-[11px] tracking-wide text-chrome-muted uppercase">Studio</span>
+            <span className="block truncate text-sm font-semibold">{APP_NAME}</span>
           </span>
           <button
             ref={closeRef}

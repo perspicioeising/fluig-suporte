@@ -59,7 +59,7 @@ export function alertCandidates(snapshot: MonitoringSnapshot, projection: DiskPr
 /** Texto da mensagem do Google Chat (formato de texto simples do webhook). */
 export function chatMessage(environmentName: string, alerts: AlertCandidate[], appUrl: string | null): string {
   const icon = { alta: "🔴", media: "🟠", baixa: "⚪" } as const;
-  const lines = [`*Fluig Integration Studio · ${environmentName}*`, ...alerts.map((a) => `${icon[a.severity]} *${a.title}* — ${a.detail}`)];
+  const lines = [`*Fluig Radar · ${environmentName}*`, ...alerts.map((a) => `${icon[a.severity]} *${a.title}* — ${a.detail}`)];
   if (appUrl) lines.push(`Abrir: ${appUrl}`);
   return lines.join("\n");
 }

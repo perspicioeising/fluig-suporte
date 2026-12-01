@@ -23,14 +23,16 @@ export type NavItem = {
    * Na sidebar, esses itens ficam na seção recolhível "Ferramentas avançadas".
    */
   advanced?: boolean;
+  /** true = fica no menu da conta (avatar), fora da sidebar. */
+  accountMenu?: boolean;
 };
 
 /** Fonte única dos módulos: usada na sidebar, no dashboard e nas páginas. */
 export const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
-    label: "Dashboard",
-    description: "Visão geral das integrações e atividades recentes.",
+    label: "Início",
+    description: "O que precisa de atenção agora e atalhos para começar.",
     icon: LayoutDashboard,
   },
   {
@@ -88,12 +90,14 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/configuracoes",
-    label: "Configurações",
-    description: "Ambientes Fluig, credenciais e preferências.",
+    accountMenu: true,
+    label: "Ambientes",
+    description: "Cadastro de ambientes Fluig e credenciais.",
     icon: Settings,
   },
   {
     href: "/ajuda",
+    accountMenu: true,
     label: "Ajuda",
     description: "Guia de uso, solução de problemas e glossário.",
     icon: LifeBuoy,
@@ -105,7 +109,7 @@ export function getNavItem(href: string) {
 }
 
 /** Itens primários (topo da sidebar). */
-export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.advanced);
+export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.advanced && !item.accountMenu);
 
 /**
  * Ferramentas avançadas (Construtor, API Tester, Assistente, Diagnóstico): já acessíveis

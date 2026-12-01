@@ -26,9 +26,9 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: "visao-geral",
     group: "Começando",
     title: "Visão geral",
-    summary: "O que é o Fluig Integration Studio e como as partes se encaixam.",
+    summary: "O que é o Fluig Radar e como as partes se encaixam.",
     body: md`
-O **Fluig Integration Studio** é uma ferramenta para desenvolvedores e analistas que trabalham com integrações com o **TOTVS Fluig**. Ele reúne, no mesmo lugar, a documentação das APIs, geradores de código, um cliente para testar chamadas, um laboratório de Web Services SOAP, um assistente de IA e um diagnóstico de erros.
+O **Fluig Radar** é uma ferramenta para desenvolvedores e analistas que trabalham com integrações com o **TOTVS Fluig**. Ele reúne, no mesmo lugar, a documentação das APIs, geradores de código, um cliente para testar chamadas, um laboratório de Web Services SOAP, um assistente de IA e um diagnóstico de erros.
 
 ### Para que serve cada módulo
 

@@ -25,7 +25,7 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
   const dateStr = now.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
   L.push("# Relatório técnico — Análise Fluig");
-  L.push(`Gerado em ${dateStr} pelo Fluig Integration Studio.`);
+  L.push(`Gerado em ${dateStr} pelo Fluig Radar.`);
 
   // Ambiente
   const env = pkg.logAnalysis?.summary.environment ?? [];

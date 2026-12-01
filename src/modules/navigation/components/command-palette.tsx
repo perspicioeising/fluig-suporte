@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Bug, CornerDownLeft, History, Moon, PanelLeft, Search, Sun, TextSearch, type LucideIcon } from "lucide-react";
 import { loadAnalysis } from "@/modules/support/persistence";
@@ -196,7 +197,9 @@ export function CommandPalette() {
         <kbd className="ml-auto hidden rounded bg-surface px-1.5 font-mono text-[10px] md:inline">Ctrl K</kbd>
       </button>
 
-      {open && (
+      {/* Portal: o cabeçalho tem backdrop-filter, que prenderia o "fixed" dentro dele. */}
+      {open &&
+        createPortal(
         <div className="fixed inset-0 z-[60] grid place-items-start justify-items-center px-4 pt-[14vh]">
           <div aria-hidden onClick={hide} className="absolute inset-0 bg-black/60 backdrop-blur-[2px] animate-fade-in" />
           <div
@@ -234,7 +237,7 @@ export function CommandPalette() {
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="cmd-list"
-                className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted"
+                className="h-12 w-full bg-transparent text-sm outline-none focus-visible:outline-none placeholder:text-muted"
               />
               <kbd className="rounded border border-border px-1.5 font-mono text-[10px] text-muted">Esc</kbd>
             </div>
@@ -257,7 +260,7 @@ export function CommandPalette() {
                       onClick={() => execute(c)}
                       className={cn(
                         "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors",
-                        i === active ? "bg-accent/15" : "hover:bg-surface-2",
+                        i === active ? "bg-surface-2" : "hover:bg-surface-2/60",
                       )}
                     >
                       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-accent">
@@ -277,11 +280,12 @@ export function CommandPalette() {
             <div className="flex items-center gap-4 bg-surface-2/50 px-4 py-2 text-[11px] text-muted">
               <span><kbd className="rounded border border-border px-1">↑</kbd> <kbd className="rounded border border-border px-1">↓</kbd> navegar</span>
               <span><kbd className="rounded border border-border px-1">Enter</kbd> abrir</span>
-              <span className="ml-auto">Ferramentas como API Tester e Diagnóstico também estão aqui</span>
+              <span className="ml-auto">Ferramentas avançadas também abrem por aqui</span>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   );
 }

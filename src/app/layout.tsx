@@ -16,8 +16,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Fluig Integration Studio",
-    template: "%s | Fluig Integration Studio",
+    default: "Fluig Radar",
+    template: "%s | Fluig Radar",
   },
   description:
     "Construa, teste, documente e diagnostique integrações com TOTVS Fluig.",
