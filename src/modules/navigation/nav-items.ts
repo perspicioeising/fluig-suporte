@@ -1,9 +1,9 @@
 import {
+  Activity,
   BookOpen,
   Bug,
   FileSearch,
   FlaskConical,
-  History,
   LayoutDashboard,
   LifeBuoy,
   Send,
@@ -65,6 +65,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Logs e Configurações",
     description: "Analise server.log e valide as configurações do Fluig para investigar problemas.",
     icon: FileSearch,
+  },
+  {
+    href: "/monitoramento",
+    label: "Monitoramento",
+    description: "Saúde do ambiente: memória, banco, pools, disco e artefatos, com alertas.",
+    icon: Activity,
   },
   {
     href: "/assistente",
