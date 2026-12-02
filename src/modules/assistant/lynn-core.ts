@@ -87,7 +87,21 @@ const RunResponseSchema = z.object({
 
 export type LynnRunResult = { text: string; traceId: string | null };
 
-export type LynnErrorKind = "auth" | "forbidden" | "not-found" | "rejected" | "rate-limit" | "unavailable" | "timeout" | "network" | "empty" | "format";
+/** Aviso do LYNN quando a resposta passa do limite de tokens do nó LLM Chat. */
+const TOKEN_LIMIT_RE = /excedeu o limite de tokens|max_tokens\s*=/i;
+
+export type LynnErrorKind =
+  | "auth"
+  | "forbidden"
+  | "not-found"
+  | "rejected"
+  | "rate-limit"
+  | "unavailable"
+  | "timeout"
+  | "network"
+  | "empty"
+  | "format"
+  | "token-limit";
 
 export class LynnError extends Error {
   constructor(
@@ -123,6 +137,9 @@ export function parseRunResponse(bodyText: string): LynnRunResult {
   const text =
     typeof content === "string" ? content : content === null || content === undefined ? "" : JSON.stringify(content, null, 2);
   if (!text.trim()) throw new LynnError("empty", 200, "O agente respondeu sem conteúdo.");
+  // O LYNN devolve o aviso de limite como se fosse a resposta (HTTP 200): vira erro, para não ser
+  // exibido nem salvo como diagnóstico.
+  if (TOKEN_LIMIT_RE.test(text) && text.length < 600) throw new LynnError("token-limit", 200, "Limite de tokens do nó do agente.");
   return { text, traceId: data?.trace_id ?? null };
 }
 
@@ -150,6 +167,8 @@ export function friendlyAiError(error: unknown): string {
         return "A resposta do LYNN veio num formato inesperado.";
       case "rejected":
         return "O LYNN recusou o pedido. Tente reformular a pergunta.";
+      case "token-limit":
+        return "A resposta passou do limite de tokens configurado no agente do LYNN. Um administrador precisa aumentar o limite de tokens de saída no nó LLM Chat do agente (ex.: 8.000) e publicar a versão como principal. Enquanto isso, tente um texto de erro mais curto.";
     }
   }
   return "Não foi possível gerar a resposta agora. Tente novamente.";

@@ -63,6 +63,12 @@ test("LYNN: resposta usa o campo content; vazio ou fora do formato vira erro", (
   assert.equal(parseRunResponse(JSON.stringify({ content: { a: 1 } })).text, '{\n  "a": 1\n}');
   assert.throws(() => parseRunResponse(JSON.stringify({ content: "  " })), (e) => e instanceof LynnError && e.kind === "empty");
   assert.throws(() => parseRunResponse("<html>"), (e) => e instanceof LynnError && e.kind === "format");
+  // Aviso de limite de tokens do nó vem com HTTP 200 no lugar da resposta: vira erro.
+  const limit = "A resposta do modelo excedeu o limite de tokens configurado (max_tokens=None). Aumente o limite no nó ou reduza o contexto.";
+  assert.throws(() => parseRunResponse(JSON.stringify({ content: limit })), (e) => e instanceof LynnError && e.kind === "token-limit");
+  // Uma resposta longa que só menciona max_tokens continua valendo.
+  const long = `Explicação sobre max_tokens = 100 em modelos.\n${"texto ".repeat(200)}`;
+  assert.equal(parseRunResponse(JSON.stringify({ content: long })).text, long);
 });
 
 test("LYNN: envia os cabeçalhos x-dta-* e o corpo documentado", async () => {
@@ -106,7 +112,7 @@ test("LYNN: repete uma vez em 503 e traduz os status de erro", async () => {
 });
 
 test("LYNN: mensagens de erro para o usuário nunca trazem a chave", () => {
-  for (const kind of ["auth", "forbidden", "not-found", "rate-limit", "unavailable", "timeout", "network", "empty", "format", "rejected"] as const) {
+  for (const kind of ["auth", "forbidden", "not-found", "rate-limit", "unavailable", "timeout", "network", "empty", "format", "rejected", "token-limit"] as const) {
     const msg = friendlyAiError(new LynnError(kind, null, "chave-secreta-123"));
     assert.ok(msg.length > 10);
     assert.doesNotMatch(msg, /chave-secreta-123/);

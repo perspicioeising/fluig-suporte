@@ -96,7 +96,7 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 | Uso | Autenticação | Observação |
 |---|---|---|
 | **API REST pública** (API Tester, Construtor) | **OAuth 1.0a** | É o protocolo documentado para a API pública do Fluig. Exige consumer key/secret e access token/secret. |
-| **Web Services SOAP** (Laboratório SOAP) | **Basic (usuário e senha)** | Os métodos SOAP do Fluig recebem usuário e senha como parâmetros; o app preenche isso no servidor com as credenciais do ambiente. |
+| **Web Services SOAP** (Laboratório SOAP) | **Basic** ou o **acesso ao portal** de um ambiente OAuth | Os métodos SOAP do Fluig recebem usuário e senha como parâmetros; o app preenche isso no servidor. |
 | Outros serviços | Bearer, Header personalizado ou Sem autenticação | Para APIs que não são do Fluig ou usam token/header próprio. |
 
 **Recomendação prática:** cadastre **um ambiente por servidor** com **OAuth 1.0a** (API REST) e, no mesmo ambiente, o **acesso ao portal** (usuário e senha de administrador, em Ambientes › Credenciais). O acesso ao portal é usado por Monitoramento, DevTools e SOAP, que OAuth não abre. Assim o mesmo ambiente serve para tudo. Se você já tem um segundo cadastro Basic do mesmo servidor, use **Copiar acesso ao portal** no ambiente OAuth (a cópia é feita no servidor) e, se quiser, desative o Basic. Trocar o tipo de autenticação de um ambiente **apaga as credenciais atuais**, mas não o acesso ao portal.
@@ -295,7 +295,7 @@ Importar de novo um WSDL com o mesmo nome **substitui** o anterior. O arquivo or
 
 ### Usuário e senha sem expor a senha
 
-Os métodos SOAP do Fluig recebem usuário e senha como parâmetros. O envelope gerado traz os marcadores ‵{{ENV_USERNAME}}‵ e ‵{{ENV_PASSWORD}}‵. **No servidor**, ao enviar, o app os troca pelas credenciais **Basic** do ambiente. A senha nunca chega ao navegador nem ao histórico. Isso exige um ambiente com autenticação **Basic** e credenciais cadastradas.
+Os métodos SOAP do Fluig recebem usuário e senha como parâmetros. O envelope gerado traz os marcadores ‵{{ENV_USERNAME}}‵ e ‵{{ENV_PASSWORD}}‵. **No servidor**, ao enviar, o app os troca pelo usuário e senha do ambiente: as credenciais **Basic**, ou, em ambiente OAuth, o **acesso ao portal** cadastrado no mesmo ambiente. A senha nunca chega ao navegador nem ao histórico. Assim, **um único ambiente OAuth com acesso ao portal** testa REST e SOAP sem trocar de ambiente.
 
 ### Quando uma operação é bloqueada
 
@@ -700,7 +700,7 @@ O servidor tem várias empresas e o login do portal precisa saber qual usar (com
 
 ### "Falha de login" (SOAP)
 
-Os métodos SOAP recebem usuário e senha como parâmetros. Verifique se o ambiente usado é **Basic**, se as credenciais estão corretas e se o envelope usa os marcadores ‵{{ENV_USERNAME}}‵ e ‵{{ENV_PASSWORD}}‵ (ou valores válidos).
+Os métodos SOAP recebem usuário e senha como parâmetros. Verifique se o ambiente é **Basic** ou tem o **acesso ao portal** cadastrado, se o usuário e a senha estão corretos e se o envelope usa os marcadores ‵{{ENV_USERNAME}}‵ e ‵{{ENV_PASSWORD}}‵ (ou valores válidos).
 
 ### "O ambiente está em modo somente leitura"
 
