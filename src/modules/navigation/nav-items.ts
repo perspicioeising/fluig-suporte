@@ -78,7 +78,6 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/assistente",
-    advanced: true,
     label: "Assistente IA",
     description: "Perguntas sobre APIs, respondidas com a documentação oficial.",
     icon: Sparkles,
@@ -128,7 +127,7 @@ export function getNavItem(href: string) {
 export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.advanced && !item.accountMenu);
 
 /**
- * Ferramentas avançadas (Construtor, API Tester, Assistente, Diagnóstico): já acessíveis
+ * Ferramentas avançadas (Construtor, API Tester, SOAP, Diagnóstico, Histórico): já acessíveis
  * dentro do detalhe da API no catálogo; aqui ficam numa seção recolhível no rodapé.
  */
 export const ADVANCED_NAV_ITEMS = NAV_ITEMS.filter((item) => item.advanced);
