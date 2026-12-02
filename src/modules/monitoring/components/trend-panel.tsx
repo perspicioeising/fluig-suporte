@@ -38,7 +38,7 @@ export function TrendPanel({ trend, onOpenTimeline }: { trend: TrendResult; onOp
             <button
               type="button"
               onClick={onOpenTimeline}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-xs font-medium transition active:scale-[0.98] hover:bg-border/70"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <ChartLine className="size-3.5" aria-hidden />
               Ver linha do tempo
@@ -53,7 +53,7 @@ export function TrendPanel({ trend, onOpenTimeline }: { trend: TrendResult; onOp
           projection.kind === "enche" && projection.days < 30
             ? "border-danger/40 bg-danger/10"
             : projection.kind === "enche"
-              ? "border-warning/40 bg-warning/10"
+              ? "border-warning-line bg-warning-soft"
               : "border-border bg-surface-2",
         )}
       >

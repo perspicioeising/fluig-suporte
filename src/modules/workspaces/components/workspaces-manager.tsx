@@ -170,13 +170,13 @@ export function WorkspacesManager({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-semibold">{selected.name}</h2>
+                  <h2 className="text-lg font-semibold tracking-tight">{selected.name}</h2>
                   <p className="text-xs text-muted">{selected.environments} ambiente(s) · {selected.members} membro(s)</p>
                 </div>
                 {platformRole && !selected.myRole && (
                   <form action={joinAsAdmin}>
                     <input type="hidden" name="workspaceId" value={selected.id} />
-                    <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70" title="Fica registrado na auditoria do cliente">
+                    <button type="submit" className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50" title="Fica registrado na auditoria do cliente">
                       <LogIn className="size-3.5" aria-hidden />
                       Entrar como admin
                     </button>

@@ -119,7 +119,7 @@ export function RequestLogPanel({ report }: { report: RequestReport }) {
           <button
             type="button"
             onClick={session.goToLogs}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >
             <Upload className="size-4" aria-hidden />
             Enviar server.log
@@ -181,7 +181,7 @@ export function RequestLogPanel({ report }: { report: RequestReport }) {
               <div className="h-full bg-accent transition-[width] duration-150" style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
             <span className="text-xs text-muted tabular-nums">{Math.round(progress * 100)}%</span>
-            <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-2.5 py-1 text-xs hover:bg-border/70">
+            <button type="button" onClick={() => abortRef.current?.abort()} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
               <X className="size-3.5" aria-hidden /> Cancelar
             </button>
           </div>
@@ -208,7 +208,7 @@ export function RequestLogPanel({ report }: { report: RequestReport }) {
       </div>
 
       {covers === false && (
-        <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+        <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           O período do log não inclui as movimentações desta solicitação. Os erros &quot;perto de movimentação&quot; não vão aparecer; confira
           o horário do log ou procure o server.log da data em que a solicitação andou.

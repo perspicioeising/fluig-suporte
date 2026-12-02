@@ -73,7 +73,7 @@ export function DiagnosticWorkspace({
       <aside aria-label="Diagnósticos anteriores" className="space-y-2 rounded-xl bg-surface p-3 shadow-sm @2xl/main:max-h-[calc(100vh-12rem)] @2xl/main:overflow-auto">
         <Link
           href="/diagnostico"
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
+          className="w-full inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           <Stethoscope className="size-4 text-accent" aria-hidden />
           Novo diagnóstico
@@ -175,7 +175,7 @@ export function DiagnosticWorkspace({
 
           <div className="flex items-center gap-2">
             {running ? (
-              <button type="button" onClick={stop} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-4 py-2 text-sm hover:bg-border/70">
+              <button type="button" onClick={stop} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
                 <Square className="size-4" aria-hidden />
                 Parar
               </button>

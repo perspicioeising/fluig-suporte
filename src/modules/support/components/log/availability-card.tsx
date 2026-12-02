@@ -42,7 +42,7 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
             <span className="font-mono tabular-nums text-muted">{formatLogTime(r.epochMs)}</span>
             <span className="text-xs">reinício · linha {r.line}</span>
             {r.downtimeMs != null && (
-              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning">
+              <span className="rounded border border-warning-line bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
                 fora por ~{formatDuration(r.downtimeMs)}
               </span>
             )}
@@ -55,7 +55,7 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
                 parada registrada antes (possível manutenção)
               </span>
             ) : (
-              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning">
+              <span className="rounded border border-warning-line bg-warning-soft px-1.5 py-0.5 text-[11px] text-warning">
                 sem parada limpa antes (possível queda abrupta)
               </span>
             )}

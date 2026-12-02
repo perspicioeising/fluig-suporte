@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Detalhe da API" };
 
 export default function EntryPage({ params }: PageProps<"/catalogo/[id]">) {
   return (
-    <section className="space-y-5">
+    <section className="space-y-6">
       <Link href="/catalogo" className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden />
         Catálogo

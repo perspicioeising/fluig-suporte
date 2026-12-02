@@ -46,7 +46,7 @@ export function SnippetView({ snippets }: { snippets: Snippet[] }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
           {copied ? "Copiado" : "Copiar"}

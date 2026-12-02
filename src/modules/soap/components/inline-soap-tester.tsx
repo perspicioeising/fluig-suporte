@@ -113,11 +113,11 @@ export function InlineSoapTester({
           {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
           Enviar
         </button>
-        <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
+        <button type="button" onClick={() => setEnvelope(prettyXml(envelope))} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
           <Wand2 className="size-4" aria-hidden />
           Formatar
         </button>
-        <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70">
+        <button type="button" onClick={() => setEnvelope(buildSoapEnvelope(op))} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
           <RotateCcw className="size-4" aria-hidden />
           Restaurar exemplo
         </button>
@@ -168,7 +168,7 @@ export function InlineSoapTester({
             <button
               type="button"
               onClick={diagnose}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <Stethoscope className="size-4 text-accent" aria-hidden />
               Diagnosticar este erro

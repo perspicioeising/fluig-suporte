@@ -195,7 +195,7 @@ export function TesterWorkspace({
         >
           <CurrentEnvironment label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
           {!envId && (
-            <p className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+            <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
               O ambiente do cabeçalho está inativo ou não existe mais. Troque de ambiente para enviar.
             </p>
           )}
@@ -249,7 +249,7 @@ export function TesterWorkspace({
                 type="button"
                 onClick={() => setSaveOpen((v) => !v)}
                 aria-expanded={saveOpen}
-                className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
               >
                 <Save className="size-4" aria-hidden />
                 Salvar

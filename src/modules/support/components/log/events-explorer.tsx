@@ -300,7 +300,7 @@ function DetailPanel({
         <button
           type="button"
           onClick={() => void copy("raw")}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           {copied === "raw" ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
           {copied === "raw" ? "Copiado" : "Copiar bruto"}
@@ -311,7 +311,7 @@ function DetailPanel({
             onClick={() => void loadContext()}
             disabled={!file || ctxState === "loading"}
             title={file ? "Lê as linhas antes e depois direto do arquivo, no navegador" : "Selecione o arquivo novamente nesta sessão para ver o contexto"}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70 disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >
             <Rows3 className="size-3.5" aria-hidden />
             {ctxState === "loading" ? "Lendo…" : "Ver contexto"}
@@ -321,7 +321,7 @@ function DetailPanel({
           <button
             type="button"
             onClick={() => onFilterCategory(event.category)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >
             Filtrar por esta categoria
           </button>
@@ -695,7 +695,7 @@ export function EventsExplorer({
             <p className="text-sm font-medium">Nenhum evento com esses filtros</p>
             <p className="max-w-xs text-xs text-muted">Amplie o período no histograma, remova a categoria ou busque outro termo.</p>
             {activeFilters > 0 && (
-              <button type="button" onClick={clearFilters} className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70">
+              <button type="button" onClick={clearFilters} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
                 Limpar filtros
               </button>
             )}

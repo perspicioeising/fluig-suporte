@@ -9,8 +9,8 @@ export function KindBadge({ kind }: { kind: EntryKind }) {
 const METHOD_TONE: Record<string, string> = {
   GET: "bg-success/12 text-success",
   POST: "bg-accent/12 text-accent",
-  PUT: "bg-warning/15 text-warning",
-  PATCH: "bg-warning/15 text-warning",
+  PUT: "bg-warning-soft text-warning",
+  PATCH: "bg-warning-soft text-warning",
   DELETE: "bg-danger/12 text-danger",
 };
 

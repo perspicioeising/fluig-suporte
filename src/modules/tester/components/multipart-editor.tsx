@@ -92,7 +92,7 @@ export function MultipartEditor({ value, onChange }: { value: string; onChange: 
         <button
           type="button"
           onClick={() => commit({ ...spec, fields: [...spec.fields, { name: "", value: "" }] })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs transition active:scale-[0.98] hover:bg-border/70"
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           <Plus className="size-3.5" aria-hidden />
           Adicionar campo
@@ -125,7 +125,7 @@ export function MultipartEditor({ value, onChange }: { value: string; onChange: 
             </button>
           </div>
         ) : (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm transition active:scale-[0.98] hover:bg-border/70">
+          <label className="cursor-pointer inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
             <FileUp className="size-4" aria-hidden />
             Selecionar arquivo
             <input type="file" className="sr-only" onChange={(e) => void pick(e.target.files)} />

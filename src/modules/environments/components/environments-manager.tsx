@@ -217,7 +217,7 @@ export function EnvironmentsManager({
           >
             <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold">{drawer.kind === "novo" ? "Novo ambiente" : current?.name}</h2>
+                <h2 className="truncate text-lg font-semibold tracking-tight">{drawer.kind === "novo" ? "Novo ambiente" : current?.name}</h2>
                 {current && <p className="truncate font-mono text-xs text-muted">{current.base_url}</p>}
                 {current && <p className="mt-1 text-xs text-muted">{AUTH_LABELS[current.auth_type]}</p>}
               </div>

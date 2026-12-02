@@ -134,7 +134,7 @@ export function LogResults({
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
         <span><strong className="tabular-nums text-foreground">{summary.totalEvents.toLocaleString("pt-BR")}</strong> eventos</span>
         {summary.firstEpochMs !== null && summary.lastEpochMs !== null && (

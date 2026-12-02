@@ -42,7 +42,7 @@ export function BuilderPanel({
       <header className="space-y-2 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <MethodBadge method={entry.http_method} />
-          <h2 className="text-lg font-semibold break-all">{entry.name}</h2>
+          <h2 className="text-lg font-semibold tracking-tight break-all">{entry.name}</h2>
           <KindBadge kind={entry.kind} />
           {entry.is_deprecated && (
             <span className="rounded border border-danger/40 px-1.5 py-0.5 text-xs text-danger">Depreciado</span>
@@ -131,7 +131,7 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
     <div className="space-y-4">
       {scalarParams.length > 0 && (
         <section aria-label="Argumentos" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
-          <h3 className="text-sm font-medium">Argumentos</h3>
+          <h3 className="text-sm font-semibold">Argumentos</h3>
           <p className="text-xs text-muted">
             Usuário e senha entram como marcadores (<code className="font-mono">SEU_USUARIO</code>/
             <code className="font-mono">SUA_SENHA</code>) nos exemplos.
@@ -160,7 +160,7 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
       <p className="text-sm">
         <Link
           href={data.soapWsdlId ? `/soap?wsdl=${data.soapWsdlId}` : "/soap"}
-          className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           <FlaskConical className="size-4 text-accent" aria-hidden />
           {data.soapWsdlId ? "Testar no Laboratório SOAP" : "Importar o WSDL no Laboratório SOAP"}

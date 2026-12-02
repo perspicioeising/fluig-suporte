@@ -12,7 +12,7 @@ const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-mut
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   alta: "border-danger/40 bg-danger/10 text-danger",
-  media: "border-warning/40 bg-warning/10 text-warning",
+  media: "border-warning-line bg-warning-soft text-warning",
   baixa: "border-border bg-surface-2 text-muted",
 };
 const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
@@ -170,7 +170,7 @@ function ConfigCard({ analyzed }: { analyzed: Analyzed }) {
 
   return (
     <section className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
-      <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+      <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
         <Server className="size-4 text-accent" aria-hidden />
         {fileName}
         <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs font-normal text-muted">

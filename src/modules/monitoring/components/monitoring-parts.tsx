@@ -39,7 +39,7 @@ export type Series = { users: number[]; oldGen: number[]; threads: number[]; hea
 
 const STATUS_STYLE: Record<MonitoringStatus, { box: string; icon: LucideIcon; iconClass: string; title: string }> = {
   ok: { box: "border-success/30 bg-success/10", icon: CircleCheck, iconClass: "text-success", title: "Ambiente saudável" },
-  atencao: { box: "border-warning/30 bg-warning/10", icon: TriangleAlert, iconClass: "text-warning", title: "Requer atenção" },
+  atencao: { box: "border-warning-line bg-warning-soft", icon: TriangleAlert, iconClass: "text-warning", title: "Requer atenção" },
   critico: { box: "border-danger/30 bg-danger/10", icon: OctagonAlert, iconClass: "text-danger", title: "Situação crítica" },
 };
 
@@ -297,7 +297,7 @@ export function PoolsPanel({ pools, statsOff }: { pools: PoolInfo[]; statsOff: b
   return (
     <Panel title="Pools de conexão" icon={Database}>
       {statsOff && (
-        <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-xs">
+        <p className="flex gap-2 rounded-lg border border-warning-line bg-warning-soft p-2.5 text-xs">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
           Todas as contagens vieram zeradas: provavelmente a estatística de pool está desligada no datasource, então estes
           números não indicam ociosidade.

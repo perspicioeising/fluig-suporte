@@ -205,7 +205,7 @@ export function InlineTester({
               <p className="text-xs text-muted">Requisições {method} normalmente não enviam corpo.</p>
             )}
             {suggestion?.source === "documentacao" && bodyType === "json" && !isJson(body) && (
-              <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
+              <p className="rounded-md border border-warning-line bg-warning-soft p-2 text-xs">
                 O exemplo da documentação oficial não é um JSON válido (comentários ou vírgulas fora do padrão). Ajuste o
                 corpo antes de enviar.
               </p>
@@ -250,7 +250,7 @@ export function InlineTester({
             <button
               type="button"
               onClick={() => onDiagnose(summarizeError(method, response), envId)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <Stethoscope className="size-4 text-accent" aria-hidden />
               Diagnosticar este erro

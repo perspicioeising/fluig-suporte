@@ -30,10 +30,7 @@ function PageTitle() {
           <span aria-current="page" className="truncate font-medium">Detalhe</span>
         </>
       ) : (
-        <div className="min-w-0">
-          <h1 aria-current="page" className="truncate text-[15px] leading-tight font-semibold">{item.label}</h1>
-          <p className="hidden truncate text-xs leading-tight text-muted md:block">{item.description}</p>
-        </div>
+        <h1 aria-current="page" className="truncate text-base font-semibold tracking-tight">{item.label}</h1>
       )}
     </nav>
   );

@@ -65,7 +65,7 @@ const SEV_TONE = { alta: "text-danger", media: "text-warning", baixa: "text-mute
 /** Mesmos rótulos e ícones do Monitoramento: a situação não depende só da cor. */
 const STATUS = {
   critico: { label: "Crítico", icon: OctagonAlert, text: "text-danger", chip: "bg-danger/10 text-danger" },
-  atencao: { label: "Atenção", icon: TriangleAlert, text: "text-warning", chip: "bg-warning/10 text-warning" },
+  atencao: { label: "Atenção", icon: TriangleAlert, text: "text-warning", chip: "bg-warning-soft text-warning" },
   ok: { label: "Saudável", icon: CircleCheck, text: "text-success", chip: "bg-success/10 text-success" },
 } as const;
 /** Disco a partir de 80% em âmbar, como na tabela "Todos os ambientes" do Monitoramento. */

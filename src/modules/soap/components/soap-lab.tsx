@@ -43,7 +43,7 @@ export function SoapLab({
     <div className="grid gap-4 @2xl/main:grid-cols-[19rem_minmax(0,1fr)]">
       <div className="space-y-4">
         <aside aria-label="WSDLs importados" className="space-y-2 rounded-xl bg-surface p-3 shadow-sm">
-          <h2 className="text-sm font-medium">WSDLs importados</h2>
+          <h2 className="text-sm font-semibold">WSDLs importados</h2>
           {wsdls.length === 0 ? (
             <p className="text-xs text-muted">Nenhum WSDL ainda. Importe um abaixo.</p>
           ) : (
@@ -89,7 +89,7 @@ export function SoapLab({
           <>
             <section aria-label="Operações" className="space-y-2 rounded-xl bg-surface p-3 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-medium">
+                <h2 className="text-sm font-semibold">
                   {selectedWsdl.name}{" "}
                   <span className="font-normal text-muted">({filtered.length}/{operations.length})</span>
                 </h2>

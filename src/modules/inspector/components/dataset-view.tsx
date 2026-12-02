@@ -163,7 +163,7 @@ export function DatasetView({ environmentId }: { environmentId: string }) {
             <datalist id="ds-field-names">
               {available.map((f) => <option key={f.name} value={f.name} />)}
             </datalist>
-            <button type="button" onClick={() => setConstraints((cs) => [...cs, { field: "", initial: "", final: "", type: "MUST" }])} className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70">
+            <button type="button" onClick={() => setConstraints((cs) => [...cs, { field: "", initial: "", final: "", type: "MUST" }])} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
               <Plus className="size-3.5" aria-hidden />
               Adicionar filtro
             </button>

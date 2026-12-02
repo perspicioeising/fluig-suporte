@@ -66,7 +66,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
 
       {/* O Fluig responde NotFoundException também quando o usuário não tem permissão no documento. */}
       {response.status !== null && response.status >= 400 && /NotFoundException/.test(response.body.slice(0, 500)) && (
-        <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+        <p className="rounded-md border border-warning-line bg-warning-soft p-3 text-sm">
           <strong>NotFoundException</strong> nem sempre significa que o recurso não existe: o Fluig devolve o mesmo erro
           quando o usuário do ambiente não tem permissão para vê-lo. Confira o ID e as permissões do usuário.
         </p>
@@ -76,7 +76,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
         <p className="text-sm">
           <Link
             href={`/diagnostico?history=${response.historyId}`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >
             <Stethoscope className="size-4 text-accent" aria-hidden />
             Diagnosticar este erro

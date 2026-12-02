@@ -57,7 +57,7 @@ export function EnvironmentRequirement({ title, children, envName }: { title: st
           <ArrowLeftRight className="size-4" aria-hidden />
           Trocar ambiente
         </button>
-        <Link href="/ambientes" className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-4 py-2 text-sm transition hover:bg-border/70">
+        <Link href="/ambientes" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
           <Server className="size-4" aria-hidden />
           {envName ? `Configurar ${envName}` : "Ir para Ambientes"}
         </Link>

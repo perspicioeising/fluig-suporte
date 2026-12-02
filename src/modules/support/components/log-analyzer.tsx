@@ -158,7 +158,7 @@ export function LogAnalyzer({
               type="button"
               onClick={() => void fetchFromEnvironment()}
               disabled={phase === "reading"}
-              className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-4 py-2 text-sm font-medium transition hover:bg-border/70 disabled:opacity-60"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <CloudDownload className="size-4" aria-hidden />
               Baixar do ambiente {env.name}
@@ -185,7 +185,7 @@ export function LogAnalyzer({
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs hover:bg-border/70"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <X className="size-3.5" aria-hidden />
               Cancelar
@@ -209,7 +209,7 @@ export function LogAnalyzer({
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs hover:bg-border/70"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <X className="size-3.5" aria-hidden />
               Cancelar
@@ -239,7 +239,7 @@ export function LogAnalyzer({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs transition active:scale-[0.98] hover:bg-border/70"
+              className="ml-auto inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <Upload className="size-3.5" aria-hidden />
               Analisar outro arquivo
@@ -248,7 +248,7 @@ export function LogAnalyzer({
               <button
                 type="button"
                 onClick={() => void fetchFromEnvironment()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-xs transition active:scale-[0.98] hover:bg-border/70"
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
                 title={`Baixa de novo o log do servidor de ${env.name}`}
               >
                 <CloudDownload className="size-3.5" aria-hidden />

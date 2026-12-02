@@ -23,7 +23,7 @@ export function ExpandAllToggle({ open, onChange, className }: { open: boolean; 
         type="button"
         onClick={() => onChange(!open)}
         aria-pressed={open}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
       >
         <Icon className="size-3.5" aria-hidden />
         {open ? "Recolher todos" : "Expandir todos"}

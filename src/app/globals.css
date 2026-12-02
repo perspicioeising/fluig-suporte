@@ -38,6 +38,9 @@
   --secondary: #ee6aa8;
   --success: #3ecf8e;
   --warning: #ffd464;
+  /* Fundo e borda de avisos (badges, faixas): tokens próprios para o tema claro não "sujar" o tom. */
+  --warning-soft: rgb(255 212 100 / 0.1);
+  --warning-line: rgb(255 212 100 / 0.38);
   --danger: #ff6b6b;
 
   --chrome: #0b0712;
@@ -68,7 +71,10 @@
   --primary-foreground: #ffffff;
   --secondary: #b92f72;
   --success: #12805a;
-  --warning: #8a5a00;
+  /* Âmbar (não marrom): 5:1 sobre branco e, em fundos warning/10, tom pêssego em vez de bege sujo. */
+  --warning: #b45309;
+  --warning-soft: #fdf3dc;
+  --warning-line: #efc77a;
   --danger: #c62f3b;
 
   --chrome: #1d0e2d;
@@ -133,6 +139,8 @@
   --color-secondary: var(--secondary);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
   --color-danger: var(--danger);
   --color-chrome: var(--chrome);
   --color-chrome-2: var(--chrome-2);

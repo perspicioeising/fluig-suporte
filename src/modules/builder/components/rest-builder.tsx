@@ -156,7 +156,7 @@ export function RestBuilder({
       {hasInputs && (
         <section aria-label="Valores" className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
           <div>
-            <h3 className="text-sm font-medium">Parâmetros da chamada</h3>
+            <h3 className="text-sm font-semibold">Parâmetros da chamada</h3>
             <p className="text-xs text-muted">
               Os parâmetros <strong>obrigatórios</strong> da documentação já estão listados abaixo. Tudo o que você
               preencher vai junto para o código e para o API Tester.
@@ -273,7 +273,7 @@ export function RestBuilder({
       <div className="space-y-1 text-sm">
         <Link
           href={testerHref}
-          className="inline-flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           <Send className="size-4 text-accent" aria-hidden />
           Executar no API Tester

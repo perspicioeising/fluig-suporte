@@ -24,7 +24,7 @@ const STEPS = ["Lendo o resumo da análise…", "Agrupando erros relacionados…
 
 const CONFIDENCE: Record<Confidence, { label: string; cls: string }> = {
   alta: { label: "Confiança alta", cls: "border-success/40 bg-success/10 text-success" },
-  media: { label: "Confiança média", cls: "border-warning/40 bg-warning/10 text-warning" },
+  media: { label: "Confiança média", cls: "border-warning-line bg-warning-soft text-warning" },
   baixa: { label: "Confiança baixa", cls: "border-danger/40 bg-danger/10 text-danger" },
 };
 
@@ -211,7 +211,7 @@ export function LogChatPanel({
                       <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs transition hover:bg-border/70"
+                        className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
                       >
                         Ver análise local (sem IA)
                       </button>

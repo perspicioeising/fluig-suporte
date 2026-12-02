@@ -74,7 +74,7 @@ export function RequestView({ report, partial, durationMs, onOpenRequest }: { re
             <CopyButton text={summaryMarkdown(report)} label="Copiar resumo" />
           </span>
         </div>
-        <h2 className="text-xl font-semibold tracking-tight">{report.processDescription ?? report.processId}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{report.processDescription ?? report.processId}</h2>
         <dl className="grid gap-x-8 gap-y-1 text-sm @2xl/main:grid-cols-4">
           <div><dt className="text-xs text-muted">Processo</dt><dd className="font-mono text-xs">{report.processId} · v{report.processVersion}</dd></div>
           <div><dt className="text-xs text-muted">Solicitante</dt><dd>{report.requester?.name ?? report.requester?.code ?? "—"}</dd></div>

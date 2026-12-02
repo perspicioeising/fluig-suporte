@@ -82,6 +82,6 @@ export function FormMessage({ ok, message }: { ok?: boolean; message?: string })
 }
 
 export const primaryButton =
-  "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:pointer-events-none disabled:opacity-50";
 export const secondaryButton =
-  "rounded-lg bg-surface-2 px-3 py-2 text-sm hover:bg-border/70 disabled:opacity-60";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50";

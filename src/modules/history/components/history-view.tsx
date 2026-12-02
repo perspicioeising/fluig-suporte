@@ -106,14 +106,14 @@ function Detail({
 
       <div className="flex flex-wrap gap-2">
         {testerHref && (
-          <Link href={testerHref} className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70">
+          <Link href={testerHref} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
             <FlaskConical className="size-4 text-accent" aria-hidden />
             Reabrir no API Tester
           </Link>
         )}
         <Link
           href={`/diagnostico?history=${item.id}`}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 text-sm hover:bg-border/70"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
         >
           <Stethoscope className="size-4 text-accent" aria-hidden />
           Diagnosticar
