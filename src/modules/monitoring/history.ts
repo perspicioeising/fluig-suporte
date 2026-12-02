@@ -29,6 +29,8 @@ const MISSING = "O histórico de métricas não está ativo: aplique a migration
 const BASE_COLUMNS =
   "collected_at, status, heap_used, heap_max, memory_used, memory_total, disk_used, disk_total, log_size, connected_users, threads, alerts, services_failing";
 const TIMELINE_COLUMNS = "heap_peak, metaspace_used, metaspace_max, threads_peak, health_ms";
+/** Migration 20261209000018. */
+const JVM_COLUMNS = "jvm_heap_used, non_heap_used, jvm_heap_max, cluster_node";
 
 type Row = {
   collected_at: string;
@@ -49,6 +51,10 @@ type Row = {
   metaspace_max?: number | null;
   threads_peak?: number | null;
   health_ms?: number | null;
+  jvm_heap_used?: number | null;
+  non_heap_used?: number | null;
+  jvm_heap_max?: number | null;
+  cluster_node?: string | null;
 };
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -73,10 +79,16 @@ function toPoint(r: Row): TrendPoint {
     metaspaceMax: num(r.metaspace_max),
     threadsPeak: num(r.threads_peak),
     healthMs: num(r.health_ms),
+    jvmHeapUsed: num(r.jvm_heap_used),
+    nonHeapUsed: num(r.non_heap_used),
+    jvmHeapMax: num(r.jvm_heap_max),
+    clusterNode: r.cluster_node ?? null,
   };
 }
 
-type Loaded = { ok: true; points: TrendPoint[]; extended: boolean } | { ok: false; reason: string };
+/** Quanto do histórico o banco suporta: base (0008), timeline (0012) ou jvm (0018). */
+type Level = "base" | "timeline" | "jvm";
+type Loaded = { ok: true; points: TrendPoint[]; level: Level } | { ok: false; reason: string };
 
 /** Coletas de um ambiente desde `sinceMs`, em ordem cronológica. Degrada sem a migration 0012. */
 export async function loadTrendPoints(supabase: SupabaseClient, environmentId: string, sinceMs: number): Promise<Loaded> {
@@ -90,15 +102,19 @@ export async function loadTrendPoints(supabase: SupabaseClient, environmentId: s
       .order("collected_at", { ascending: false })
       .limit(MAX_POINTS);
 
-  let extended = true;
-  let { data, error } = await query(`${BASE_COLUMNS}, ${TIMELINE_COLUMNS}`);
+  let level: Level = "jvm";
+  let { data, error } = await query(`${BASE_COLUMNS}, ${TIMELINE_COLUMNS}, ${JVM_COLUMNS}`);
   if (error && isMissingColumn(error) && !isMissingTable(error)) {
-    extended = false;
+    level = "timeline";
+    ({ data, error } = await query(`${BASE_COLUMNS}, ${TIMELINE_COLUMNS}`));
+  }
+  if (error && isMissingColumn(error) && !isMissingTable(error)) {
+    level = "base";
     ({ data, error } = await query(BASE_COLUMNS));
   }
   if (error) return { ok: false, reason: isMissingTable(error) ? MISSING : "Não foi possível ler o histórico de métricas." };
   // Busca as mais recentes e devolve em ordem cronológica.
-  return { ok: true, points: ((data ?? []) as unknown as Row[]).map(toPoint).reverse(), extended };
+  return { ok: true, points: ((data ?? []) as unknown as Row[]).map(toPoint).reverse(), level };
 }
 
 /** Grava a coleta (com intervalo mínimo por ambiente) e devolve o histórico dos últimos 30 dias. */
@@ -110,7 +126,7 @@ export async function recordAndLoadTrend(
 ): Promise<TrendResult> {
   const loaded = await loadTrendPoints(supabase, env.id, Date.now() - HISTORY_DAYS * 86_400_000);
   if (!loaded.ok) return { available: false, reason: loaded.reason };
-  const { points, extended } = loaded;
+  const { points, level } = loaded;
   const current = pointFromSnapshot(snapshot);
   const last = points[points.length - 1];
   const previous = last ?? null;
@@ -135,16 +151,27 @@ export async function recordAndLoadTrend(
       services_failing: current.servicesFailing,
       source,
     };
-    const row = extended
-      ? {
-          ...base,
-          heap_peak: current.heapPeak,
-          metaspace_used: current.metaspaceUsed,
-          metaspace_max: current.metaspaceMax,
-          threads_peak: current.threadsPeak,
-          health_ms: current.healthMs,
-        }
-      : base;
+    const timeline =
+      level === "base"
+        ? base
+        : {
+            ...base,
+            heap_peak: current.heapPeak,
+            metaspace_used: current.metaspaceUsed,
+            metaspace_max: current.metaspaceMax,
+            threads_peak: current.threadsPeak,
+            health_ms: current.healthMs,
+          };
+    const row =
+      level === "jvm"
+        ? {
+            ...timeline,
+            jvm_heap_used: current.jvmHeapUsed ?? null,
+            non_heap_used: current.nonHeapUsed ?? null,
+            jvm_heap_max: current.jvmHeapMax ?? null,
+            cluster_node: current.clusterNode ?? null,
+          }
+        : timeline;
     const { error: insertError } = await supabase.from("monitoring_snapshots").insert(row);
     // Sem permissão de gravar (ex.: viewer) o histórico ainda é exibido.
     if (!insertError) points.push(current);

@@ -190,6 +190,7 @@ export function MonitoringDashboard({
           {snapshot && (
             <p className="text-xs text-muted" aria-live="polite">
               Coletado às {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR")}
+              {snapshot.clusterNode && <> · nó {snapshot.clusterNode}</>}
             </p>
           )}
         </div>
@@ -234,7 +235,7 @@ export function MonitoringDashboard({
                 )}
               </>
             )}
-            {snapshot && tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} />}
+            {snapshot && tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} envName={envName} />}
             {snapshot && tab === "recursos" && (
               <>
                 <GaugeGrid gauges={snapshot.gauges} />

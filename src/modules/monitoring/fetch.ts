@@ -17,7 +17,7 @@ import {
   portalLogin,
   rememberSession,
 } from "@/modules/environments/portal-session";
-import { analyzeReport, type HealthProbe, type MonitoringSnapshot } from "./analysis";
+import { analyzeReport, clusterNodeFromCookie, type HealthProbe, type MonitoringSnapshot } from "./analysis";
 import { recordAndLoadTrend, type TrendResult } from "./history";
 import { notifyAlerts } from "./notify";
 import { projectDiskFull } from "./trend";
@@ -28,6 +28,8 @@ const LICENSE_PATH = "/license/api/v1/licenses";
 const HEALTH_PATH = "/healthCheck";
 /** API pública Environment v2 (Swagger em api.fluig.com): estado dos serviços de apoio. */
 const MONITORS_PATH = "/environment/api/v2/monitors?expand=sucessRate";
+/** Alternativa interna (mesmo formato { items: [{ name, status }] }) para versões sem a Environment v2. */
+const MONITORS_FALLBACK_PATH = "/monitoring/api/v1/monitors/report/";
 
 const HEALTH_TIMEOUT_MS = 8_000;
 
@@ -107,7 +109,7 @@ export async function collectReport(
   let reportJson: unknown;
   let licenseRes: SafeResponse | null = null;
   let monitorsRes: SafeResponse | null = null;
-
+  let usedCookie: string | null = null;
   try {
     // 1. Tenta a sessão em cache.
     const cachedCookie = cachedSession(cacheKey);
@@ -121,6 +123,7 @@ export async function collectReport(
       reportJson = parseJson(report);
       licenseRes = license;
       if (reportJson === undefined) forgetSession(cacheKey);
+      else usedCookie = cachedCookie;
     }
 
     // 2. Sem sessão válida: faz login e consulta de novo.
@@ -162,6 +165,15 @@ export async function collectReport(
         };
       }
       rememberSession(cacheKey, session.cookie);
+      usedCookie = session.cookie;
+    }
+    // Sem a API Environment v2: tenta o relatório de monitores do próprio /monitoring.
+    if (usedCookie && (!monitorsRes || parseJson(monitorsRes) === undefined)) {
+      const fallbackUrl = buildTargetUrl(env, MONITORS_FALLBACK_PATH);
+      if (fallbackUrl.ok) {
+        const fallback = await getWithCookie(fallbackUrl.url, usedCookie).catch(() => null);
+        if (fallback && parseJson(fallback) !== undefined) monitorsRes = fallback;
+      }
     }
   } catch (error) {
     return { ok: false, status: 502, error: friendlyNetworkError(error) };
@@ -183,6 +195,7 @@ export async function collectReport(
             : "Não foi possível consultar o estado dos serviços de apoio."
           : null,
       health,
+      clusterNode: clusterNodeFromCookie(usedCookie),
     });
     return { ok: true, snapshot, environmentName: env.name, durationMs: Date.now() - started };
   } catch {

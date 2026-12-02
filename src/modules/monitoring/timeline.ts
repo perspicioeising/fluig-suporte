@@ -3,6 +3,8 @@ import { formatBytes } from "./format";
 
 /** Períodos da linha do tempo (valor de ?periodo= não é usado: fica só no estado da tela). */
 export const TIMELINE_RANGES = [
+  { id: "6h", label: "6 h", ms: 6 * 3_600_000 },
+  { id: "12h", label: "12 h", ms: 12 * 3_600_000 },
   { id: "24h", label: "24 h", ms: 24 * 3_600_000 },
   { id: "7d", label: "7 dias", ms: 7 * 86_400_000 },
   { id: "30d", label: "30 dias", ms: 30 * 86_400_000 },
@@ -11,8 +13,19 @@ export type TimelineRange = (typeof TIMELINE_RANGES)[number]["id"];
 
 export type MetricUnit = "pct" | "bytes" | "count" | "ms";
 
-/** Uma série desenhada no gráfico. `secondary` é a linha tracejada (ex.: pico da JVM). */
-export type SeriesDef = { key: string; label: string; get: (p: TrendPoint) => number | null; secondary?: boolean };
+/**
+ * Uma série desenhada no gráfico. `secondary` é a linha tracejada (ex.: pico da JVM); `alt` é uma
+ * segunda linha sólida, em outra cor; `limit` é uma linha de limite que varia com a coleta (ex.: 90%
+ * do -Xmx) e fica fora do pico, da média e do mínimo.
+ */
+export type SeriesDef = {
+  key: string;
+  label: string;
+  get: (p: TrendPoint) => number | null;
+  secondary?: boolean;
+  alt?: boolean;
+  limit?: boolean;
+};
 
 export type MetricDef = {
   id: string;
@@ -25,6 +38,7 @@ export type MetricDef = {
 };
 
 const pct = (used: number | null, max: number | null) => (used !== null && max !== null && max > 0 ? (used / max) * 100 : null);
+const sum = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null ? a + b : null);
 const PCT_THRESHOLDS: MetricDef["thresholds"] = [
   { value: 80, tone: "warning" },
   { value: 90, tone: "danger" },
@@ -41,6 +55,17 @@ export const TIMELINE_METRICS: MetricDef[] = [
     series: [
       { key: "heap", label: "Uso na coleta", get: (p) => pct(p.heapUsed, p.heapMax) },
       { key: "heapPeak", label: "Pico da JVM", get: (p) => pct(p.heapPeak, p.heapMax), secondary: true },
+    ],
+  },
+  {
+    id: "jvm",
+    title: "Memória da JVM (heap + non-heap)",
+    unit: "bytes",
+    hint: "Heap inteiro somado às áreas fora do heap (metaspace, code cache). A linha vermelha é 90% do heap máximo (-Xmx): a soma encostando nela por muito tempo indica falta de memória.",
+    series: [
+      { key: "jvm", label: "Heap + non-heap", get: (p) => sum(p.jvmHeapUsed, p.nonHeapUsed) },
+      { key: "nonHeap", label: "Non-heap", get: (p) => p.nonHeapUsed ?? null, alt: true },
+      { key: "jvmLimit", label: "90% do -Xmx", get: (p) => (p.jvmHeapMax ? p.jvmHeapMax * 0.9 : null), limit: true },
     ],
   },
   {
@@ -127,6 +152,71 @@ export function pointsInRange(points: TrendPoint[], range: TimelineRange): Trend
   const ms = TIMELINE_RANGES.find((r) => r.id === range)?.ms ?? TIMELINE_RANGES[0].ms;
   const end = points[points.length - 1].at;
   return points.filter((p) => p.at >= end - ms);
+}
+
+/** Nós do cluster vistos no histórico (sufixo do JSESSIONID), em ordem alfabética. */
+export function clusterNodes(points: TrendPoint[]): string[] {
+  const set = new Set<string>();
+  for (const p of points) if (p.clusterNode) set.add(p.clusterNode);
+  return [...set].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+}
+
+/** Só as coletas atendidas por um nó; `null` = todos. */
+export function filterByNode(points: TrendPoint[], node: string | null): TrendPoint[] {
+  return node ? points.filter((p) => p.clusterNode === node) : points;
+}
+
+/** Colunas da exportação, com nome em pt-BR e o valor bruto (bytes, ms, contagens). */
+const EXPORT_COLUMNS: { header: string; get: (p: TrendPoint) => string | number | null | undefined }[] = [
+  { header: "coletado_em", get: (p) => new Date(p.at).toISOString() },
+  { header: "situacao", get: (p) => p.status },
+  { header: "no_cluster", get: (p) => p.clusterNode },
+  { header: "old_gen_usado_bytes", get: (p) => p.heapUsed },
+  { header: "old_gen_max_bytes", get: (p) => p.heapMax },
+  { header: "old_gen_pico_bytes", get: (p) => p.heapPeak },
+  { header: "heap_usado_bytes", get: (p) => p.jvmHeapUsed },
+  { header: "non_heap_usado_bytes", get: (p) => p.nonHeapUsed },
+  { header: "heap_max_xmx_bytes", get: (p) => p.jvmHeapMax },
+  { header: "metaspace_usado_bytes", get: (p) => p.metaspaceUsed },
+  { header: "metaspace_max_bytes", get: (p) => p.metaspaceMax },
+  { header: "memoria_servidor_usada_bytes", get: (p) => p.memoryUsed },
+  { header: "memoria_servidor_total_bytes", get: (p) => p.memoryTotal },
+  { header: "disco_usado_bytes", get: (p) => p.diskUsed },
+  { header: "disco_total_bytes", get: (p) => p.diskTotal },
+  { header: "logs_bytes", get: (p) => p.logSize },
+  { header: "usuarios_conectados", get: (p) => p.users },
+  { header: "threads", get: (p) => p.threads },
+  { header: "threads_pico", get: (p) => p.threadsPeak },
+  { header: "healthcheck_ms", get: (p) => p.healthMs },
+  { header: "alertas", get: (p) => p.alerts },
+  { header: "servicos_em_falha", get: (p) => p.servicesFailing },
+];
+
+/** CSV (separador ";" e BOM para o Excel em pt-BR abrir com acentos e colunas certas). */
+export function timelineCsv(points: TrendPoint[]): string {
+  const cell = (v: string | number | null | undefined) => {
+    if (v === null || v === undefined) return "";
+    const s = String(v);
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [EXPORT_COLUMNS.map((c) => c.header).join(";")];
+  for (const p of points) lines.push(EXPORT_COLUMNS.map((c) => cell(c.get(p))).join(";"));
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
+}
+
+/** JSON com as mesmas colunas do CSV. */
+export function timelineJson(points: TrendPoint[], meta: { environment: string; node: string | null; range: string }): string {
+  return JSON.stringify(
+    {
+      ambiente: meta.environment,
+      no_cluster: meta.node ?? "todos",
+      periodo: meta.range,
+      exportado_em: new Date().toISOString(),
+      coletas: points.map((p) => Object.fromEntries(EXPORT_COLUMNS.map((c) => [c.header, c.get(p) ?? null]))),
+    },
+    null,
+    2,
+  );
 }
 
 export type SeriesValue = { at: number; value: number };

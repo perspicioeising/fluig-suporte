@@ -13,7 +13,16 @@ const IH = H - PAD.top - PAD.bottom;
 const dateTime = (at: number) =>
   new Date(at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export type ChartSeries = { key: string; label: string; secondary?: boolean; values: SeriesValue[] };
+export type ChartSeries = { key: string; label: string; secondary?: boolean; alt?: boolean; limit?: boolean; values: SeriesValue[] };
+
+/** Cor e traço de cada tipo de série (principal, alternativa, pico tracejado, limite). */
+function strokeOf(s: ChartSeries) {
+  if (s.limit) return { line: "stroke-danger/70", dot: "fill-danger", width: 1.25, dash: "6 4" };
+  if (s.secondary) return { line: "stroke-muted", dot: "fill-muted", width: 1.25, dash: "4 3" };
+  if (s.alt) return { line: "stroke-brand", dot: "fill-brand", width: 1.5, dash: undefined };
+  return { line: "stroke-accent", dot: "fill-accent", width: 1.75, dash: undefined };
+}
+const isMain = (s: ChartSeries) => !s.secondary && !s.alt && !s.limit;
 
 /**
  * Gráfico de linha do tempo (estilo Grafana): eixo de horário, linhas de referência, marcador do
@@ -43,7 +52,7 @@ export function TimelineChart({
   const y = (v: number) => PAD.top + IH - ((v - y0) / (y1 - y0 || 1)) * IH;
 
   // Horários de referência: todas as coletas da série principal (para o cursor "grudar" nelas).
-  const main = series.find((s) => !s.secondary) ?? series[0];
+  const main = series.find(isMain) ?? series[0];
   const stops = main?.values ?? [];
   const active = hover !== null ? stops[hover] : null;
 
@@ -119,9 +128,10 @@ export function TimelineChart({
         {series.map((s) =>
           splitOnGaps(s.values).map((seg, i) => {
             const d = seg.map((v, j) => `${j === 0 ? "M" : "L"}${x(v.at).toFixed(1)},${y(v.value).toFixed(1)}`).join(" ");
+            const st = strokeOf(s);
             return (
               <g key={`${s.key}-${i}`}>
-                {!s.secondary && seg.length > 1 && (
+                {isMain(s) && seg.length > 1 && (
                   <path
                     d={`${d} L${x(seg[seg.length - 1].at).toFixed(1)},${PAD.top + IH} L${x(seg[0].at).toFixed(1)},${PAD.top + IH} Z`}
                     className="fill-accent/10"
@@ -130,14 +140,14 @@ export function TimelineChart({
                 <path
                   d={d}
                   fill="none"
-                  className={s.secondary ? "stroke-muted" : "stroke-accent"}
-                  strokeWidth={s.secondary ? 1.25 : 1.75}
-                  strokeDasharray={s.secondary ? "4 3" : undefined}
+                  className={st.line}
+                  strokeWidth={st.width}
+                  strokeDasharray={st.dash}
                   strokeLinejoin="round"
                   vectorEffect="non-scaling-stroke"
                 />
                 {/* coleta isolada: um ponto, senão não aparece */}
-                {seg.length === 1 && <circle cx={x(seg[0].at)} cy={y(seg[0].value)} r={2.5} className={s.secondary ? "fill-muted" : "fill-accent"} />}
+                {seg.length === 1 && <circle cx={x(seg[0].at)} cy={y(seg[0].value)} r={2.5} className={st.dot} />}
               </g>
             );
           }),
@@ -155,7 +165,7 @@ export function TimelineChart({
             {series.map((s) => {
               const v = valueAt(s, active.at);
               return v === undefined ? null : (
-                <circle key={s.key} cx={x(active.at)} cy={y(v)} r={3} className={s.secondary ? "fill-muted" : "fill-accent"} />
+                <circle key={s.key} cx={x(active.at)} cy={y(v)} r={3} className={strokeOf(s).dot} />
               );
             })}
           </g>

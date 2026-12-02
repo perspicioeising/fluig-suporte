@@ -133,6 +133,8 @@ export type ReportExtras = {
   /** Motivo de a licença não ter sido lida (ex.: sem permissão). */
   licenseError?: string | null;
   health?: HealthProbe | null;
+  /** Nó do cluster que atendeu a coleta (sufixo do JSESSIONID), quando há. */
+  clusterNode?: string | null;
 };
 
 export type MonitoringSnapshot = {
@@ -141,6 +143,10 @@ export type MonitoringSnapshot = {
   status: MonitoringStatus;
   alerts: MonitoringAlert[];
   gauges: Gauge[];
+  /** Memória da JVM em uso: heap inteiro e áreas fora do heap (metaspace, code cache...). */
+  jvm: { heapUsed: number | null; nonHeapUsed: number | null };
+  /** Nó do cluster que atendeu a coleta (sufixo do JSESSIONID). Null em ambiente sem cluster. */
+  clusterNode: string | null;
   connectedUsers: number | null;
   runtime: { startedAt: number | null; uptimeMs: number | null; systemUptimeSec: number | null };
   threads: { count: number | null; peak: number | null; daemon: number | null; totalStarted: number | null };
@@ -173,6 +179,21 @@ export type MonitoringSnapshot = {
   services: ServiceMonitor[];
   servicesError: string | null;
 };
+
+/**
+ * Nó do cluster a partir do cabeçalho Cookie da sessão: o WildFly acrescenta o jvmRoute ao
+ * JSESSIONID ("abc123.node1"). Sem sufixo (instância única) devolve null.
+ */
+export function clusterNodeFromCookie(cookie: string | null | undefined): string | null {
+  const m = /(?:^|;\s*)JSESSIONID=([^;]+)/i.exec(cookie ?? "");
+  if (!m) return null;
+  const value = m[1].trim();
+  const dot = value.indexOf(".");
+  if (dot < 0) return null;
+  const node = value.slice(dot + 1).trim();
+  // Só caracteres seguros: o valor vai para a tela e para o banco.
+  return /^[\w.-]{1,64}$/.test(node) ? node : null;
+}
 
 /* ------------------------------ leitura tolerante ------------------------------ */
 
@@ -493,6 +514,8 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
     status,
     alerts,
     gauges,
+    jvm: { heapUsed: num(memory["heap-memory-usage"]), nonHeapUsed: num(memory["non-heap-memory-usage"]) },
+    clusterNode: extras.clusterNode ?? null,
     connectedUsers,
     runtime: { startedAt: num(runtime.startTime), uptimeMs, systemUptimeSec: num(osInfo["system-uptime"]) },
     threads: {
@@ -545,7 +568,7 @@ export function buildMonitoringSummary(snapshot: MonitoringSnapshot, environment
   const when = new Date(s.collectedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
   L.push(`# Monitoramento — ${environmentName}`);
-  L.push(`Coletado em ${when}. Situação geral: **${statusLabel}**.`);
+  L.push(`Coletado em ${when}${s.clusterNode ? ` (nó ${s.clusterNode})` : ""}. Situação geral: **${statusLabel}**.`);
 
   if (s.alerts.length > 0) {
     L.push("\n## Alertas");
@@ -561,6 +584,7 @@ export function buildMonitoringSummary(snapshot: MonitoringSnapshot, environment
     L.push(`- **Threads:** ${formatInt(s.threads.count)}${s.threads.peak !== null ? ` (pico ${formatInt(s.threads.peak)})` : ""}`);
   }
   for (const g of s.gauges) L.push(`- **${g.label}:** ${formatBytes(g.used)} de ${formatBytes(g.max)} (${formatPct(g.pct)})`);
+  if (s.jvm.nonHeapUsed !== null) L.push(`- **Non-heap da JVM:** ${formatBytes(s.jvm.nonHeapUsed)}`);
   if (s.os.logSize !== null) L.push(`- **Diretório de logs:** ${formatBytes(s.os.logSize)}`);
 
   if (s.database.name) {

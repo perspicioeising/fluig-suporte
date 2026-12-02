@@ -401,7 +401,20 @@ export function ServerInfoPanel({ snapshot }: { snapshot: MonitoringSnapshot }) 
         <Row label="Diretório de logs" value={bytes(os.logSize)} />
         <Row label="Diretório temporário" value={bytes(os.tempSize)} />
         <Row label="Heap máximo (JVM)" value={bytes(os.heapMax)} />
+        <Row
+          label="Heap / non-heap em uso"
+          value={
+            snapshot.jvm.heapUsed !== null || snapshot.jvm.nonHeapUsed !== null
+              ? `${bytes(snapshot.jvm.heapUsed) ?? "—"} / ${bytes(snapshot.jvm.nonHeapUsed) ?? "—"}`
+              : null
+          }
+        />
+        <Row
+          label="Fluig iniciado em"
+          value={runtime.startedAt !== null ? new Date(runtime.startedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null}
+        />
         <Row label="Serviço ativo há" value={runtime.uptimeMs !== null ? formatUptime(runtime.uptimeMs) : null} />
+        <Row label="Nó do cluster (desta coleta)" value={snapshot.clusterNode ?? "instância única ou não informado"} />
         <Row label="Servidor ligado há" value={runtime.systemUptimeSec !== null ? formatUptime(runtime.systemUptimeSec * 1000) : null} />
       </dl>
     </Panel>

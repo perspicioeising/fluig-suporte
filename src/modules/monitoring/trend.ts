@@ -21,6 +21,12 @@ export type TrendPoint = {
   metaspaceMax: number | null;
   threadsPeak: number | null;
   healthMs: number | null;
+  /** Migration 20261209000018 (ausentes/null em coletas antigas ou sem a migration). */
+  jvmHeapUsed?: number | null;
+  nonHeapUsed?: number | null;
+  /** JVM inteira: heap máximo (-Xmx) do relatório, para comparar com heap + non-heap. */
+  jvmHeapMax?: number | null;
+  clusterNode?: string | null;
 };
 
 export type DiskProjection =
@@ -53,6 +59,10 @@ export function pointFromSnapshot(s: MonitoringSnapshot): TrendPoint {
     metaspaceMax: meta?.max ?? null,
     threadsPeak: s.threads.peak,
     healthMs: s.health ? Math.round(s.health.durationMs) : null,
+    jvmHeapUsed: s.jvm.heapUsed,
+    nonHeapUsed: s.jvm.nonHeapUsed,
+    jvmHeapMax: s.os.heapMax,
+    clusterNode: s.clusterNode,
   };
 }
 
