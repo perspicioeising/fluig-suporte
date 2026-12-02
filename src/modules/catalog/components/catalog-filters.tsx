@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TOPICS } from "../topics";
-import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS, type CatalogSearch } from "../types";
+import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS, LAST_SEARCH_KEY, catalogHref, type CatalogSearch } from "../types";
 
 const selectClass = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const DEBOUNCE_MS = 250;
@@ -16,13 +16,16 @@ type Values = {
   group: string;
 };
 
-function toHref(v: Values) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(v)) {
-    if (value.trim()) params.set(key, value.trim());
+/** Filtros mudaram: volta para a página 1, mantendo a quantidade por página. */
+const toHref = (v: Values, por: number | undefined) => catalogHref({ ...v, por });
+
+/** Guarda a busca atual (filtros, página e quantidade) para o "voltar" do detalhe. */
+function rememberSearch(href: string) {
+  try {
+    sessionStorage.setItem(LAST_SEARCH_KEY, href);
+  } catch {
+    /* sem storage: o voltar abre o catálogo sem filtros */
   }
-  const qs = params.toString();
-  return qs ? `/catalogo?${qs}` : "/catalogo";
 }
 
 /**
@@ -53,10 +56,16 @@ export function CatalogFilters({
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  // A busca que está na tela (vinda da URL, inclusive a página) é a que o detalhe deve restaurar.
+  const currentHref = catalogHref(search);
+  useEffect(() => {
+    rememberSearch(currentHref);
+  }, [currentHref]);
+
   function navigate(next: Values, immediate: boolean) {
     setValues(next);
     if (timer.current) clearTimeout(timer.current);
-    const go = () => startTransition(() => router.replace(toHref(next), { scroll: false }));
+    const go = () => startTransition(() => router.replace(toHref(next, search.por), { scroll: false }));
     if (immediate) go();
     else timer.current = setTimeout(go, DEBOUNCE_MS);
   }

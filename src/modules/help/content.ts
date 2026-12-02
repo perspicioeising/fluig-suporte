@@ -103,7 +103,7 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 
 ### Ambiente selecionado (cabeçalho)
 
-O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools, API Tester, testes do Catálogo, Construtor e SOAP. O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). Cada tela mostra o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
+O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools, API Tester, testes do Catálogo, Construtor e SOAP. O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). O Monitoramento usa direto o ambiente do cabeçalho; as demais telas mostram o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
 
 ### Credenciais por tipo
 
@@ -586,6 +586,7 @@ No SOAP, o histórico guarda o envelope **com os marcadores** ‵{{ENV_USERNAME}
 Em **Ambientes** você cria e edita os ambientes (veja [Ambientes e credenciais](#ambientes-credenciais)).
 
 - **Novo ambiente:** nome, URL base, autenticação, "ativo" e "permitir métodos que alteram dados".
+- **Ativar e desativar:** a chave na coluna **Situação** da lista liga ou desliga o ambiente na hora, sem abrir a edição. Ambiente inativo não executa chamadas e fica fora da coleta agendada; o cadastro e as credenciais continuam guardados. A troca fica na auditoria.
 - **Editar ambiente:** altera esses campos. Mudar o tipo de autenticação apaga as credenciais.
 - **Credenciais:** cadastre, substitua ou remova. Os valores nunca são exibidos.
 - **Excluir ambiente:** remove o ambiente; requisições salvas que o usavam continuam existindo, sem ambiente associado.

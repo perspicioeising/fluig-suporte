@@ -181,6 +181,46 @@ export async function updateEnvironment(
   return { ok: true, message: "Ambiente atualizado." };
 }
 
+/**
+ * Ativa ou desativa um ambiente direto da lista (sem abrir a edição). Inativo não executa
+ * chamadas, sai do seletor como opção de trabalho e da coleta agendada. Só owner/admin.
+ */
+export async function setEnvironmentActive(environmentId: string, active: boolean): Promise<EnvFormState> {
+  const id = z.uuid().safeParse(environmentId);
+  if (!id.success || typeof active !== "boolean") return { message: "Ambiente inválido." };
+
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("fluig_environments")
+    .select("id, workspace_id, name, is_active")
+    .eq("id", id.data)
+    .maybeSingle();
+  if (!current) return { message: "Ambiente não encontrado." };
+
+  const { data: allowed } = await supabase.rpc("has_workspace_role", {
+    ws: current.workspace_id,
+    allowed_roles: [...ADMIN_ROLES],
+  });
+  if (!allowed) return NO_PERMISSION;
+  const uid = await actorId();
+  const limited = await writeLimited(uid);
+  if (limited) return limited;
+  if (current.is_active === active) return { ok: true, message: active ? "Ambiente já está ativo." : "Ambiente já está inativo." };
+
+  const { error } = await supabase.from("fluig_environments").update({ is_active: active }).eq("id", id.data);
+  if (error) return { message: "Não foi possível alterar a situação do ambiente." };
+
+  await audit({
+    workspaceId: current.workspace_id,
+    userId: uid,
+    environmentId: id.data,
+    action: "environment.update",
+    detail: { name: current.name, is_active: active },
+  });
+  revalidatePath("/ambientes");
+  return { ok: true, message: active ? `"${current.name}" ativado.` : `"${current.name}" desativado.` };
+}
+
 export async function saveCredentials(
   _state: EnvFormState,
   formData: FormData,

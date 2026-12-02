@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check, LoaderCircle } from "lucide-react";
+import { CalendarClock, Check, LoaderCircle } from "lucide-react";
 import { getMonitoringInterval, setMonitoringInterval, type IntervalState } from "../actions";
 import { MONITORING_INTERVALS } from "../schedule";
-import { inlineField, inlineSelect } from "./field-styles";
+import { ghostField, ghostSelect } from "./field-styles";
 
-const LABEL: Record<number, string> = { 15: "15 min", 30: "30 min", 60: "1 hora" };
+const LABEL: Record<number, string> = { 15: "Coleta: 15 min", 30: "Coleta: 30 min", 60: "Coleta: 1 hora" };
 
 /**
  * Intervalo da coleta agendada (servidor, mesmo com a tela fechada) do ambiente. Diferente da
@@ -31,27 +31,31 @@ export function ScheduleSelect({ environmentId }: { environmentId: string }) {
   const current = state.envId === environmentId ? state.value : null;
   if (current && !current.available) {
     return (
-      <span className={inlineField} title={current.reason}>
-        Coleta agendada <span className="text-sm font-medium text-foreground">1 hora</span>
+      <span className={ghostField} title={`Coleta agendada pelo servidor. ${current.reason}`}>
+        <CalendarClock className="size-3.5" aria-hidden />
+        <span className="text-xs text-foreground/90">Coleta: 1 hora</span>
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1">
       <label
-        className={inlineField}
+        className={ghostField}
         title={
           current && !current.canEdit
-            ? "Só owner ou admin do workspace alteram o intervalo."
-            : "Coleta feita pelo servidor, mesmo com a tela fechada. Alimenta a Linha do tempo e os avisos."
+            ? "Coleta agendada pelo servidor (mesmo com a tela fechada). Só owner ou admin alteram o intervalo."
+            : "Coleta agendada pelo servidor, mesmo com a tela fechada. Alimenta a Linha do tempo e os avisos."
         }
       >
-        <span className="inline-flex items-center gap-1">
-          Coleta agendada
-          {pending && <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />}
-          {saved && <Check className="size-3 text-success" aria-label="Salvo" />}
-        </span>
+        {pending ? (
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : saved ? (
+          <Check className="size-3.5 text-success" aria-label="Salvo" />
+        ) : (
+          <CalendarClock className="size-3.5" aria-hidden />
+        )}
+        <span className="sr-only">Coleta agendada</span>
         <select
           value={current?.minutes ?? 60}
           disabled={!current || !current.canEdit || pending}
@@ -68,7 +72,7 @@ export function ScheduleSelect({ environmentId }: { environmentId: string }) {
               } else setError(res.error ?? "Não foi possível salvar.");
             });
           }}
-          className={inlineSelect}
+          className={ghostSelect}
         >
           {MONITORING_INTERVALS.map((m) => (
             <option key={m} value={m}>{LABEL[m]}</option>

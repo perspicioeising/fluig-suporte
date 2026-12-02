@@ -37,15 +37,16 @@ async function hasTranslations(supabase: Awaited<ReturnType<typeof createClient>
   return translationsAvailable;
 }
 
-export async function searchEntries({ q, kind, method, topic, group, page }: CatalogSearch) {
+export async function searchEntries({ q, kind, method, topic, group, page, por }: CatalogSearch) {
   const supabase = await createClient();
   const pt = await hasTranslations(supabase);
+  const size = por ?? PAGE_SIZE;
 
   let query = supabase
     .from("catalog_entries")
     .select(pt ? `${ENTRY_COLUMNS}, summary_pt` : ENTRY_COLUMNS, { count: "exact" })
     .order("name", { ascending: true })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    .range((page - 1) * size, page * size - 1);
 
   if (kind) query = query.eq("kind", kind);
   if (method) query = query.eq("http_method", method);

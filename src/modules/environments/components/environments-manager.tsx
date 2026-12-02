@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { KeyRound, Lock, Plus, Search, ServerCog, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { setEnvironmentActive } from "../actions";
 import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
 import { CreateEnvironmentForm, CredentialsForm, DeleteEnvironment, EnvironmentEditForm, PortalAccessForm } from "./environment-forms";
 
@@ -28,6 +30,55 @@ const host = (url: string) => {
 const SHORT_AUTH: Record<AuthType, string> = { none: "Nenhuma", basic: "Basic", bearer: "Bearer", header: "Header", oauth1: "OAuth 1.0a" };
 
 /**
+ * Chave liga/desliga da situação do ambiente, direto na lista. Atualiza na hora (otimista) e volta
+ * ao valor anterior se o servidor recusar. O clique não abre o painel de edição da linha.
+ */
+function ActiveToggle({ id, name, active, onError }: { id: string; name: string; active: boolean; onError: (m: string | null) => void }) {
+  const router = useRouter();
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const [pending, start] = useTransition();
+  // A escolha vale até a lista recarregada trazer o valor novo; aí o valor do servidor volta a mandar.
+  const [seen, setSeen] = useState(active);
+  if (seen !== active) {
+    setSeen(active);
+    setOptimistic(null);
+  }
+  const on = optimistic ?? active;
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={`${on ? "Desativar" : "Ativar"} o ambiente ${name}`}
+      title={on ? "Ativo: clique para desativar" : "Inativo: clique para ativar"}
+      disabled={pending}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        const next = !on;
+        setOptimistic(next);
+        onError(null);
+        start(async () => {
+          const res = await setEnvironmentActive(id, next);
+          if (!res?.ok) {
+            setOptimistic(null);
+            onError(res?.message ?? "Não foi possível alterar a situação do ambiente.");
+            return;
+          }
+          router.refresh();
+        });
+      }}
+      className="inline-flex items-center gap-2 rounded-full py-0.5 pr-0.5 pl-2 text-xs transition-colors hover:bg-surface-2 disabled:opacity-60"
+    >
+      <span className={on ? "text-success" : "text-muted"}>{on ? "Ativo" : "Inativo"}</span>
+      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-success" : "bg-muted/40")} aria-hidden>
+        <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", on ? "left-[1.125rem]" : "left-0.5")} />
+      </span>
+    </button>
+  );
+}
+
+/**
  * Lista de ambientes pensada para muitos cadastros: busca por nome ou endereço, filtros por
  * autenticação e situação, tabela compacta e edição num painel lateral (sem perder a lista de vista).
  */
@@ -45,6 +96,9 @@ export function EnvironmentsManager({
   const [auth, setAuth] = useState<AuthType | "todas">("todas");
   const [status, setStatus] = useState<StatusFilter>("todos");
   const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  // Só owner/admin do cliente ativam/desativam (analista TOTVS em leitura vê só a situação).
+  const manageable = useMemo(() => new Set(adminWorkspaces.map((w) => w.id)), [adminWorkspaces]);
 
   const close = useCallback(() => setDrawer(null), []);
 
@@ -132,6 +186,15 @@ export function EnvironmentsManager({
         )}
       </div>
 
+      {toggleError && (
+        <p role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+          {toggleError}
+          <button type="button" onClick={() => setToggleError(null)} aria-label="Fechar aviso" className="rounded p-0.5 hover:bg-danger/10">
+            <X className="size-4" aria-hidden />
+          </button>
+        </p>
+      )}
+
       {environments.length === 0 ? (
         <div className="rounded-xl bg-surface p-10 text-center shadow-sm">
           <ServerCog className="mx-auto size-8 text-muted" aria-hidden />
@@ -190,10 +253,14 @@ export function EnvironmentsManager({
                       {e.allow_write_methods ? "Leitura e escrita" : (<span className="inline-flex items-center gap-1.5"><Lock className="size-3.5" aria-hidden />Somente leitura</span>)}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <span className={cn("inline-flex items-center gap-1.5 text-xs", e.is_active ? "text-success" : "text-muted")}>
-                        <span className={cn("size-2 rounded-full", e.is_active ? "bg-success" : "bg-muted/50")} aria-hidden />
-                        {e.is_active ? "Ativo" : "Inativo"}
-                      </span>
+                      {e.workspace_id && manageable.has(e.workspace_id) ? (
+                        <ActiveToggle id={e.id} name={e.name} active={e.is_active} onError={setToggleError} />
+                      ) : (
+                        <span className={cn("inline-flex items-center gap-1.5 text-xs", e.is_active ? "text-success" : "text-muted")}>
+                          <span className={cn("size-2 rounded-full", e.is_active ? "bg-success" : "bg-muted/50")} aria-hidden />
+                          {e.is_active ? "Ativo" : "Inativo"}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

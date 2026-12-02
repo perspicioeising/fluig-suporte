@@ -1,15 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Code2, Database, LoaderCircle, Play, Plus, Trash2 } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
 import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 import { datasetFields, runDataset, searchDatasets, type DatasetInfo, type DatasetOutcome } from "../actions";
 import { CONSTRAINT_TYPES, datasetSnippet, toCsv } from "../dataset";
+import { loadDevtools, saveDevtools } from "../persistence";
 
 const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none";
 type Constraint = { field: string; initial: string; final: string; type: (typeof CONSTRAINT_TYPES)[number] };
+type SavedDataset = {
+  datasetId: string;
+  available: { name: string; type: string | null }[];
+  selected: string[];
+  constraints: Constraint[];
+  orderBy: string;
+  limit: number;
+  outcome: DatasetOutcome | null;
+};
 
 /** Testador de dataset: escolhe o dataset, marca campos, monta filtros e vê o resultado em tabela. */
 export function DatasetView({ environmentId }: { environmentId: string }) {
@@ -24,6 +34,31 @@ export function DatasetView({ environmentId }: { environmentId: string }) {
   const [fieldsError, setFieldsError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [loadingFields, startFields] = useTransition();
+  const restored = useRef(false);
+
+  // Volta a última consulta deste ambiente nesta aba do navegador (ao trocar de aba ou de tela).
+  // Lido depois da montagem (o servidor não tem sessionStorage), num callback para não encadear renders.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      restored.current = true;
+      const saved = loadDevtools<SavedDataset>("dataset", environmentId);
+      if (!saved) return;
+      setDatasetId(saved.datasetId ?? "");
+      setAvailable(saved.available ?? []);
+      setSelected(saved.selected ?? []);
+      setConstraints(saved.constraints ?? []);
+      setOrderBy(saved.orderBy ?? "");
+      setLimit(saved.limit ?? 100);
+      setOutcome(saved.outcome ?? null);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [environmentId]);
+
+  // Guarda a consulta e o resultado (roda depois da restauração, declarada antes).
+  useEffect(() => {
+    if (!restored.current || (!datasetId && !outcome)) return;
+    saveDevtools("dataset", environmentId, { datasetId, available, selected, constraints, orderBy, limit, outcome } satisfies SavedDataset);
+  }, [environmentId, datasetId, available, selected, constraints, orderBy, limit, outcome]);
 
   // Sugestões de dataset ao digitar (debounce).
   useEffect(() => {

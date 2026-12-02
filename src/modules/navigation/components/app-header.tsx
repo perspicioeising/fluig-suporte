@@ -11,10 +11,13 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 import { NotificationsBell } from "@/modules/notifications/components/notifications-bell";
 import { EnvironmentSwitcher } from "@/modules/environments/components/environment-switcher";
+import { useCatalogBackHref } from "@/modules/catalog/components/catalog-back-link";
 
 /** Título da página atual, com "migalha" para subpáginas (ex.: Catálogo › Detalhe). */
 function PageTitle() {
   const pathname = usePathname();
+  // Voltar do detalhe da API para o catálogo com os filtros que estavam aplicados.
+  const catalogBack = useCatalogBackHref();
   const item = NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
   if (!item) return null;
   const isChild = pathname !== item.href;
@@ -23,7 +26,7 @@ function PageTitle() {
     <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-sm">
       {isChild ? (
         <>
-          <Link href={item.href} className="truncate text-muted transition-colors hover:text-foreground">
+          <Link href={item.href === "/catalogo" ? catalogBack : item.href} className="truncate text-muted transition-colors hover:text-foreground">
             {item.label}
           </Link>
           <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />

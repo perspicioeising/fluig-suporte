@@ -1,23 +1,15 @@
 import Link from "next/link";
 import { searchEntries } from "../queries";
-import { PAGE_SIZE, type CatalogSearch } from "../types";
+import { PAGE_SIZE, catalogHref, type CatalogSearch } from "../types";
 import { KindBadge, MethodBadge } from "./kind-badge";
+import { PageSizeSelect } from "./page-size-select";
 
-function pageHref(search: CatalogSearch, page: number) {
-  const params = new URLSearchParams();
-  if (search.q) params.set("q", search.q);
-  if (search.kind) params.set("kind", search.kind);
-  if (search.method) params.set("method", search.method);
-  if (search.topic) params.set("topic", search.topic);
-  if (search.group) params.set("group", search.group);
-  if (page > 1) params.set("page", String(page));
-  const qs = params.toString();
-  return qs ? `/catalogo?${qs}` : "/catalogo";
-}
+const pageHref = (search: CatalogSearch, page: number) => catalogHref({ ...search, page });
 
 export async function CatalogResults({ search }: { search: CatalogSearch }) {
   const { entries, total } = await searchEntries(search);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const size = search.por ?? PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(total / size));
 
   if (entries.length === 0) {
     const filtered = Boolean(search.q || search.kind || search.method || search.topic || search.group);
@@ -32,9 +24,12 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted" role="status">
-        {total} {total === 1 ? "entrada" : "entradas"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted" role="status">
+          {total} {total === 1 ? "entrada" : "entradas"}
+        </p>
+        <PageSizeSelect value={size} />
+      </div>
 
       <ul className="divide-y divide-border/60 rounded-xl bg-surface shadow-sm">
         {entries.map((entry) => (

@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Database, FileSearch, LoaderCircle, Search } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { inspectRequest, type RequestOutcome } from "../actions";
+import { loadDevtools, saveDevtools } from "../persistence";
+
+type SavedRequest = { number: string; outcome: RequestOutcome | null };
 import { DatasetView } from "./dataset-view";
 import { RequestView } from "./request-view";
 import type { InspectorTab } from "../tabs";
@@ -42,6 +45,7 @@ export function Inspector({
   const [number, setNumber] = useState(initialRequest ?? "");
   const [outcome, setOutcome] = useState<RequestOutcome | null>(null);
   const [pending, start] = useTransition();
+  const restored = useRef(false);
 
   const inspect = useCallback(
     (n: string, env: string) => {
@@ -52,10 +56,39 @@ export function Inspector({
     [],
   );
 
-  // Link compartilhado com ?n= abre a solicitação direto.
+  // Link compartilhado com ?n= abre a solicitação direto. Sem ele, volta a última consulta desta
+  // aba do navegador (ao trocar de aba ou de tela e voltar, a solicitação continua na tela).
   useEffect(() => {
-    if (initialRequest && initialTab === "solicitacao") inspect(initialRequest, envId);
+    // Lido depois da montagem (o servidor não tem sessionStorage nem a URL atual), num callback
+    // para não encadear renders. A visão escolhida fica na URL (?ver=); ao voltar para a aba
+    // DevTools sem recarregar a página, a URL atual vale mais que a do primeiro carregamento.
+    const t = setTimeout(() => {
+      restored.current = true;
+      const url = new URL(window.location.href);
+      const ver = url.searchParams.get("ver");
+      const view = ver === "solicitacao" || ver === "dataset" ? ver : initialTab;
+      if (view !== initialTab) setTab(view);
+      const requested = url.searchParams.get("n") ?? initialRequest ?? "";
+      const saved = loadDevtools<SavedRequest>("solicitacao", envId);
+      // Mesma solicitação já consultada nesta aba: mostra o que estava na tela, sem nova chamada.
+      if (saved?.number && (!requested || saved.number === requested)) {
+        setNumber(saved.number);
+        setOutcome(saved.outcome);
+        return;
+      }
+      if (requested && view === "solicitacao") {
+        setNumber(requested);
+        inspect(requested, envId);
+      }
+    }, 0);
+    return () => clearTimeout(t);
   }, [initialRequest, initialTab, envId, inspect]);
+
+  // Guarda a consulta atual. Só depois da restauração, para não sobrescrever o que estava salvo.
+  useEffect(() => {
+    if (!restored.current) return;
+    if (number || outcome) saveDevtools("solicitacao", envId, { number, outcome } satisfies SavedRequest);
+  }, [number, outcome, envId]);
 
   const tabs: TabItem<InspectorTab>[] = [
     { id: "solicitacao", label: "Solicitação", icon: FileSearch },

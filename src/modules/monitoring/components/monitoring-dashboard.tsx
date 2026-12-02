@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Server } from "lucide-react";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Server, Timer } from "lucide-react";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -16,7 +15,7 @@ import { ServicesPanel } from "./services-panel";
 import { TrendPanel } from "./trend-panel";
 import { TimelinePanel } from "./timeline-panel";
 import { ScheduleSelect } from "./schedule-select";
-import { inlineField, inlineSelect } from "./field-styles";
+import { ghostField, ghostSelect } from "./field-styles";
 import type { TrendResult } from "../history";
 import {
   AttentionPanel,
@@ -43,10 +42,10 @@ type Point = { users: number | null; oldGen: number | null; threads: number | nu
 const MAX_POINTS = 30;
 
 const AUTO_OPTIONS = [
-  { label: "Manual", seconds: 0 },
-  { label: "A cada 30 s", seconds: 30 },
-  { label: "A cada 1 min", seconds: 60 },
-  { label: "A cada 5 min", seconds: 300 },
+  { label: "Tela: manual", seconds: 0 },
+  { label: "Tela: a cada 30 s", seconds: 30 },
+  { label: "Tela: a cada 1 min", seconds: 60 },
+  { label: "Tela: a cada 5 min", seconds: 300 },
 ];
 
 
@@ -163,22 +162,23 @@ export function MonitoringDashboard({
   return (
     <div className="space-y-4">
       {/* Barra de controle */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-surface px-3 py-2.5 shadow-sm">
-        <CurrentEnvironment label="" />
+      {/* O ambiente vem do seletor do cabeçalho; aqui ficam só a situação da coleta e os controles. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {snapshot && (
           <div className="flex flex-wrap items-center gap-2">
             <HealthPill health={snapshot.health} />
             <p className="text-xs text-muted tabular-nums" aria-live="polite">
-              {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+              Coletado às {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
               {snapshot.clusterNode && <> · nó {snapshot.clusterNode}</>}
             </p>
           </div>
         )}
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className={inlineField} title="Recarrega os dados só enquanto esta tela está aberta">
-            <span>Atualizar tela</span>
-            <select value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={inlineSelect}>
+        <div className="ml-auto flex flex-wrap items-center gap-0.5">
+          <label className={ghostField} title="Atualizar a tela automaticamente (só enquanto ela está aberta)">
+            <Timer className="size-3.5" aria-hidden />
+            <span className="sr-only">Atualizar a tela</span>
+            <select value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={ghostSelect}>
               {AUTO_OPTIONS.map((o) => (
                 <option key={o.seconds} value={o.seconds}>{o.label}</option>
               ))}
@@ -191,10 +191,11 @@ export function MonitoringDashboard({
             type="button"
             onClick={() => load(envId)}
             disabled={pending || !envId}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+            title="Coletar agora"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-60"
           >
-            <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
-            {pending ? "Coletando..." : "Atualizar"}
+            <RefreshCw className={cn("size-3.5", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            {pending ? "Coletando…" : "Atualizar"}
           </button>
         </div>
       </div>

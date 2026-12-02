@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, ExternalLink, Info } from "lucide-react";
+import { ExternalLink, Info } from "lucide-react";
+import { CatalogBackLink } from "@/modules/catalog/components/catalog-back-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/ui/copy-button";
 import { parseExamples } from "@/modules/catalog/queries";
@@ -18,10 +18,7 @@ export const metadata: Metadata = { title: "Detalhe da API" };
 export default function EntryPage({ params }: PageProps<"/catalogo/[id]">) {
   return (
     <section className="space-y-6">
-      <Link href="/catalogo" className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden />
-        Catálogo
-      </Link>
+      <CatalogBackLink />
       <Suspense
         fallback={
           <div className="space-y-4">
