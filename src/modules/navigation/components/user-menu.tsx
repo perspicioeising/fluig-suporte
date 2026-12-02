@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LifeBuoy, LogOut, Settings } from "lucide-react";
+import { LifeBuoy, LogOut, Settings, Users } from "lucide-react";
 import { logout } from "@/modules/auth/actions";
 
 /** Avatar com menu: e-mail, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
@@ -49,6 +49,10 @@ export function UserMenu({ email }: { email: string }) {
           <Link role="menuitem" href="/ambientes" onClick={() => setOpen(false)} className={item}>
             <Settings className="size-4 text-muted" aria-hidden />
             Ambientes
+          </Link>
+          <Link role="menuitem" href="/clientes" onClick={() => setOpen(false)} className={item}>
+            <Users className="size-4 text-muted" aria-hidden />
+            Membros
           </Link>
           <Link role="menuitem" href="/ajuda" onClick={() => setOpen(false)} className={item}>
             <LifeBuoy className="size-4 text-muted" aria-hidden />

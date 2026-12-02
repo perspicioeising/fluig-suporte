@@ -1,14 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/**
+ * Grupo de acordeões: define se os cartões começam abertos. "Expandir/recolher todos" troca o
+ * valor e remonta o grupo (key), então cada cartão volta a obedecer ao grupo.
+ */
+const GroupContext = createContext<{ open: boolean } | null>(null);
+
+export function CollapsibleGroup({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return <GroupContext.Provider value={{ open }}>{children}</GroupContext.Provider>;
+}
+
+/** Botões "Expandir todos" e "Recolher todos" para um grupo de acordeões. */
+export function ExpandAllToggle({ onChange, className }: { onChange: (open: boolean) => void; className?: string }) {
+  const btn = "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground";
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <button type="button" onClick={() => onChange(true)} className={btn}>
+        <ChevronsUpDown className="size-3.5" aria-hidden />
+        Expandir todos
+      </button>
+      <button type="button" onClick={() => onChange(false)} className={btn}>
+        <ChevronsDownUp className="size-3.5" aria-hidden />
+        Recolher todos
+      </button>
+    </div>
+  );
+}
 
 /**
  * Cartão recolhível (acordeão) com o mesmo visual do `Panel`. O resumo (`aside`) continua visível
  * com o cartão fechado, para a situação ficar clara sem abrir. Usa <details>/<summary> nativos
  * (teclado e leitor de tela já funcionam); o estado é controlado para não reabrir sozinho a cada
- * atualização automática da tela.
+ * atualização automática da tela. Dentro de um `CollapsibleGroup`, começa como o grupo mandar.
  */
 export function CollapsiblePanel({
   title,
@@ -23,7 +50,8 @@ export function CollapsiblePanel({
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const group = useContext(GroupContext);
+  const [open, setOpen] = useState(group ? group.open : defaultOpen);
   return (
     <details
       open={open}

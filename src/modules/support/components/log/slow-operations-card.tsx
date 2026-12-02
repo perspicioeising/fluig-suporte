@@ -1,5 +1,5 @@
 import { Clock } from "lucide-react";
-import { Panel } from "@/components/ui/panel";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import type { SlowOperation } from "../../known-issues";
 import { SLOW_CHECKS, type IssueSolution } from "../../solutions-types";
@@ -27,7 +27,7 @@ export function SlowOperationsCard({
 }) {
   if (operations.length === 0) return null;
   return (
-    <Panel title={`Operações lentas (${operations.length})`} icon={Clock}>
+    <CollapsiblePanel title={`Operações lentas (${operations.length})`} icon={Clock}>
       <p className="text-xs text-muted">
         O monitor do Fluig (JSChronos) registrou operações que demoraram a executar — listamos as que passaram de 30
         segundos. Tempos altos indicam gargalo (ex.: dataset/consulta pesada, serviço externo lento).
@@ -63,6 +63,6 @@ export function SlowOperationsCard({
         </ol>
       </details>
       {solution && <SolutionLink solution={solution} />}
-    </Panel>
+    </CollapsiblePanel>
   );
 }

@@ -13,6 +13,7 @@ import { SLOW_SOLUTION_ID } from "../solutions-types";
 import { formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
 import { AvailabilityCard } from "./log/availability-card";
+import { CollapsibleGroup, ExpandAllToggle } from "@/components/ui/collapsible-panel";
 import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/events-explorer";
 import { FindingsCard } from "./log/findings-card";
 import { LEVEL_STYLE } from "./log/log-styles";
@@ -118,6 +119,14 @@ export function LogResults({
     setTab("explorador");
   }
 
+  // Visão geral em acordeões, fechados por padrão; "Expandir todos" abre o grupo inteiro.
+  const [expand, setExpand] = useState({ open: false, nonce: 0 });
+  // KPI "Reinícios"/"Problemas": vai para a Visão geral já com os cartões abertos.
+  function openOverview() {
+    setTab("geral");
+    setExpand((e) => ({ open: true, nonce: e.nonce + 1 }));
+  }
+
   const tabs: TabItem<Tab>[] = [
     { id: "geral", label: "Visão geral", icon: LayoutDashboard, count: findings.length + result.slowOperations.length || undefined },
     { id: "explorador", label: "Explorador", icon: Search, count: result.keptErrorEvents.length || undefined },
@@ -139,8 +148,8 @@ export function LogResults({
       <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
         <Kpi label="Erros" value={errorTotal} hint="Ver no explorador" icon={Bug} tone="danger" series={summary.timeline.map((b) => b.errors)} onClick={() => openExplorer("erros")} />
         <Kpi label="Avisos" value={counts.WARN} hint="Ver no explorador" icon={TriangleAlert} tone="warning" series={summary.timeline.map((b) => b.warns)} onClick={() => openExplorer("avisos")} />
-        <Kpi label="Reinícios" value={restartCount} hint={summary.availability.crashLoop ? "Possível crash loop" : "Ver disponibilidade"} icon={Power} tone="accent" onClick={() => setTab("geral")} />
-        <Kpi label="Problemas detectados" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => setTab("geral")} />
+        <Kpi label="Reinícios" value={restartCount} hint={summary.availability.crashLoop ? "Possível crash loop" : "Ver disponibilidade"} icon={Power} tone="accent" onClick={() => openOverview()} />
+        <Kpi label="Problemas detectados" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => openOverview()} />
       </div>
       {result.truncatedEvents && (
         <p className="text-xs text-muted">
@@ -153,7 +162,8 @@ export function LogResults({
 
       <div key={tab} className="space-y-4 animate-fade-in">
         {tab === "geral" && (
-          <>
+          <CollapsibleGroup key={expand.nonce} open={expand.open}>
+            <ExpandAllToggle className="-mb-2 justify-end" onChange={(open) => setExpand((e) => ({ open, nonce: e.nonce + 1 }))} />
             <AvailabilityCard result={result} />
             <FindingsCard findings={findings} solutions={solutions} />
             <UnclassifiedCard
@@ -164,7 +174,7 @@ export function LogResults({
               }}
             />
             <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
-          </>
+          </CollapsibleGroup>
         )}
         {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} />}
         {tab === "ambiente" && (

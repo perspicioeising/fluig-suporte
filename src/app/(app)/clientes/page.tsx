@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listMembers, listWorkspaces } from "@/modules/workspaces/queries";
 import { WorkspacesManager } from "@/modules/workspaces/components/workspaces-manager";
 
-export const metadata: Metadata = { title: "Clientes e equipe" };
+export const metadata: Metadata = { title: "Membros" };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

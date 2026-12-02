@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { Panel } from "@/components/ui/panel";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import type { IssueFinding } from "../../known-issues";
 import type { IssueSolution } from "../../solutions-types";
@@ -16,7 +16,7 @@ export function FindingsCard({
   solutions: Map<string, IssueSolution>;
 }) {
   return (
-    <Panel title={`Problemas conhecidos (${findings.length})`} icon={Info}>
+    <CollapsiblePanel title={`Problemas conhecidos (${findings.length})`} icon={Info}>
       {findings.length === 0 ? (
         <p className="text-sm text-muted">
           Nenhum padrão de problema conhecido foi encontrado. Isso não garante ausência de problemas; veja os grupos
@@ -67,6 +67,6 @@ export function FindingsCard({
           })}
         </ul>
       )}
-    </Panel>
+    </CollapsiblePanel>
   );
 }

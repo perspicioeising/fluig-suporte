@@ -116,6 +116,8 @@ export function WorkspacesManager({
     return workspaces.filter((w) => words.every((x) => norm(w.name).includes(x)));
   }, [workspaces, query]);
   const selected = workspaces.find((w) => w.id === selectedId) ?? null;
+  // Usuário de um cliente só: sem a lista de clientes, vai direto aos membros.
+  const singleClient = workspaces.length === 1 && !platformRole;
   const canGrantOwner = platformRole === "admin" || selected?.myRole === "owner";
 
   return (
@@ -128,8 +130,8 @@ export function WorkspacesManager({
       )}
       {platformRole === "admin" && <CreateWorkspace />}
 
-      <div className="grid gap-4 @4xl/main:grid-cols-[22rem_1fr]">
-        <section className="space-y-2">
+      <div className={cn("grid gap-4", !singleClient && "@4xl/main:grid-cols-[22rem_1fr]")}>
+        <section className={cn("space-y-2", singleClient && "hidden")}>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input

@@ -1,5 +1,5 @@
 import { Power } from "lucide-react";
-import { Panel } from "@/components/ui/panel";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import type { Restart } from "../../log-analysis";
 import type { AnalysisResult } from "../../stream-reader";
 import { formatDuration, formatLogTime } from "../../format";
@@ -14,18 +14,18 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
   const { restarts, crashLoop } = result.summary.availability;
   if (restarts.length === 0) {
     return (
-      <Panel title="Disponibilidade e reinícios" icon={Power}>
+      <CollapsiblePanel title="Disponibilidade e reinícios" icon={Power}>
         <p className="text-sm text-muted">
           Nenhum reinício do servidor foi detectado no trecho analisado (não há marcos de subida como
           &ldquo;up and running&rdquo; / WildFly started). Isso sugere que o serviço permaneceu no ar durante o período
           coberto — uma indisponibilidade percebida pode ter sido de lentidão, rede ou infraestrutura, não de queda do processo.
         </p>
-      </Panel>
+      </CollapsiblePanel>
     );
   }
 
   return (
-    <Panel title={`Disponibilidade e reinícios (${restarts.length})`} icon={Power}>
+    <CollapsiblePanel title={`Disponibilidade e reinícios (${restarts.length})`} icon={Power}>
       {crashLoop && (
         <p className="rounded-md border border-danger/40 bg-danger/10 p-2.5 text-sm text-danger">
           <strong>Instabilidade grave:</strong> vários reinícios em janela curta (possível crash loop). O serviço subiu e
@@ -66,6 +66,6 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
         Reinício &ldquo;sem parada limpa antes&rdquo; indica que o processo caiu sem shutdown ordenado (queda abrupta,
         kill, falha de infra). &ldquo;Parada registrada antes&rdquo; costuma ser restart planejado.
       </p>
-    </Panel>
+    </CollapsiblePanel>
   );
 }

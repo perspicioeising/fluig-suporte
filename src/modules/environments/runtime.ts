@@ -77,7 +77,7 @@ export async function getRunnableEnvironment(
 
 /** Mensagem padrão quando o analista TOTVS tenta uma operação que altera dados no cliente. */
 export const STAFF_READ_ONLY =
-  "Analistas TOTVS têm acesso somente leitura aos ambientes dos clientes. Para alterar, peça para ser adicionado ao cliente em Clientes e equipe.";
+  "Analistas TOTVS têm acesso somente leitura aos ambientes dos clientes. Para alterar, peça para ser adicionado ao cliente em Membros.";
 
 /**
  * Registra o acesso do analista ao ambiente do cliente, no máximo uma vez por hora por ambiente

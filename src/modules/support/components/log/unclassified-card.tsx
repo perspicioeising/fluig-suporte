@@ -1,5 +1,5 @@
 import { HelpCircle } from "lucide-react";
-import { Panel } from "@/components/ui/panel";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import { KNOWN_ISSUES } from "../../known-issues";
 import type { ErrorGroup } from "../../log-analysis";
@@ -20,7 +20,7 @@ export function UnclassifiedCard({ groups, onOpen }: { groups: ErrorGroup[]; onO
   const uncoveredCount = unclassified.reduce((a, g) => a + g.count, 0);
 
   return (
-    <Panel title="Erros sem regra conhecida" icon={HelpCircle}>
+    <CollapsiblePanel title={`Erros sem regra conhecida (${unclassified.length})`} icon={HelpCircle}>
       <p className="text-sm text-muted">
         {uncoveredCount.toLocaleString("pt-BR")} de {total.toLocaleString("pt-BR")} erros ({unclassified.length} padrões) não se
         encaixam em nenhum problema conhecido. Os mais frequentes:
@@ -46,6 +46,6 @@ export function UnclassifiedCard({ groups, onOpen }: { groups: ErrorGroup[]; onO
           );
         })}
       </ul>
-    </Panel>
+    </CollapsiblePanel>
   );
 }
