@@ -4,11 +4,9 @@ import { useState } from "react";
 import { Gauge, Info, Server, Settings2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KIND_INFO, maskConfigSecrets, parseConfig, type ParsedConfig } from "../config-parser";
-import { validateConfig, type ConfigIssue, type VersionContext } from "../config-validation";
+import { validateConfig, type ConfigIssue } from "../config-validation";
 import type { Severity } from "../known-issues";
 import { SolutionLink, useSolutions } from "./solution-link";
-
-const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   alta: "border-danger/40 bg-danger/10 text-danger",
@@ -23,7 +21,7 @@ type Analyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[] 
 
 /**
  * Validador de configurações do Fluig. Lê o arquivo no navegador (não envia a servidor),
- * mascara senhas e aplica as regras por versão/arquitetura informadas.
+ * mascara senhas e aplica as regras de validação.
  */
 export type ConfigAnalyzed = Analyzed;
 
@@ -36,14 +34,7 @@ export function ConfigValidator({
   initialFiles?: Analyzed[];
 } = {}) {
   const [files, setFiles] = useState<Analyzed[]>(initialFiles);
-  const [fluigVersion, setFluigVersion] = useState("");
-  const [ramGb, setRamGb] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  const ctx: VersionContext = {
-    fluigVersion: fluigVersion.trim() || null,
-    ramGb: ramGb.trim() ? Number(ramGb) : null,
-  };
 
   async function handleFiles(list: FileList | null) {
     if (!list) return;
@@ -56,7 +47,7 @@ export function ConfigValidator({
       }
       const text = maskConfigSecrets(await file.text()); // mascara ANTES de guardar/exibir
       const parsed = parseConfig(text, file.name);
-      analyzed.push({ fileName: file.name, parsed, issues: validateConfig(parsed, ctx) });
+      analyzed.push({ fileName: file.name, parsed, issues: validateConfig(parsed) });
     }
     setFiles((prev) => {
       const next = [...prev, ...analyzed];
@@ -65,52 +56,8 @@ export function ConfigValidator({
     });
   }
 
-  // Revalida ao mudar versão/RAM (sem reler o arquivo).
-  function revalidate(next: VersionContext) {
-    setFiles((prev) => {
-      const updated = prev.map((a) => ({ ...a, issues: validateConfig(a.parsed, next) }));
-      onResults?.(updated);
-      return updated;
-    });
-  }
-
   return (
     <div className="space-y-4">
-      {/* Contexto do ambiente */}
-      <div className="grid gap-3 rounded-xl bg-surface p-5 shadow-sm @xl/main:grid-cols-2">
-        <div className="space-y-1">
-          <label htmlFor="cfg-version" className="text-xs font-medium">Versão do Fluig (opcional)</label>
-          <input
-            id="cfg-version"
-            value={fluigVersion}
-            onChange={(e) => {
-              setFluigVersion(e.target.value);
-              revalidate({ fluigVersion: e.target.value.trim() || null, ramGb: ctx.ramGb });
-            }}
-            placeholder="ex.: 2.0.0 ou 1.8.2"
-            className={cn(fieldClass, "w-full")}
-            autoComplete="off"
-          />
-          <p className="text-xs text-muted">Até 1.8.2: domain.xml + host.xml. A partir da 2.0: standalone.xml.</p>
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="cfg-ram" className="text-xs font-medium">RAM da máquina em GB (opcional)</label>
-          <input
-            id="cfg-ram"
-            type="number"
-            min="1"
-            value={ramGb}
-            onChange={(e) => {
-              setRamGb(e.target.value);
-              revalidate({ fluigVersion: ctx.fluigVersion, ramGb: e.target.value.trim() ? Number(e.target.value) : null });
-            }}
-            placeholder="ex.: 16"
-            className={cn(fieldClass, "w-full")}
-          />
-          <p className="text-xs text-muted">Permite checar -Xmx do standalone.conf contra a memória disponível.</p>
-        </div>
-      </div>
-
       {/* Upload */}
       <div className="rounded-lg border-2 border-dashed border-border bg-surface p-6 text-center">
         <Settings2 className="mx-auto size-8 text-accent" aria-hidden />

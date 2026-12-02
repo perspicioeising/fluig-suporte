@@ -430,7 +430,7 @@ O relatório técnico (ambiente, achados e correlações) para anexar ao ticket 
 
 ### Aba Configurações
 
-Envie os arquivos de configuração (processados **no navegador**, senhas mascaradas). O app mostra JVM (-Xms/-Xmx/Metaspace), datasources e os **achados da validação** (memória acima da RAM, pool invertido, logger suprimido...), cada achado também com a página oficial correspondente quando existe. Informe a **versão do Fluig** e a **RAM da máquina** para checagens adicionais.
+Envie os arquivos de configuração (processados **no navegador**, senhas mascaradas). O app mostra JVM (-Xms/-Xmx/Metaspace), datasources e os **achados da validação** (memória acima da RAM, pool invertido, logger suprimido...), cada achado também com a página oficial correspondente quando existe.
 
 ### Aba Diagnóstico
 Reúne os achados do log e das configurações e mostra as **correlações** (ex.: falha de banco no log × datasource na config). Abaixo, o **Relatório técnico** pronto para copiar (ambiente, achados e correlações), em visão formatada ou Markdown, sem log bruto nem credenciais. Para conversar com a IA sobre o log, use o botão **Perguntar à IA** no topo.
