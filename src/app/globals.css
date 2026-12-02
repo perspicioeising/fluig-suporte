@@ -40,6 +40,8 @@
   --chrome-foreground: #f5f5f5;
   --chrome-muted: #b5a7cb;
   --chrome-accent: #00dbff;
+  /* PO UI brand-01: selo da marca (logo), igual nos dois temas. */
+  --brand: #753399;
   color-scheme: dark;
 }
 
@@ -129,6 +131,7 @@
   --color-chrome-foreground: var(--chrome-foreground);
   --color-chrome-muted: var(--chrome-muted);
   --color-chrome-accent: var(--chrome-accent);
+  --color-brand: var(--brand);
   --font-sans: var(--font-geist-sans);
   /* Bordas usam o token suave por padrão (Tailwind 4 usa currentColor sem isso). */
   --default-border-color: var(--border);

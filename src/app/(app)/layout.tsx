@@ -21,12 +21,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </a>
 
       {/* usePathname() em rotas dinâmicas exige Suspense (Cache Components).
-          O fallback ocupa a mesma largura da sidebar para o conteúdo não "pular". */}
+          O fallback tem a mesma largura, cor e borda da sidebar: o conteúdo não "pula" e a cor não pisca. */}
       <Suspense
         fallback={
           <div
             aria-hidden
-            className="hidden h-dvh shrink-0 border-r border-border bg-surface lg:sticky lg:top-0 lg:block lg:w-60 lg:sidebar-collapsed:w-16"
+            className="hidden h-dvh shrink-0 border-r border-chrome-border bg-chrome lg:sticky lg:top-0 lg:block lg:w-60 lg:sidebar-collapsed:w-16"
           />
         }
       >

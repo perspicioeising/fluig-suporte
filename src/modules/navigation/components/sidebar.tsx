@@ -35,7 +35,8 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
           "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm text-chrome-muted transition-colors",
           "hover:bg-chrome-2 hover:text-chrome-foreground",
           "lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0",
-          active && "bg-chrome-2 font-medium text-chrome-foreground",
+          // Ativo com tom do acento: não se confunde com o hover (cinza) dos outros itens.
+          active && "bg-chrome-accent/12 font-medium text-chrome-foreground hover:bg-chrome-accent/16",
         )}
       >
         <span
@@ -142,13 +143,14 @@ export function Sidebar() {
           "transition-[translate,width,visibility] duration-200 ease-out motion-reduce:transition-none",
           mobileOpen ? "visible translate-x-0" : "invisible -translate-x-full",
           // desktop: coluna fixa ao lado do conteúdo, que acompanha a largura
-          "lg:visible lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:w-60 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none",
+          // A borda separa a coluna do conteúdo no tema escuro, onde os dois fundos são quase iguais.
+          "lg:visible lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:w-60 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:border-r lg:border-chrome-border lg:shadow-none",
           "lg:sidebar-collapsed:w-16",
         )}
       >
         {/* Marca */}
         <div className="flex h-16 shrink-0 items-center gap-2.5 px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#753399] text-white shadow-sm shadow-black/30">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white shadow-sm shadow-black/30">
             <Radar className="size-4.5" aria-hidden />
           </span>
           <span className="min-w-0 leading-tight lg:sidebar-collapsed:sr-only">
@@ -189,8 +191,7 @@ export function Sidebar() {
             onClick={toggleCollapsed}
             aria-controls={SIDEBAR_ID}
             aria-expanded={!collapsed}
-            title={collapsed ? "Expandir menu (Ctrl+B)" : "Recolher menu (Ctrl+B)"}
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0"
+            className="group relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-chrome-muted hover:bg-chrome-2 hover:text-chrome-foreground lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0"
           >
             {/* Ícone por CSS (sem depender da hidratação) */}
             <PanelLeftClose className="size-4.5 shrink-0 lg:sidebar-collapsed:hidden" aria-hidden />
@@ -199,6 +200,17 @@ export function Sidebar() {
             <kbd className="ml-auto rounded border border-chrome-border px-1.5 font-mono text-[10px] text-chrome-muted lg:sidebar-collapsed:hidden">
               Ctrl B
             </kbd>
+            {/* Recolhida: mesma dica dos itens do menu (em vez do title nativo do navegador). */}
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 rounded-md border border-chrome-border",
+                "bg-chrome-2 px-2.5 py-1 text-xs whitespace-nowrap text-chrome-foreground shadow-lg",
+                "lg:sidebar-collapsed:group-hover:block lg:sidebar-collapsed:group-focus-visible:block",
+              )}
+            >
+              Expandir menu <span className="text-chrome-muted">Ctrl B</span>
+            </span>
           </button>
         </div>
       </aside>
