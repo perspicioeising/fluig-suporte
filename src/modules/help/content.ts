@@ -422,7 +422,7 @@ O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. S
 
 ### Exportar a investigação
 
-Na barra acima das abas, **Copiar relatório** e **Baixar .md** geram o relatório técnico (ambiente, achados e correlações) para anexar ao ticket.
+O relatório técnico (ambiente, achados e correlações) para anexar ao ticket fica na aba **Diagnóstico**, com o botão **Copiar**.
 
 ### Paleta de comandos
 

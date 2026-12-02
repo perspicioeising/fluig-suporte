@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, ClipboardCopy, Download, ScanSearch, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
+import { ScanSearch, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
@@ -12,7 +12,6 @@ import { LogAnalyzer } from "./log-analyzer";
 import { LogChatPanel } from "./log-chat-panel";
 import type { FocusRequest } from "./log/events-explorer";
 import type { SearchRequest } from "./log-results";
-import { buildReport } from "../report";
 import { PENDING_SEARCH_KEY, SEARCH_EVENT } from "@/modules/navigation/log-search-bridge";
 import { ConfigValidator } from "./config-validator";
 import { SupportDiagnosis } from "./support-diagnosis";
@@ -51,7 +50,6 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
   const [logFile, setLogFile] = useState<File | null>(null);
   const [focus, setFocus] = useState<FocusRequest>(null);
   const [search, setSearch] = useState<SearchRequest>(null);
-  const [exported, setExported] = useState(false);
   const chat = useLogChat();
 
   // Busca pedida pela paleta Ctrl+K (já na tela ou deixada para quando a tela abrir).
@@ -118,29 +116,6 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
     [logResult, logFile, openLine, goToLogs],
   );
 
-  function reportMarkdown() {
-    return buildReport({ pkg, diagnosisMarkdown: null, diagnosisSources: [] });
-  }
-
-  async function copyReport() {
-    try {
-      await navigator.clipboard.writeText(reportMarkdown());
-      setExported(true);
-      setTimeout(() => setExported(false), 1600);
-    } catch {
-      /* sem permissão de clipboard */
-    }
-  }
-
-  function downloadReport() {
-    const url = URL.createObjectURL(new Blob([reportMarkdown()], { type: "text/markdown;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `relatorio-fluig-${new Date().toISOString().slice(0, 10)}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
 
   const tabs: TabItem<Tab>[] = [
     { id: "logs", label: "Logs (server.log)", icon: ScrollText },
@@ -157,26 +132,9 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs label="Tipo de análise" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />
           <div className="flex items-center gap-1">
+            {/* Copiar/baixar o relatório fica só na aba Diagnóstico, para não repetir. */}
             {fileTab && hasData && (
               <>
-                <button
-                  type="button"
-                  onClick={() => void copyReport()}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-                  title="Copia o relatório técnico (Markdown) para colar no ticket"
-                >
-                  {exported ? <Check className="size-3.5 text-success" aria-hidden /> : <ClipboardCopy className="size-3.5" aria-hidden />}
-                  {exported ? "Copiado" : "Copiar relatório"}
-                </button>
-                <button
-                  type="button"
-                  onClick={downloadReport}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-                  title="Baixa o relatório técnico em Markdown"
-                >
-                  <Download className="size-3.5" aria-hidden />
-                  Baixar .md
-                </button>
               <button
                 type="button"
                 onClick={clearAll}
