@@ -5,6 +5,7 @@ import { Activity, ArrowRight, BellRing, BookOpen, CircleCheck, FileSearch, Info
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MethodBadge } from "@/modules/catalog/components/kind-badge";
 import { hasPortalAccess } from "@/modules/environments/constants";
 import { listEnvironments } from "@/modules/environments/queries";
 import { latestSnapshots } from "@/modules/monitoring/queries";
@@ -24,29 +25,8 @@ const ACTIONS = [
  */
 export default function HomePage() {
   return (
-    <div className="space-y-8">
-
-      <div className="grid gap-3 @2xl/main:grid-cols-3">
-        {ACTIONS.map(({ href, icon: Icon, title, text }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group flex flex-col gap-3 rounded-xl bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <span className="grid size-10 place-items-center rounded-lg bg-accent/10 text-accent">
-              <Icon className="size-5" aria-hidden />
-            </span>
-            <span>
-              <span className="flex items-center gap-1.5 font-medium">
-                {title}
-                <ArrowRight className="size-4 text-accent opacity-0 transition group-hover:opacity-100" aria-hidden />
-              </span>
-              <span className="mt-1 block text-sm text-muted">{text}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
-
+    <div className="space-y-6">
+      {/* O que muda todo dia vem primeiro; os atalhos (fixos) ficam abaixo, compactos. */}
       <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
           <Attention />
@@ -55,13 +35,41 @@ export default function HomePage() {
           <RecentActivity />
         </Suspense>
       </div>
+
+      <nav aria-label="Atalhos" className="grid gap-3 @2xl/main:grid-cols-3">
+        {ACTIONS.map(({ href, icon: Icon, title, text }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group flex items-start gap-3 rounded-xl bg-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:bg-surface-2"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">
+              <Icon className="size-4.5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                {title}
+                <ArrowRight className="size-4 text-accent opacity-0 transition group-hover:opacity-100" aria-hidden />
+              </span>
+              <span className="mt-0.5 block text-xs text-muted">{text}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
 
 const SEV_ICON = { alta: OctagonAlert, media: TriangleAlert, baixa: Info } as const;
 const SEV_TONE = { alta: "text-danger", media: "text-warning", baixa: "text-muted" } as const;
-const DOT = { ok: "bg-success", atencao: "bg-warning", critico: "bg-danger" } as const;
+/** Mesmos rótulos e ícones do Monitoramento: a situação não depende só da cor. */
+const STATUS = {
+  critico: { label: "Crítico", icon: OctagonAlert, text: "text-danger", chip: "bg-danger/10 text-danger" },
+  atencao: { label: "Atenção", icon: TriangleAlert, text: "text-warning", chip: "bg-warning/10 text-warning" },
+  ok: { label: "Saudável", icon: CircleCheck, text: "text-success", chip: "bg-success/10 text-success" },
+} as const;
+/** Disco a partir de 80% em âmbar, como na tabela "Todos os ambientes" do Monitoramento. */
+const DISK_WARN = 80;
 
 const ago = (iso: string) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -78,19 +86,50 @@ async function Attention() {
   const rank = { critico: 0, atencao: 1, ok: 2 } as const;
   const envRows = [...overview].sort((a, b) => rank[a.status] - rank[b.status]).slice(0, 6);
   const unread = notifications.items.filter((n) => !n.read).slice(0, 5);
+  const counts = { critico: 0, atencao: 0, ok: 0 };
+  for (const o of overview) counts[o.status] += 1;
+  const withoutCollection = monitored.length - overview.length;
+  // "Tudo certo" só quando não há aviso novo E nenhum ambiente crítico ou em atenção.
+  const allClear = unread.length === 0 && counts.critico === 0 && counts.atencao === 0;
 
   return (
     <section className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <BellRing className="size-4 text-accent" aria-hidden />
-        Precisa de atenção
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <BellRing className="size-4 text-accent" aria-hidden />
+          Precisa de atenção
+        </h2>
+        {overview.length > 0 && (
+          <ul aria-label="Situação dos ambientes" className="flex flex-wrap gap-1.5">
+            {(["critico", "atencao", "ok"] as const)
+              .filter((s) => counts[s] > 0)
+              .map((s) => {
+                const { icon: Icon, label, chip } = STATUS[s];
+                return (
+                  <li key={s} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", chip)}>
+                    <Icon className="size-3.5" aria-hidden />
+                    <span className="tabular-nums">{counts[s]}</span> {label.toLowerCase()}
+                  </li>
+                );
+              })}
+            {withoutCollection > 0 && (
+              <li className="inline-flex items-center rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">
+                <span className="tabular-nums">{withoutCollection}</span>&nbsp;sem coleta
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
 
       {unread.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2.5 text-sm">
-          <CircleCheck className="size-4 text-success" aria-hidden />
-          Nenhum aviso pendente.
-        </p>
+        allClear ? (
+          <p className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2.5 text-sm">
+            <CircleCheck className="size-4 text-success" aria-hidden />
+            Tudo certo: nenhum aviso novo e nenhum ambiente com problema.
+          </p>
+        ) : (
+          <p className="text-xs text-muted">Nenhum aviso novo. Veja abaixo os ambientes que pedem atenção.</p>
+        )
       ) : (
         <ul className="space-y-1">
           {unread.map((n) => {
@@ -128,19 +167,43 @@ async function Attention() {
           </p>
         ) : (
           <ul className="grid gap-2 @xl/main:grid-cols-2">
-            {envRows.map((o) => (
-              <li key={o.environmentId}>
-                <Link href={`/monitoramento?env=${o.environmentId}`} className="flex items-center gap-2.5 rounded-lg bg-surface-2/60 px-3 py-2 transition-colors hover:bg-surface-2">
-                  <span className={cn("size-2.5 shrink-0 rounded-full", DOT[o.status])} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{names.get(o.environmentId) ?? "Ambiente"}</span>
-                    <span className="block text-[11px] text-muted">
-                      {o.alerts} alerta(s){o.diskPct !== null ? ` · disco ${o.diskPct.toFixed(0)}%` : ""} · {ago(o.collectedAt)}
+            {envRows.map((o) => {
+              const st = STATUS[o.status];
+              const StatusIcon = st.icon;
+              const disk = o.diskPct === null ? null : Math.min(100, Math.max(0, o.diskPct));
+              return (
+                <li key={o.environmentId}>
+                  <Link
+                    href={`/monitoramento?env=${o.environmentId}`}
+                    className="flex items-center gap-3 rounded-lg bg-surface-2/60 px-3 py-2.5 transition-colors hover:bg-surface-2"
+                  >
+                    <StatusIcon className={cn("size-4.5 shrink-0", st.text)} aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{names.get(o.environmentId) ?? "Ambiente"}</span>
+                      <span className="block truncate text-xs text-muted">
+                        <span className={cn("font-medium", st.text)}>{st.label}</span>
+                        {" · "}
+                        {o.alerts === 1 ? "1 alerta" : `${o.alerts} alertas`} · {ago(o.collectedAt)}
+                      </span>
                     </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+                    {disk !== null && (
+                      <span className="w-20 shrink-0 text-right">
+                        <span className="block text-xs tabular-nums">
+                          <span className="text-muted">disco </span>
+                          <span className={disk >= DISK_WARN ? "font-medium text-warning" : "text-foreground"}>{disk.toFixed(0)}%</span>
+                        </span>
+                        <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-border">
+                          <span
+                            className={cn("block h-full rounded-full", disk >= DISK_WARN ? "bg-warning" : "bg-accent")}
+                            style={{ width: `${disk}%` }}
+                          />
+                        </span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -184,8 +247,18 @@ async function RecentActivity() {
             return (
               <li key={h.id as string}>
                 <Link href={`/historico?item=${h.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-surface-2">
-                  <span className="w-11 shrink-0 font-mono text-[11px] font-semibold text-muted">{h.method as string}</span>
-                  <span className={cn("w-8 shrink-0 font-mono text-xs", ok ? "text-success" : "text-danger")}>{status ?? "ERR"}</span>
+                  {/* Mesmo badge de método do catálogo (cor por verbo). */}
+                  <span className="w-16 shrink-0">
+                    <MethodBadge method={h.method as string} className="px-1.5 text-[11px]" />
+                  </span>
+                  <span
+                    className={cn(
+                      "w-11 shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-xs",
+                      ok ? "bg-success/12 text-success" : "bg-danger/12 text-danger",
+                    )}
+                  >
+                    {status ?? "ERR"}
+                  </span>
                   <span className="min-w-0 flex-1 truncate font-mono text-xs">{path}</span>
                   <span className="shrink-0 text-xs text-muted">{when(h.created_at as string)}</span>
                 </Link>
