@@ -6,6 +6,9 @@ import { decryptJson } from "@/lib/security/crypto";
 import { buildOAuth1Header, type OAuth1Credentials } from "@/lib/security/oauth1";
 import { SsrfError, assertSafeHost } from "@/lib/security/ssrf";
 import { WRITE_ROLES } from "@/lib/workspace";
+import { getPlatformRole } from "@/lib/platform";
+import { audit } from "@/lib/security/audit";
+import { hitRateLimit } from "@/lib/security/rate-limit";
 import type { AuthType } from "./constants";
 
 /**
@@ -27,6 +30,8 @@ export type EnvContext = {
   supabase: SupabaseClient;
   user: User;
   env: RunnableEnvironment;
+  /** Analista TOTVS fora do workspace do cliente: só leitura (sem métodos que alteram dados). */
+  staffReadOnly: boolean;
 };
 
 export type Failure = { ok: false; status: number; error: string };
@@ -60,10 +65,28 @@ export async function getRunnableEnvironment(
     allowed_roles: [...WRITE_ROLES],
   });
   if (!canRun) {
-    return { ok: false, status: 403, error: "Seu papel neste workspace não permite executar requisições." };
+    // Analista TOTVS sem participação no cliente: só operações de leitura (quem chama confere).
+    const role = await getPlatformRole();
+    if (!role) return { ok: false, status: 403, error: "Seu papel neste workspace não permite executar requisições." };
+    await auditStaffAccess(user.id, env as RunnableEnvironment);
+    return { ok: true, ctx: { supabase, user, env: env as RunnableEnvironment, staffReadOnly: true } };
   }
 
-  return { ok: true, ctx: { supabase, user, env: env as RunnableEnvironment } };
+  return { ok: true, ctx: { supabase, user, env: env as RunnableEnvironment, staffReadOnly: false } };
+}
+
+/** Mensagem padrão quando o analista TOTVS tenta uma operação que altera dados no cliente. */
+export const STAFF_READ_ONLY =
+  "Analistas TOTVS têm acesso somente leitura aos ambientes dos clientes. Para alterar, peça para ser adicionado ao cliente em Clientes e equipe.";
+
+/**
+ * Registra o acesso do analista ao ambiente do cliente, no máximo uma vez por hora por ambiente
+ * (a atualização automática do Monitoramento não enche a trilha).
+ */
+async function auditStaffAccess(userId: string, env: RunnableEnvironment) {
+  const once = await hitRateLimit("staffAccessAudit", `${userId}:${env.id}`);
+  if (!once.allowed) return;
+  await audit({ workspaceId: env.workspace_id, userId, environmentId: env.id, action: "staff.access", detail: { name: env.name } });
 }
 
 /**

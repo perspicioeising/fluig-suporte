@@ -29,6 +29,7 @@ export function toOptions(envs: EnvironmentSummary[], status: Map<string, Enviro
     id: e.id,
     name: e.name,
     host: hostOf(e.base_url),
+    workspace: e.workspace_name ?? null,
     authType: e.auth_type,
     active: e.is_active,
     hasCredentials: e.has_credentials || e.auth_type === "none",

@@ -55,7 +55,7 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
 
   // O relatório e as licenças exigem a sessão do portal: Basic ou ambientes com o acesso ao portal cadastrado.
   const environments = all.filter((e) => e.is_active && hasPortalAccess(e));
-  const list = environments.map((e) => ({ id: e.id, name: e.name, host: hostOf(e.base_url) }));
+  const list = environments.map((e) => ({ id: e.id, name: e.name, host: hostOf(e.base_url), client: e.workspace_name ?? null }));
   const { overview, now } = await loadOverview(list.map((e) => e.id));
 
   if (environments.length === 0) {

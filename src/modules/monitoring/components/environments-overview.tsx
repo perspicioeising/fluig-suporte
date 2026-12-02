@@ -36,7 +36,7 @@ export function EnvironmentsOverview({
   currentId,
   now,
 }: {
-  environments: { id: string; name: string; host: string }[];
+  environments: { id: string; name: string; host: string; client?: string | null }[];
   overview: EnvironmentOverview[];
   currentId: string | null;
   /** Hora de referência (do servidor) para "há N min". */
@@ -62,10 +62,12 @@ export function EnvironmentsOverview({
     return c;
   }, [rows]);
 
+  // Vários clientes (analista TOTVS): mostra e busca pelo cliente.
+  const multiClient = new Set(environments.map((e) => e.client ?? null)).size > 1;
   const words = norm(query).split(/\s+/).filter(Boolean);
   const shown = rows.filter((r) => {
     if (filter !== "todos" && (r.o ? r.o.status : "sem-coleta") !== filter) return false;
-    const hay = norm(`${r.env.name} ${r.env.host}`);
+    const hay = norm(`${r.env.name} ${r.env.host} ${r.env.client ?? ""}`);
     return words.every((w) => hay.includes(w));
   });
 
@@ -90,7 +92,7 @@ export function EnvironmentsOverview({
               setQuery(e.target.value);
               setLimit(PAGE);
             }}
-            placeholder="Buscar ambiente por nome ou endereço…"
+            placeholder={multiClient ? "Buscar ambiente por nome, endereço ou cliente…" : "Buscar ambiente por nome ou endereço…"}
             aria-label="Buscar ambiente"
             className="h-9 w-full rounded-lg bg-surface pr-3 pl-9 text-sm ring-1 ring-border placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none"
           />
@@ -107,6 +109,7 @@ export function EnvironmentsOverview({
           <thead>
             <tr className="text-left text-xs text-muted">
               <th className="px-4 py-2.5 font-medium">Ambiente</th>
+              {multiClient && <th className="px-4 py-2.5 font-medium">Cliente</th>}
               <th className="px-4 py-2.5 font-medium">Situação</th>
               <th className="px-4 py-2.5 text-right font-medium">Alertas</th>
               <th className="px-4 py-2.5 text-right font-medium">Disco</th>
@@ -138,6 +141,7 @@ export function EnvironmentsOverview({
                     <span className="block font-medium">{env.name}</span>
                     <span className="block font-mono text-[11px] text-muted">{env.host}</span>
                   </td>
+                  {multiClient && <td className="px-4 py-2.5 text-xs">{env.client ?? "—"}</td>}
                   <td className="px-4 py-2.5">
                     <span className="inline-flex items-center gap-1.5">
                       <span className={cn("size-2 rounded-full", st?.dot ?? "bg-border")} aria-hidden />
@@ -155,7 +159,7 @@ export function EnvironmentsOverview({
             })}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted">Nenhum ambiente com esse filtro.</td>
+                <td colSpan={multiClient ? 7 : 6} className="px-4 py-8 text-center text-sm text-muted">Nenhum ambiente com esse filtro.</td>
               </tr>
             )}
           </tbody>

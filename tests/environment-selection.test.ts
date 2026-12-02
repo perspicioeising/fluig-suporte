@@ -11,6 +11,7 @@ const opt = (id: string, name: string, host: string): EnvironmentOption => ({
   id,
   name,
   host,
+  workspace: name.startsWith("Cliente") ? "ACME" : null,
   authType: "basic",
   active: true,
   hasCredentials: true,
@@ -41,6 +42,7 @@ test("seleção: busca por nome ou endereço, sem acento e com várias palavras"
   assert.deepEqual(filterOptions(list, "qafluig").map((o) => o.id), [B]);
   assert.equal(filterOptions(list, "").length, 3);
   assert.equal(filterOptions(list, "inexistente").length, 0);
+  assert.deepEqual(filterOptions(list, "acme").map((o) => o.id), [A]); // busca pelo cliente
 });
 
 test("acesso ao portal: Basic com credencial ou outro tipo com o acesso cadastrado", () => {

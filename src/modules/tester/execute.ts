@@ -7,6 +7,7 @@ import {
   decodeBody,
   friendlyNetworkError,
   getRunnableEnvironment,
+  STAFF_READ_ONLY,
   loadCredentials,
   maskHeaders,
   maskUrl,
@@ -46,6 +47,7 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
 
   // 2. Métodos que alteram dados exigem liberação explícita no ambiente
   const isWrite = !READ_ONLY_METHODS.includes(input.method);
+  if (isWrite && found.ctx.staffReadOnly) return { ok: false, status: 403, error: STAFF_READ_ONLY };
   if (isWrite && !env.allow_write_methods) {
     return {
       ok: false,

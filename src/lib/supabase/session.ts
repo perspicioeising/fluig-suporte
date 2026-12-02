@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
+// /definir-senha: o link do convite chega com a sessão no fragmento da URL, aplicada pela própria página.
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/definir-senha"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some(

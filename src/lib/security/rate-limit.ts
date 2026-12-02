@@ -24,6 +24,10 @@ export const RATE_RULES = {
   /** Chat do log (IA): por minuto e por dia. */
   logChatMinute: { limit: 12, windowSeconds: 60 },
   logChatDay: { limit: 200, windowSeconds: 86_400 },
+  /** Uma linha de auditoria por hora para o acesso de analista TOTVS a um ambiente. */
+  staffAccessAudit: { limit: 1, windowSeconds: 3600 },
+  /** Gestão de clientes e membros (convites). */
+  membersWrite: { limit: 30, windowSeconds: 600 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateBucket = keyof typeof RATE_RULES;

@@ -44,8 +44,17 @@ export async function createEnvironment(
   _state: EnvFormState,
   formData: FormData,
 ): Promise<EnvFormState> {
-  const workspace = await getActiveWorkspace();
-  if (!workspace || !(ADMIN_ROLES as readonly string[]).includes(workspace.role)) {
+  const active = await getActiveWorkspace();
+  if (!active) return NO_PERMISSION;
+  // Cliente escolhido no formulário (quem administra mais de um); senão, o workspace padrão.
+  const chosen = z.uuid().safeParse(formData.get("workspace_id"));
+  let workspace = active;
+  if (chosen.success && chosen.data !== active.workspaceId) {
+    const supabase = await createClient();
+    const { data: ok } = await supabase.rpc("has_workspace_role", { ws: chosen.data, allowed_roles: [...ADMIN_ROLES] });
+    if (!ok) return NO_PERMISSION;
+    workspace = { ...active, workspaceId: chosen.data, role: "admin" };
+  } else if (!(ADMIN_ROLES as readonly string[]).includes(active.role)) {
     return NO_PERMISSION;
   }
   const limitedCreate = await writeLimited(workspace.userId);

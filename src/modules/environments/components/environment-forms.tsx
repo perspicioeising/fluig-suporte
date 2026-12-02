@@ -32,7 +32,7 @@ function AuthSelect({ id, defaultValue }: { id: string; defaultValue: AuthType }
 }
 
 /** Cadastro de ambiente (usado no painel lateral "Novo ambiente"). */
-export function CreateEnvironmentForm({ onDone }: { onDone?: () => void }) {
+export function CreateEnvironmentForm({ onDone, workspaces = [] }: { onDone?: () => void; workspaces?: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(createEnvironment, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -45,6 +45,16 @@ export function CreateEnvironmentForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <form ref={formRef} action={action} className="space-y-4">
+      {workspaces.length > 1 && (
+        <div className="space-y-1">
+          <label htmlFor="workspace_id" className="text-sm font-medium">Cliente</label>
+          <select id="workspace_id" name="workspace_id" defaultValue={workspaces[0].id} className={inputClass}>
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>{w.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <Field id="name" label="Nome" placeholder="Ex.: Cliente X · Produção" errors={state?.errors?.name} />
       <Field
         id="base_url"

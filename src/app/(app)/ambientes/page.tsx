@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_ROLES, getActiveWorkspace } from "@/lib/workspace";
 import { listEnvironments } from "@/modules/environments/queries";
 import { listAuditEvents } from "@/modules/environments/audit-queries";
+import { listWorkspaces } from "@/modules/workspaces/queries";
 import { AuditPanel } from "@/modules/environments/components/audit-panel";
 import { EnvironmentsManager } from "@/modules/environments/components/environments-manager";
 
@@ -23,8 +24,9 @@ export default function SettingsPage() {
 }
 
 async function EnvironmentList() {
-  const environments = await listEnvironments();
-  return <EnvironmentsManager environments={environments} />;
+  const [environments, { workspaces }] = await Promise.all([listEnvironments(), listWorkspaces()]);
+  const adminWorkspaces = workspaces.filter((w) => w.myRole === "owner" || w.myRole === "admin").map((w) => ({ id: w.id, name: w.name }));
+  return <EnvironmentsManager environments={environments} adminWorkspaces={adminWorkspaces} />;
 }
 
 /** Trilha de auditoria: só aparece para owner/admin (RLS) e com a migration 0016 aplicada. */

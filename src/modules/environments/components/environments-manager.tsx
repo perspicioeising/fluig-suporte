@@ -31,7 +31,16 @@ const SHORT_AUTH: Record<AuthType, string> = { none: "Nenhuma", basic: "Basic", 
  * Lista de ambientes pensada para muitos cadastros: busca por nome ou endereço, filtros por
  * autenticação e situação, tabela compacta e edição num painel lateral (sem perder a lista de vista).
  */
-export function EnvironmentsManager({ environments }: { environments: EnvironmentSummary[] }) {
+export function EnvironmentsManager({
+  environments,
+  adminWorkspaces = [],
+}: {
+  environments: EnvironmentSummary[];
+  /** Clientes em que o usuário é owner/admin (onde pode criar ambientes). */
+  adminWorkspaces?: { id: string; name: string }[];
+}) {
+  // Vários clientes visíveis (analista TOTVS ou usuário de mais de um cliente): mostra o cliente.
+  const multiClient = new Set(environments.map((e) => e.workspace_id)).size > 1;
   const [query, setQuery] = useState("");
   const [auth, setAuth] = useState<AuthType | "todas">("todas");
   const [status, setStatus] = useState<StatusFilter>("todos");
@@ -53,7 +62,7 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
       if (status === "ativos" && !e.is_active) return false;
       if (status === "inativos" && e.is_active) return false;
       if (status === "sem-credencial" && (e.has_credentials || e.auth_type === "none")) return false;
-      const hay = normalize(`${e.name} ${e.base_url}`);
+      const hay = normalize(`${e.name} ${e.base_url} ${e.workspace_name ?? ""}`);
       return words.every((w) => hay.includes(w));
     });
   }, [environments, query, auth, status]);
@@ -162,7 +171,10 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
                       <button type="button" className="block w-full truncate text-left font-medium" aria-label={`Abrir ${e.name}`}>
                         {e.name}
                       </button>
-                      <span className="block truncate font-mono text-xs text-muted">{host(e.base_url)}</span>
+                      <span className="block truncate text-xs text-muted">
+                        {multiClient && e.workspace_name && <span className="mr-1.5 font-medium text-foreground/80">{e.workspace_name}</span>}
+                        <span className="font-mono">{host(e.base_url)}</span>
+                      </span>
                     </td>
                     <td className="hidden px-4 py-2.5 text-muted @3xl/main:table-cell">{SHORT_AUTH[e.auth_type]}</td>
                     <td className="hidden px-4 py-2.5 @2xl/main:table-cell">
@@ -231,7 +243,7 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
             )}
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              {drawer.kind === "novo" && <CreateEnvironmentForm onDone={close} />}
+              {drawer.kind === "novo" && <CreateEnvironmentForm onDone={close} workspaces={adminWorkspaces} />}
               {drawer.kind === "editar" && current && drawer.tab === "dados" && (
                 <div className="space-y-8">
                   <EnvironmentEditForm key={current.id} env={current} />

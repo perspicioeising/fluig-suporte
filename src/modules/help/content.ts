@@ -610,6 +610,12 @@ O login usa **Supabase Auth**. Os dados são isolados por **workspace** com **Ro
 | **Membro** | Usar API Tester, Laboratório SOAP, Construtor, Assistente e Diagnóstico; salvar coleções. |
 | **Leitor** | Apenas consultar dados; não executa chamadas nem usa a IA. |
 
+### Clientes e analistas TOTVS
+
+Cada **cliente** (empresa) é um workspace, e os ambientes dele (por exemplo HML e PRD) ficam lá. Quem é do cliente só enxerga o próprio cliente. Em **Clientes e equipe** (menu do avatar), owner e admin do cliente convidam pessoas por e-mail e definem o papel; quem ainda não tem conta recebe um convite, define a senha no primeiro acesso e entra direto no cliente.
+
+**Analistas TOTVS** têm um papel de plataforma, gravado só pelo servidor: veem **todos os clientes**, mas em **modo leitura** (Monitoramento, DevTools, consultas no Tester e no SOAP). Para alterar ambientes ou credenciais de um cliente, o analista usa **Entrar como admin** no cliente; o acesso aos ambientes do cliente e a entrada ficam registrados na **auditoria do cliente**. Administradores TOTVS também criam clientes e gerenciam membros de qualquer cliente. Com vários clientes visíveis, o seletor de ambiente e as listas mostram e buscam pelo nome do cliente.
+
 ### Limites de uso
 
 Para proteger o Fluig dos clientes, cada usuário tem limites por minuto, contados no banco (valem para todas as instâncias do servidor): chamadas do API Tester e do SOAP (60), coletas do Monitoramento abertas na tela (20), consultas do DevTools (90), gravações de ambientes e credenciais (20) e perguntas ao assistente do log (12 por minuto, 200 por dia). Passando do limite, a tela pede para aguardar alguns segundos.

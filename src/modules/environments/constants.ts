@@ -17,6 +17,9 @@ export type EnvFormState =
 
 export type EnvironmentSummary = {
   id: string;
+  /** Cliente (workspace) dono do ambiente. */
+  workspace_id?: string;
+  workspace_name?: string | null;
   name: string;
   base_url: string;
   auth_type: AuthType;

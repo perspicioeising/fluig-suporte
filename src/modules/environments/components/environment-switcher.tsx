@@ -84,6 +84,8 @@ export function EnvironmentSwitcher() {
 
   if (!ctx) return null;
   const { current, select, pending, favorites, toggleFavorite, options } = ctx;
+  // Mais de um cliente visível (analista TOTVS ou usuário de vários clientes): mostra o cliente.
+  const multiClient = new Set(options.map((o) => o.workspace)).size > 1;
   const hiddenCount = query.trim() ? Math.max(0, filterOptions(options, query).length - MAX_SHOWN) : Math.max(0, options.length - rows.length);
 
   function choose(o: EnvironmentOption) {
@@ -141,7 +143,7 @@ export function EnvironmentSwitcher() {
                 setActive(0);
               }}
               onKeyDown={onKey}
-              placeholder={`Buscar entre ${options.length} ambiente(s) por nome ou endereço…`}
+              placeholder={multiClient ? `Buscar entre ${options.length} ambiente(s) por nome, endereço ou cliente…` : `Buscar entre ${options.length} ambiente(s) por nome ou endereço…`}
               aria-label="Buscar ambiente"
               aria-controls="env-switcher-list"
               className="h-11 w-full bg-transparent pr-3 pl-9 text-sm placeholder:text-muted focus:outline-none"
@@ -171,7 +173,10 @@ export function EnvironmentSwitcher() {
                       <span className="truncate font-medium">{o.name}</span>
                       {!o.active && <span className="text-[10px] text-muted">inativo</span>}
                     </span>
-                    <span className="block truncate font-mono text-[11px] text-muted">{o.host}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {multiClient && o.workspace && <span className="mr-1.5 font-medium text-foreground/80">{o.workspace}</span>}
+                      <span className="font-mono">{o.host}</span>
+                    </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
                     <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted" title={AUTH_LABELS[o.authType]}>

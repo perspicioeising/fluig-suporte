@@ -7,6 +7,7 @@ import {
   decodeBody,
   friendlyNetworkError,
   getRunnableEnvironment,
+  STAFF_READ_ONLY,
   loadCredentials,
   loadPortalCredentials,
   maskHeaders,
@@ -74,6 +75,7 @@ export async function executeSoap(input: SoapExecuteInput): Promise<SoapOutcome>
   //    (elemento do Body e SOAPAction). Na dúvida, exige ambiente com escrita liberada.
   const readOnly =
     isReadOnlySoapName(info.bodyElement) && (soapAction === "" || isReadOnlySoapName(soapAction));
+  if (!readOnly && found.ctx.staffReadOnly) return { ok: false, status: 403, error: STAFF_READ_ONLY };
   if (!readOnly && !env.allow_write_methods) {
     return {
       ok: false,

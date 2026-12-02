@@ -22,6 +22,8 @@ export type EnvironmentOption = {
   id: string;
   name: string;
   host: string;
+  /** Cliente (workspace) do ambiente. */
+  workspace: string | null;
   authType: AuthType;
   active: boolean;
   hasCredentials: boolean;
@@ -33,12 +35,12 @@ export type EnvironmentOption = {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/** Busca por nome ou endereço; todas as palavras precisam aparecer. */
+/** Busca por nome, endereço ou cliente; todas as palavras precisam aparecer. */
 export function filterOptions(options: EnvironmentOption[], query: string): EnvironmentOption[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return options;
   return options.filter((o) => {
-    const hay = norm(`${o.name} ${o.host}`);
+    const hay = norm(`${o.name} ${o.host} ${o.workspace ?? ""}`);
     return words.every((w) => hay.includes(w));
   });
 }

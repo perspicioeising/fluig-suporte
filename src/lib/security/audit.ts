@@ -19,7 +19,13 @@ export type AuditAction =
   | "portal_credentials.copy"
   | "monitoring.interval"
   | "inspector.request"
-  | "inspector.dataset";
+  | "inspector.dataset"
+  | "staff.access"
+  | "staff.join"
+  | "workspace.create"
+  | "member.add"
+  | "member.role"
+  | "member.remove";
 
 const SECRET_KEY = /pass|senha|secret|token|key|cookie|authorization/i;
 

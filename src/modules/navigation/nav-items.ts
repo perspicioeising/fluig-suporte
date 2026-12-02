@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Building2,
   Bug,
   FileSearch,
   FlaskConical,
@@ -102,6 +103,13 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Ambientes",
     description: "Ambientes Fluig e credenciais, cifradas no servidor.",
     icon: Settings,
+  },
+  {
+    href: "/clientes",
+    accountMenu: true,
+    label: "Clientes e equipe",
+    description: "Empresas clientes e quem tem acesso a cada uma.",
+    icon: Building2,
   },
   {
     href: "/ajuda",
