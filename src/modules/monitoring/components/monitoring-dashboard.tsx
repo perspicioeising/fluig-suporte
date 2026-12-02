@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
+import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Server } from "lucide-react";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -61,10 +62,13 @@ function toPoint(s: MonitoringSnapshot): Point {
 
 const pick = (points: Point[], key: keyof Point) => points.flatMap((p) => (p[key] === null ? [] : [p[key] as number]));
 
-/** Mantém ?env= e ?aba= na URL (sem recarregar), para o link da tela poder ser compartilhado. */
+/**
+ * Mantém ?aba= na URL (sem recarregar), para o link da tela poder ser compartilhado. O ambiente
+ * fica no seletor do cabeçalho; ?env= só é mantido quando o link já veio com ele.
+ */
 function syncUrl(env: string, tab: MonitoringTab) {
   const url = new URL(window.location.href);
-  url.searchParams.set("env", env);
+  if (url.searchParams.has("env")) url.searchParams.set("env", env);
   url.searchParams.set("aba", tab);
   window.history.replaceState(null, "", url);
 }
@@ -78,12 +82,15 @@ export function MonitoringDashboard({
   environments,
   initialEnvId,
   initialTab,
+  overview,
 }: {
   environments: Environment[];
   initialEnvId: string;
   initialTab: MonitoringTab;
+  /** Tabela de todos os ambientes (aba "Todos os ambientes"), montada no servidor. */
+  overview?: React.ReactNode;
 }) {
-  // O ambiente é escolhido nos cartões do semáforo (acima); trocar remonta este painel (key na página).
+  // O ambiente vem do seletor do cabeçalho; trocar remonta este painel (key na página).
   const envId = initialEnvId;
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
@@ -149,12 +156,14 @@ export function MonitoringDashboard({
     { id: "licencas", label: "Licenças", icon: KeyRound },
     { id: "artefatos", label: "Artefatos", icon: Boxes, count: totalArtifacts },
     { id: "resumo", label: "Resumo", icon: FileText },
+    { id: "todos", label: "Todos os ambientes", icon: Server, count: environments.length },
   ];
 
   return (
     <div className="space-y-4">
       {/* Barra de controle */}
       <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface p-3 shadow-sm">
+        <CurrentEnvironment className="w-full" />
         <div className="space-y-1">
           <label htmlFor="mon-auto" className="block text-xs font-medium text-muted" title="Só enquanto esta tela está aberta">Atualizar a tela</label>
           <select id="mon-auto" value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={field}>
@@ -186,15 +195,15 @@ export function MonitoringDashboard({
         </div>
       </div>
 
-      {error && (
+      {error && tab !== "todos" && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger animate-fade-in">
           {error}
         </p>
       )}
 
-      {!snapshot && !error && <MonitoringSkeleton />}
+      {!snapshot && !error && tab !== "todos" && <MonitoringSkeleton />}
 
-      {snapshot && (
+      {(snapshot || tab === "todos") && (
         <>
           <Tabs
             label="Seções do monitoramento"
@@ -206,8 +215,9 @@ export function MonitoringDashboard({
             }}
           />
 
-          <div key={tab} className={cn("space-y-4 animate-fade-in", pending && "opacity-70 transition-opacity")}>
-            {tab === "geral" && (
+          <div key={tab} className={cn("space-y-4 animate-fade-in", pending && tab !== "todos" && "opacity-70 transition-opacity")}>
+            {tab === "todos" && overview}
+            {snapshot && tab === "geral" && (
               <>
                 <StatusBanner snapshot={snapshot} />
                 <KpiGrid snapshot={snapshot} series={series} />
@@ -224,22 +234,22 @@ export function MonitoringDashboard({
                 )}
               </>
             )}
-            {tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} />}
-            {tab === "recursos" && (
+            {snapshot && tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} />}
+            {snapshot && tab === "recursos" && (
               <>
                 <GaugeGrid gauges={snapshot.gauges} />
                 <ServerInfoPanel snapshot={snapshot} />
               </>
             )}
-            {tab === "banco" && (
+            {snapshot && tab === "banco" && (
               <>
                 <DatabasePanel snapshot={snapshot} />
                 <PoolsPanel pools={snapshot.pools} statsOff={snapshot.poolStatsOff} />
               </>
             )}
-            {tab === "licencas" && <LicensesPanel licenses={snapshot.licenses} error={snapshot.licenseError} />}
-            {tab === "artefatos" && <ArtifactsPanel artifacts={snapshot.artifacts} />}
-            {tab === "resumo" && (
+            {snapshot && tab === "licencas" && <LicensesPanel licenses={snapshot.licenses} error={snapshot.licenseError} />}
+            {snapshot && tab === "artefatos" && <ArtifactsPanel artifacts={snapshot.artifacts} />}
+            {snapshot && tab === "resumo" && (
               <SummaryCard
                 snapshot={snapshot}
                 envName={envName}

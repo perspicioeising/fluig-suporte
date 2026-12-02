@@ -1,7 +1,16 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { clearCredentials, createEnvironment, deleteEnvironment, saveCredentials, updateEnvironment } from "../actions";
+import {
+  clearCredentials,
+  clearPortalCredentials,
+  copyPortalCredentials,
+  createEnvironment,
+  deleteEnvironment,
+  savePortalCredentials,
+  saveCredentials,
+  updateEnvironment,
+} from "../actions";
 import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
 import { Checkbox, Field, FormMessage, inputClass, primaryButton, secondaryButton } from "./fields";
 
@@ -150,6 +159,77 @@ export function CredentialsForm({ env }: { env: EnvironmentSummary }) {
         </form>
       )}
     </div>
+  );
+}
+
+/**
+ * Acesso ao portal num ambiente que não é Basic (ex.: OAuth 1.0a para a API REST): usuário, senha e
+ * empresa usados por Monitoramento, DevTools e SOAP. Evita um segundo cadastro para o mesmo servidor.
+ * Se já existir um ambiente Basic no mesmo endereço, oferece copiar as credenciais dele.
+ */
+export function PortalAccessForm({ env, siblings }: { env: EnvironmentSummary; siblings: EnvironmentSummary[] }) {
+  const [state, action, pending] = useActionState(savePortalCredentials, undefined);
+  const [copyState, copyAction, copying] = useActionState(copyPortalCredentials, undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
+  if (env.auth_type === "basic" || env.auth_type === "none") return null;
+  const e = state?.errors;
+  return (
+    <section className="space-y-4 border-t border-border pt-5">
+      <div>
+        <h3 className="text-sm font-semibold">Acesso ao portal</h3>
+        <p className="mt-1 text-xs text-muted">
+          Monitoramento, DevTools e SOAP usam a sessão do portal (usuário e senha de administrador), que{" "}
+          {AUTH_LABELS[env.auth_type]} não abre. Cadastre aqui e o mesmo ambiente serve para tudo.{" "}
+          {env.has_portal_credentials ? <strong className="text-success">Acesso ao portal cadastrado.</strong> : "Ainda não cadastrado."}
+        </p>
+      </div>
+
+      {siblings.length > 0 && !env.has_portal_credentials && (
+        <form action={copyAction} className="space-y-2 rounded-lg bg-accent/8 p-3">
+          <input type="hidden" name="id" value={env.id} />
+          <p className="text-xs">
+            Já existe um ambiente Basic no mesmo servidor. Copie o usuário e a senha dele (a cópia é feita no servidor):
+          </p>
+          <select name="sourceId" defaultValue={siblings[0].id} className={inputClass} aria-label="Ambiente de origem">
+            {siblings.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          <Checkbox id={`deact-${env.id}`} name="deactivate" label="Desativar o ambiente Basic depois de copiar" hint="Ele não é excluído: o histórico continua lá." />
+          <FormMessage ok={copyState?.ok} message={copyState?.message} />
+          <button type="submit" disabled={copying} className={secondaryButton}>
+            {copying ? "Copiando..." : "Copiar acesso ao portal"}
+          </button>
+        </form>
+      )}
+
+      <form ref={formRef} action={action} className="space-y-4" autoComplete="off">
+        <input type="hidden" name="id" value={env.id} />
+        <Field id={`pu-${env.id}`} name="username" label="Usuário do portal" errors={e?.username} autoComplete="off" />
+        <Field id={`pp-${env.id}`} name="password" label="Senha" type="password" errors={e?.password} autoComplete="new-password" />
+        <Field
+          id={`pt-${env.id}`}
+          name="tenant"
+          label="Empresa (tenant), opcional"
+          errors={e?.tenant}
+          autoComplete="off"
+          hint="Só para Fluig com várias empresas (comum no 1.8): o número do endereço do portal, como o 2 em /portal/p/2/home."
+        />
+        <FormMessage ok={state?.ok} message={state?.message} />
+        <button type="submit" disabled={pending} className={primaryButton}>
+          {pending ? "Salvando..." : env.has_portal_credentials ? "Substituir acesso ao portal" : "Salvar acesso ao portal"}
+        </button>
+      </form>
+      {env.has_portal_credentials && (
+        <form action={clearPortalCredentials}>
+          <input type="hidden" name="id" value={env.id} />
+          <button type="submit" className={secondaryButton}>Remover acesso ao portal</button>
+        </form>
+      )}
+    </section>
   );
 }
 

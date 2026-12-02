@@ -1,7 +1,7 @@
 "use server";
 
 import * as z from "zod";
-import { getRunnableEnvironment, loadCredentials } from "@/modules/environments/runtime";
+import { getRunnableEnvironment, loadPortalCredentials } from "@/modules/environments/runtime";
 import { portalGetMany } from "@/modules/environments/portal-session";
 import { buildRequestReport, fluigErrorMessage, type RequestReport } from "./request";
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "./dataset";
@@ -14,7 +14,7 @@ async function prepare(environmentId: string) {
   if (!id.success) return { ok: false as const, error: "Ambiente inválido." };
   const found = await getRunnableEnvironment(id.data);
   if (!found.ok) return { ok: false as const, error: found.error };
-  const loaded = await loadCredentials(found.ctx.env);
+  const loaded = await loadPortalCredentials(found.ctx.env);
   if (!loaded.ok) return { ok: false as const, error: loaded.error };
   return { ok: true as const, env: found.ctx.env, credentials: loaded.credentials };
 }

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadCredentials, type RunnableEnvironment } from "@/modules/environments/runtime";
+import { loadPortalCredentials, type RunnableEnvironment } from "@/modules/environments/runtime";
 import { collectReport } from "@/modules/monitoring/fetch";
 import { loadTrendPoints, recordAndLoadTrend } from "@/modules/monitoring/history";
 import { notifyAlerts, sendGoogleChat } from "@/modules/monitoring/notify";
@@ -35,19 +35,23 @@ type Env = RunnableEnvironment & { monitoring_interval_minutes?: number | null }
 
 const BASE_SELECT = "id, workspace_id, name, base_url, auth_type, allow_write_methods";
 
-/** Ambientes Basic ativos com credencial. Sem a migration 0013, todos ficam com 60 min. */
+/**
+ * Ambientes ativos com acesso ao portal: Basic com credencial ou qualquer tipo com as credenciais do
+ * portal (migration 0014). Sem a 0014, só Basic; sem a 0013, todos ficam com 60 min.
+ */
 async function listEnvironments(admin: ReturnType<typeof createAdminClient>) {
-  const run = (columns: string) =>
-    admin
-      .from("fluig_environments")
-      .select(columns)
-      .eq("is_active", true)
-      .eq("auth_type", "basic")
-      .not("encrypted_credentials", "is", null)
+  const run = (columns: string, portal: boolean) => {
+    const q = admin.from("fluig_environments").select(columns).eq("is_active", true);
+    return (portal
+      ? q.or("and(auth_type.eq.basic,encrypted_credentials.not.is.null),encrypted_portal_credentials.not.is.null")
+      : q.eq("auth_type", "basic").not("encrypted_credentials", "is", null)
+    )
       .order("name")
       .limit(MAX_ENVIRONMENTS);
-  let res = await run(`${BASE_SELECT}, monitoring_interval_minutes`);
-  if (res.error) res = await run(BASE_SELECT);
+  };
+  let res = await run(`${BASE_SELECT}, monitoring_interval_minutes`, true);
+  if (res.error) res = await run(`${BASE_SELECT}, monitoring_interval_minutes`, false);
+  if (res.error) res = await run(BASE_SELECT, false);
   return { envs: (res.data ?? []) as unknown as Env[], error: res.error };
 }
 
@@ -89,7 +93,7 @@ export async function GET(request: NextRequest) {
         notDue++;
         continue;
       }
-      const creds = await loadCredentials(env);
+      const creds = await loadPortalCredentials(env);
       if (!creds.ok) {
         failed++;
         continue;

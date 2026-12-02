@@ -2,13 +2,14 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { FileUp, Loader2, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import { importWsdlFile, importWsdlFromEnvironment } from "../actions";
 import type { SoapImportState } from "../schemas";
 
-const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 function Warnings({ warnings }: { warnings?: string[] }) {
   if (!warnings?.length) return null;
@@ -84,6 +85,7 @@ function EnvImport({
   environments: EnvironmentSummary[];
   onDone: () => void;
 }) {
+  const envId = useEnvironmentId(environments);
   const [state, action, pending] = useActionState(
     async (prev: SoapImportState, formData: FormData) => {
       const result = await importWsdlFromEnvironment(prev, formData);
@@ -106,17 +108,11 @@ function EnvImport({
       {/* O caminho padrão documentado do WSDL de um serviço: /webdesk/<Serviço>?wsdl */}
       <input type="hidden" name="customPath" value={`/webdesk/${serviceName}?wsdl`} />
       <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
-          <label htmlFor="inline-imp-env" className="text-xs font-medium">Ambiente</label>
-          <select id="inline-imp-env" name="environmentId" defaultValue={environments[0]?.id} className={cn(fieldClass, "w-full @xl/main:w-56")}>
-            {environments.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
-            ))}
-          </select>
-        </div>
+        <input type="hidden" name="environmentId" value={envId} />
+        <CurrentEnvironment className="w-full" />
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !envId}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
         >
           {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Server className="size-4" aria-hidden />}

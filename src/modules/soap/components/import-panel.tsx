@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { Loader2 } from "lucide-react";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import {
   Field,
   FormMessage,
-  inputClass,
   primaryButton,
   secondaryButton,
 } from "@/modules/environments/components/fields";
@@ -33,7 +34,9 @@ function Warnings({ warnings }: { warnings?: string[] }) {
 function EnvironmentImport({ environments }: { environments: EnvironmentSummary[] }) {
   const active = environments.filter((e) => e.is_active);
   const [state, action, pending] = useActionState(importWsdlFromEnvironment, undefined);
-  const [envId, setEnvId] = useState(active[0]?.id ?? "");
+  // Ambiente do seletor do cabeçalho; trocar de ambiente limpa a lista de serviços.
+  const envId = useEnvironmentId(active);
+  const [listedFor, setListedFor] = useState("");
   const [services, setServices] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listError, setListError] = useState<string | null>(null);
@@ -45,6 +48,7 @@ function EnvironmentImport({ environments }: { environments: EnvironmentSummary[
       const result = await listEnvironmentServices(envId);
       if (result.ok) {
         setServices(result.services);
+        setListedFor(envId);
         setSelected(new Set());
       } else {
         setServices([]);
@@ -63,23 +67,8 @@ function EnvironmentImport({ environments }: { environments: EnvironmentSummary[
 
   return (
     <form action={action} className="space-y-3">
-      <div className="space-y-1">
-        <label htmlFor="imp-env" className="text-sm font-medium">Ambiente</label>
-        <select
-          id="imp-env"
-          name="environmentId"
-          value={envId}
-          onChange={(e) => {
-            setEnvId(e.target.value);
-            setServices([]);
-          }}
-          className={inputClass}
-        >
-          {active.map((e) => (
-            <option key={e.id} value={e.id}>{e.name}</option>
-          ))}
-        </select>
-      </div>
+      <input type="hidden" name="environmentId" value={envId} />
+      <CurrentEnvironment />
 
       <button type="button" onClick={loadServices} disabled={listing || !envId} className={secondaryButton}>
         {listing ? (
@@ -90,7 +79,7 @@ function EnvironmentImport({ environments }: { environments: EnvironmentSummary[
       </button>
       {listError && <p role="alert" className="text-xs text-danger">{listError}</p>}
 
-      {services.length > 0 && (
+      {services.length > 0 && listedFor === envId && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">
             Serviços ({selected.size}/{services.length})

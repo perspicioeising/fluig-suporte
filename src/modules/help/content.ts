@@ -99,7 +99,11 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 | **Web Services SOAP** (Laboratório SOAP) | **Basic (usuário e senha)** | Os métodos SOAP do Fluig recebem usuário e senha como parâmetros; o app preenche isso no servidor com as credenciais do ambiente. |
 | Outros serviços | Bearer, Header personalizado ou Sem autenticação | Para APIs que não são do Fluig ou usam token/header próprio. |
 
-**Recomendação prática:** cadastre **dois ambientes** apontando para o mesmo servidor, um com **OAuth 1.0a** (REST) e outro com **Basic** (SOAP). Trocar o tipo de autenticação de um ambiente **apaga as credenciais atuais**.
+**Recomendação prática:** cadastre **um ambiente por servidor** com **OAuth 1.0a** (API REST) e, no mesmo ambiente, o **acesso ao portal** (usuário e senha de administrador, em Ambientes › Credenciais). O acesso ao portal é usado por Monitoramento, DevTools e SOAP, que OAuth não abre. Assim o mesmo ambiente serve para tudo. Se você já tem um segundo cadastro Basic do mesmo servidor, use **Copiar acesso ao portal** no ambiente OAuth (a cópia é feita no servidor) e, se quiser, desative o Basic. Trocar o tipo de autenticação de um ambiente **apaga as credenciais atuais**, mas não o acesso ao portal.
+
+### Ambiente selecionado (cabeçalho)
+
+O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools, API Tester, testes do Catálogo, Construtor e SOAP. O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). Cada tela mostra o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
 
 ### Credenciais por tipo
 
@@ -447,7 +451,7 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 
 ### Requisitos
 
-- Um ambiente **ativo** com autenticação **Basic** (usuário e senha) em **Ambientes**. O relatório e as licenças do Fluig só respondem com a **sessão do portal**; por isso o app entra com o usuário e a senha do ambiente. OAuth e token não funcionam nesses endpoints, e esses ambientes não aparecem na lista.
+- Um ambiente **ativo** com **acesso ao portal**: Basic (usuário e senha) ou qualquer outro tipo com o acesso ao portal cadastrado em Ambientes › Credenciais. O relatório e as licenças do Fluig só respondem com a **sessão do portal**; OAuth e token sozinhos não funcionam nesses endpoints.
 - O usuário precisa ser **administrador** do Fluig. Sem permissão, o app informa o motivo.
 
 ### Abas
@@ -470,7 +474,7 @@ Cada coleta (a agendada, de hora em hora, e as abertas na tela, no máximo uma a
 
 ### Todos os ambientes
 
-No topo, um **semáforo** mostra cada ambiente Basic pela última coleta guardada (situação, alertas, disco e quando foi coletado), do pior para o melhor. É ali que se escolhe o ambiente: clique no cartão para abri-lo (a aba aberta é mantida).
+O Monitoramento usa o **ambiente selecionado no cabeçalho**. A aba **Todos os ambientes** mostra uma tabela de todos os ambientes com acesso ao portal pela última coleta guardada (situação, alertas, disco, serviços em falha e quando foi coletado), do pior para o melhor, com busca e filtro (críticos, atenção, saudáveis, sem coleta). Aguenta centenas de ambientes. Clique numa linha para selecionar o ambiente.
 
 ### Avisos (notificações)
 
@@ -515,7 +519,7 @@ O **DevTools** é uma aba da tela **Análises** e substitui as extensões de nav
 
 ### Requisitos
 
-- Um ambiente **ativo** com autenticação **Basic** em **Ambientes**. As APIs de processos e datasets respondem com a **sessão do portal** do usuário; com OAuth, o Fluig devolve 404/400 de permissão ou dataset vazio.
+- Um ambiente **ativo** com **acesso ao portal** (Basic, ou o acesso ao portal cadastrado num ambiente OAuth). As APIs de processos e datasets respondem com a **sessão do portal** do usuário; só com OAuth, o Fluig devolve 404/400 de permissão ou dataset vazio.
 - O usuário do ambiente precisa ter permissão de ver as solicitações e os datasets consultados (o ideal é um administrador).
 
 ### Solicitação

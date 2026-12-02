@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Database, FileSearch, LoaderCircle, Search } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { inspectRequest, type RequestOutcome } from "../actions";
@@ -27,17 +28,16 @@ function syncUrl(params: Record<string, string | undefined>) {
  * portal (somente leitura). Ambiente, aba e número da solicitação ficam na URL (link compartilhável).
  */
 export function Inspector({
-  environments,
-  initialEnvId,
+  environment,
   initialTab,
   initialRequest,
 }: {
-  environments: { id: string; name: string }[];
-  initialEnvId: string;
+  /** Ambiente do seletor do cabeçalho (trocar remonta o componente). */
+  environment: { id: string; name: string };
   initialTab: InspectorTab;
   initialRequest?: string;
 }) {
-  const [envId, setEnvId] = useState(initialEnvId);
+  const envId = environment.id;
   const [tab, setTab] = useState<InspectorTab>(initialTab);
   const [number, setNumber] = useState(initialRequest ?? "");
   const [outcome, setOutcome] = useState<RequestOutcome | null>(null);
@@ -54,8 +54,8 @@ export function Inspector({
 
   // Link compartilhado com ?n= abre a solicitação direto.
   useEffect(() => {
-    if (initialRequest && initialTab === "solicitacao") inspect(initialRequest, initialEnvId);
-  }, [initialRequest, initialTab, initialEnvId, inspect]);
+    if (initialRequest && initialTab === "solicitacao") inspect(initialRequest, envId);
+  }, [initialRequest, initialTab, envId, inspect]);
 
   const tabs: TabItem<InspectorTab>[] = [
     { id: "solicitacao", label: "Solicitação", icon: FileSearch },
@@ -75,21 +75,7 @@ export function Inspector({
             syncUrl({ ver: t });
           }}
         />
-        <div className="ml-auto flex items-center gap-2">
-          <label htmlFor="insp-env" className="text-xs font-medium text-muted">Ambiente</label>
-          <select
-            id="insp-env"
-            value={envId}
-            onChange={(e) => {
-              setEnvId(e.target.value);
-              setOutcome(null);
-              syncUrl({ env: e.target.value });
-            }}
-            className={cn(field, "min-w-48")}
-          >
-            {environments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-        </div>
+        <CurrentEnvironment className="ml-auto" />
       </div>
 
       {tab === "solicitacao" && (

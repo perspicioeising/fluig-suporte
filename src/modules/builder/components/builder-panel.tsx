@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, FlaskConical, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { resolveEndpoint } from "@/modules/soap/endpoint";
 import { KindBadge, MethodBadge } from "@/modules/catalog/components/kind-badge";
 import { generateSdkSnippets } from "../generators/sdk";
@@ -27,7 +29,10 @@ export function BuilderPanel({
   showCatalogLink?: boolean;
 }) {
   const { entry } = data;
-  const [envId, setEnvId] = useState(environments[0]?.id ?? "");
+  // URL base do código: a do ambiente do cabeçalho, ou um marcador se o usuário preferir.
+  const globalId = useEnvironmentId(environments);
+  const [usePlaceholder, setUsePlaceholder] = useState(false);
+  const envId = usePlaceholder ? "" : globalId;
   const env = environments.find((e) => e.id === envId);
 
   const question = `Explique como usar ${entry.name} e mostre um exemplo de código, citando a documentação oficial.`;
@@ -71,22 +76,11 @@ export function BuilderPanel({
 
       {entry.kind !== "sdk" && (
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="builder-env" className="text-sm font-medium">
-            Ambiente
+          {!usePlaceholder && <CurrentEnvironment />}
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            <input type="checkbox" checked={usePlaceholder} onChange={(e) => setUsePlaceholder(e.target.checked)} className="accent-[var(--primary)]" />
+            Usar marcador no lugar da URL
           </label>
-          <select
-            id="builder-env"
-            value={envId}
-            onChange={(e) => setEnvId(e.target.value)}
-            className={cn(fieldClass, "min-w-0 py-1.5")}
-          >
-            <option value="">Sem ambiente (usar marcador)</option>
-            {environments.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name} — {e.base_url}
-              </option>
-            ))}
-          </select>
           <span className="text-xs text-muted">Define a URL base do código gerado. Credenciais nunca são incluídas.</span>
         </div>
       )}

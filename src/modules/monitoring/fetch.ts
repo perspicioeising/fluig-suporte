@@ -5,7 +5,7 @@ import {
   decodeBody,
   friendlyNetworkError,
   getRunnableEnvironment,
-  loadCredentials,
+  loadPortalCredentials,
   type Credentials,
   type RunnableEnvironment,
 } from "@/modules/environments/runtime";
@@ -84,12 +84,12 @@ export async function collectReport(
   env: Pick<RunnableEnvironment, "id" | "name" | "base_url" | "auth_type">,
   credentials: Credentials | null,
 ): Promise<MonitoringOutcome> {
-  if (env.auth_type !== "basic" || !credentials || !("username" in credentials)) {
+  if (!credentials || !("username" in credentials)) {
     return {
       ok: false,
       status: 400,
       error:
-        "O monitoramento precisa de um ambiente com autenticação Basic (usuário e senha de administrador): o endpoint só aceita a sessão do portal, não OAuth nem token.",
+        "O monitoramento usa a sessão do portal: cadastre o usuário e a senha do portal (administrador) no ambiente. OAuth e token não funcionam nesse endpoint.",
     };
   }
 
@@ -195,7 +195,7 @@ export async function fetchMonitoringReport(environmentId: string): Promise<Moni
   if (!found.ok) return found;
   const { env } = found.ctx;
 
-  const loaded = await loadCredentials(env);
+  const loaded = await loadPortalCredentials(env);
   if (!loaded.ok) return loaded;
 
   const outcome = await collectReport(env, loaded.credentials);

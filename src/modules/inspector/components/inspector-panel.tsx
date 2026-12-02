@@ -1,35 +1,41 @@
 import "server-only";
-import Link from "next/link";
+import { connection } from "next/server";
+import { hasPortalAccess } from "@/modules/environments/constants";
 import { listEnvironments } from "@/modules/environments/queries";
+import { readSelection, resolveEnvironmentId } from "@/modules/environments/selection";
+import { EnvironmentRequirement } from "@/modules/environments/components/current-environment";
 import { Inspector } from "./inspector";
 import type { InspectorTab } from "../tabs";
 
 /**
- * Aba DevTools da tela de Análises: carrega os ambientes Basic (as APIs de processo e dataset
- * exigem a sessão do portal) e entrega ao Inspetor.
+ * Aba DevTools da tela de Análises, no ambiente do cabeçalho. As APIs de processo e dataset exigem a
+ * sessão do portal: Basic ou ambiente com o acesso ao portal cadastrado.
  */
 export async function InspectorPanel({ env, view, request }: { env?: string; view: InspectorTab; request?: string }) {
-  const environments = (await listEnvironments()).filter((e) => e.is_active && e.has_credentials && e.auth_type === "basic");
-  if (environments.length === 0) {
+  await connection();
+  const [all, selection] = await Promise.all([listEnvironments(), readSelection()]);
+  const environments = all.filter((e) => e.is_active && hasPortalAccess(e));
+
+  const wanted = env ?? selection.selectedId;
+  const wantedEnv = wanted ? all.find((e) => e.id === wanted) : undefined;
+  if (wantedEnv && !environments.some((e) => e.id === wantedEnv.id)) {
     return (
-      <div className="rounded-xl bg-surface p-8 text-center shadow-sm">
-        <p className="font-medium">Nenhum ambiente Basic disponível</p>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-          O DevTools usa a sessão do portal do Fluig. Cadastre um ambiente ativo com usuário e senha de administrador.
-        </p>
-        <Link href="/ambientes" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90">
-          Ir para Ambientes
-        </Link>
-      </div>
+      <EnvironmentRequirement title={`"${wantedEnv.name}" não tem acesso ao portal`} envName={wantedEnv.name}>
+        {wantedEnv.is_active
+          ? "O DevTools consulta processos e datasets com a sessão do portal, que OAuth e token não abrem. Cadastre o acesso ao portal (usuário e senha de administrador) neste ambiente em Ambientes › Credenciais, ou troque de ambiente."
+          : "Este ambiente está inativo. Ative-o em Ambientes ou troque de ambiente."}
+      </EnvironmentRequirement>
     );
   }
-  const initialEnvId = environments.some((e) => e.id === env) ? (env as string) : environments[0].id;
-  return (
-    <Inspector
-      environments={environments.map((e) => ({ id: e.id, name: e.name }))}
-      initialEnvId={initialEnvId}
-      initialTab={view}
-      initialRequest={request}
-    />
-  );
+  const id = resolveEnvironmentId(environments, env, selection.selectedId);
+  const chosen = environments.find((e) => e.id === id);
+  if (!chosen) {
+    return (
+      <EnvironmentRequirement title="Nenhum ambiente com acesso ao portal">
+        O DevTools usa a sessão do portal do Fluig. Cadastre um ambiente Basic ou, num ambiente OAuth, o acesso ao portal (usuário e senha
+        de administrador).
+      </EnvironmentRequirement>
+    );
+  }
+  return <Inspector key={chosen.id} environment={{ id: chosen.id, name: chosen.name }} initialTab={view} initialRequest={request} />;
 }

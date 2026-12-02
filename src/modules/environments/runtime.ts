@@ -125,6 +125,42 @@ export async function loadCredentials(
   }
 }
 
+export type PortalCredentials = { username: string; password: string; tenant?: string };
+
+const NO_PORTAL = (name: string) =>
+  `O ambiente "${name}" não tem acesso ao portal. Em Ambientes › Credenciais, informe o usuário e a senha do portal (administrador).`;
+
+/**
+ * Credenciais para a sessão do portal (Monitoramento, DevTools, SOAP com usuário e senha).
+ * Basic: as próprias credenciais do ambiente. Outros tipos (ex.: OAuth 1.0a para a API REST):
+ * o usuário e a senha do portal guardados à parte (migration 0014).
+ */
+export async function loadPortalCredentials(
+  env: RunnableEnvironment,
+): Promise<{ ok: true; credentials: PortalCredentials } | Failure> {
+  if (env.auth_type === "basic") {
+    const loaded = await loadCredentials(env);
+    if (!loaded.ok) return loaded;
+    if (!loaded.credentials || !("username" in loaded.credentials)) return { ok: false, status: 400, error: NO_PORTAL(env.name) };
+    return { ok: true, credentials: loaded.credentials };
+  }
+  const { data, error } = await createAdminClient()
+    .from("fluig_environments")
+    .select("encrypted_portal_credentials")
+    .eq("id", env.id)
+    .eq("workspace_id", env.workspace_id)
+    .maybeSingle();
+  const raw = !error && data ? (data as { encrypted_portal_credentials: string | null }).encrypted_portal_credentials : null;
+  if (!raw) return { ok: false, status: 400, error: NO_PORTAL(env.name) };
+  try {
+    const creds = decryptJson<PortalCredentials>(raw);
+    if (!creds.username || !creds.password) return { ok: false, status: 400, error: NO_PORTAL(env.name) };
+    return { ok: true, credentials: creds };
+  } catch {
+    return { ok: false, status: 500, error: "Não foi possível ler as credenciais do portal. Cadastre-as novamente." };
+  }
+}
+
 /** Aplica a autenticação do ambiente nos headers. */
 export function applyAuthHeaders(options: {
   authType: AuthType;

@@ -5,6 +5,7 @@ import { Activity, ArrowRight, BellRing, BookOpen, CircleCheck, FileSearch, Info
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { hasPortalAccess } from "@/modules/environments/constants";
 import { listEnvironments } from "@/modules/environments/queries";
 import { latestSnapshots } from "@/modules/monitoring/queries";
 import { listNotifications } from "@/modules/notifications/actions";
@@ -71,7 +72,7 @@ const ago = (iso: string) => {
 
 async function Attention() {
   const [notifications, environments] = await Promise.all([listNotifications(), listEnvironments()]);
-  const monitored = environments.filter((e) => e.is_active && e.auth_type === "basic" && e.has_credentials);
+  const monitored = environments.filter((e) => e.is_active && hasPortalAccess(e));
   const overview = await latestSnapshots(monitored.map((e) => e.id));
   const names = new Map(monitored.map((e) => [e.id, e.name]));
   const rank = { critico: 0, atencao: 1, ok: 2 } as const;

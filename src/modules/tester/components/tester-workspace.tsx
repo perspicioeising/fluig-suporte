@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Save, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironment, useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { TesterPrefill } from "@/modules/builder/tester-link";
 import { saveRequest } from "../actions";
@@ -60,8 +62,12 @@ export function TesterWorkspace({
   const router = useRouter();
   const activeEnvs = environments.filter((e) => e.is_active);
 
-  const prefillEnvOk = prefill?.environmentId && activeEnvs.some((e) => e.id === prefill.environmentId);
-  const [envId, setEnvId] = useState(prefillEnvOk ? (prefill!.environmentId as string) : (activeEnvs[0]?.id ?? ""));
+  // Ambiente do seletor do cabeçalho. Reabrir uma requisição de outro ambiente troca o ambiente global.
+  const envCtx = useEnvironment();
+  const envId = useEnvironmentId(activeEnvs);
+  const setEnvId = (id: string) => {
+    if (id !== envId) envCtx?.select(id);
+  };
   const [method, setMethod] = useState<HttpMethod>(prefill?.method ?? "GET");
   const [path, setPath] = useState(prefill?.path ?? "/");
   const [query, setQuery] = useState<KeyValue[]>(prefill?.query ?? []);
@@ -187,25 +193,14 @@ export function TesterWorkspace({
           }}
           className="space-y-3 rounded-xl bg-surface p-5 shadow-sm"
         >
+          <CurrentEnvironment label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
+          {!envId && (
+            <p className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+              O ambiente do cabeçalho está inativo ou não existe mais. Troque de ambiente para enviar.
+            </p>
+          )}
           <div className="flex flex-col gap-2 @xl/main:flex-row">
             <div className="flex gap-2">
-              <label className="sr-only" htmlFor="env">
-                Ambiente
-              </label>
-              <select
-                id="env"
-                value={envId}
-                onChange={(e) => setEnvId(e.target.value)}
-                className={cn(fieldClass, "min-w-0 @xl/main:w-44")}
-              >
-                {environments.map((e) => (
-                  <option key={e.id} value={e.id} disabled={!e.is_active}>
-                    {e.name}
-                    {e.allow_write_methods ? "" : " (leitura)"}
-                  </option>
-                ))}
-              </select>
-
               <label className="sr-only" htmlFor="method">
                 Método HTTP
               </label>

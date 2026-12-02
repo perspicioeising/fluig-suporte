@@ -4,7 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyRound, Lock, Plus, Search, ServerCog, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
-import { CreateEnvironmentForm, CredentialsForm, DeleteEnvironment, EnvironmentEditForm } from "./environment-forms";
+import { CreateEnvironmentForm, CredentialsForm, DeleteEnvironment, EnvironmentEditForm, PortalAccessForm } from "./environment-forms";
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
 
 type StatusFilter = "todos" | "ativos" | "inativos" | "sem-credencial";
 type DrawerState = { kind: "novo" } | { kind: "editar"; id: string; tab: "dados" | "credenciais" } | null;
@@ -230,7 +238,18 @@ export function EnvironmentsManager({ environments }: { environments: Environmen
                   <DeleteEnvironment env={current} />
                 </div>
               )}
-              {drawer.kind === "editar" && current && drawer.tab === "credenciais" && <CredentialsForm key={current.id} env={current} />}
+              {drawer.kind === "editar" && current && drawer.tab === "credenciais" && (
+                <div className="space-y-6">
+                  <CredentialsForm key={current.id} env={current} />
+                  <PortalAccessForm
+                    key={`portal-${current.id}`}
+                    env={current}
+                    siblings={environments.filter(
+                      (e) => e.id !== current.id && e.auth_type === "basic" && e.has_credentials && hostOf(e.base_url) === hostOf(current.base_url),
+                    )}
+                  />
+                </div>
+              )}
               {drawer.kind === "editar" && !current && <p className="text-sm text-muted">Este ambiente não existe mais.</p>}
             </div>
           </aside>

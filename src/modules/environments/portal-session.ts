@@ -148,11 +148,12 @@ export async function portalGetMany(
   credentials: Credentials | null,
   paths: string[],
 ): Promise<{ ok: true; results: PortalResult[] } | Failure> {
-  if (env.auth_type !== "basic" || !credentials || !("username" in credentials)) {
+  // Credenciais vêm de loadPortalCredentials (Basic ou as do portal guardadas à parte).
+  if (!credentials || !("username" in credentials)) {
     return {
       ok: false,
       status: 400,
-      error: "Esta consulta usa a sessão do portal: escolha um ambiente com autenticação Basic (usuário e senha de administrador).",
+      error: "Esta consulta usa a sessão do portal: cadastre o usuário e a senha do portal (administrador) no ambiente.",
     };
   }
   const urls: URL[] = [];

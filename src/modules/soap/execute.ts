@@ -7,6 +7,7 @@ import {
   friendlyNetworkError,
   getRunnableEnvironment,
   loadCredentials,
+  loadPortalCredentials,
   maskHeaders,
   maskUrl,
 } from "@/modules/environments/runtime";
@@ -83,16 +84,18 @@ export async function executeSoap(input: SoapExecuteInput): Promise<SoapOutcome>
 
   // 6. Credenciais: marcadores {{ENV_*}} substituídos aqui, no servidor
   const loaded = await loadCredentials(env);
-  if (!loaded.ok && hasEnvPlaceholders(input.envelope)) return loaded;
+  if (!loaded.ok && env.auth_type === "basic" && hasEnvPlaceholders(input.envelope)) return loaded;
 
   let envelope = input.envelope;
   if (hasEnvPlaceholders(envelope)) {
-    const credentials = loaded.ok ? loaded.credentials : null;
-    if (env.auth_type !== "basic" || !credentials || !("username" in credentials)) {
+    // Basic: as credenciais do ambiente. Outros tipos: o usuário e a senha do portal guardados à parte.
+    const portal = env.auth_type === "basic" ? null : await loadPortalCredentials(env);
+    const credentials = portal ? (portal.ok ? portal.credentials : null) : loaded.ok ? loaded.credentials : null;
+    if (!credentials || !("username" in credentials)) {
       return {
         ok: false,
         status: 400,
-        error: "Os marcadores {{ENV_USERNAME}}/{{ENV_PASSWORD}} exigem um ambiente com autenticação Basic e credenciais cadastradas.",
+        error: "Os marcadores {{ENV_USERNAME}}/{{ENV_PASSWORD}} exigem usuário e senha: use um ambiente Basic ou cadastre o acesso ao portal no ambiente.",
       };
     }
     envelope = applyEnvPlaceholders(envelope, credentials);

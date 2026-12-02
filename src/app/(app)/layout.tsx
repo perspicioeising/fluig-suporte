@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { LoadingState } from "@/components/ui/loading-state";
 import { AppHeader } from "@/modules/navigation/components/app-header";
 import { Sidebar } from "@/modules/navigation/components/sidebar";
+import { hasPortalAccess } from "@/modules/environments/constants";
+import { EnvironmentProvider } from "@/modules/environments/components/environment-context";
+import { listEnvironments } from "@/modules/environments/queries";
+import { readSelection, toOptions } from "@/modules/environments/selection";
+import { latestSnapshots } from "@/modules/monitoring/queries";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -57,14 +62,19 @@ async function AuthenticatedContent({ children }: { children: React.ReactNode })
 
   if (!user) redirect("/login");
 
+  // Ambiente global (seletor do cabeçalho): lista, situação da última coleta e a escolha salva.
+  const [environments, selection] = await Promise.all([listEnvironments().catch(() => []), readSelection()]);
+  const overview = await latestSnapshots(environments.filter(hasPortalAccess).map((e) => e.id));
+  const options = toOptions(environments, new Map(overview.map((o) => [o.environmentId, o.status])));
+
   return (
-    <>
+    <EnvironmentProvider options={options} selectedId={selection.selectedId} recent={selection.recent}>
       <AppHeader email={user.email ?? ""} />
       {/* @container/main: as páginas usam container queries (@2xl/main:, @5xl/main: ...), então o layout
           responde à largura real disponível — que muda ao recolher/expandir a sidebar — e não à da tela. */}
       <main id="conteudo" tabIndex={-1} className="@container/main flex-1 px-4 py-5 outline-none md:px-6 md:py-6">
         <div className="mx-auto w-full max-w-[1600px]">{children}</div>
       </main>
-    </>
+    </EnvironmentProvider>
   );
 }

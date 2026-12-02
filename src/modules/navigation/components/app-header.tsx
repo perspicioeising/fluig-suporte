@@ -10,6 +10,7 @@ import { CommandPalette } from "./command-palette";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 import { NotificationsBell } from "@/modules/notifications/components/notifications-bell";
+import { EnvironmentSwitcher } from "@/modules/environments/components/environment-switcher";
 
 /** Título da página atual, com "migalha" para subpáginas (ex.: Catálogo › Detalhe). */
 function PageTitle() {
@@ -61,6 +62,9 @@ export function AppHeader({ email }: { email: string }) {
       <PageTitle />
 
       <div className="ml-auto flex items-center gap-1.5">
+        <div className="mr-1.5">
+          <EnvironmentSwitcher />
+        </div>
         <CommandPalette />
         <NotificationsBell />
         <ThemeToggle />

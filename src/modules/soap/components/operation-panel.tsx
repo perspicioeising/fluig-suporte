@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { Loader2, RotateCcw, Send, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import { ResponseView } from "@/modules/tester/components/response-view";
 import {
@@ -30,7 +32,8 @@ export function OperationPanel({
   environments: EnvironmentSummary[];
 }) {
   const activeEnvs = environments.filter((e) => e.is_active);
-  const [envId, setEnvId] = useState(activeEnvs[0]?.id ?? "");
+  // Ambiente do seletor do cabeçalho.
+  const envId = useEnvironmentId(activeEnvs);
   const [envelope, setEnvelope] = useState(() => buildSoapEnvelope(op));
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<SoapExecuteResponse | null>(null);
@@ -110,15 +113,7 @@ export function OperationPanel({
 
       <section aria-label="Envelope da requisição" className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="soap-env" className="sr-only">Ambiente</label>
-          <select id="soap-env" value={envId} onChange={(e) => setEnvId(e.target.value)} className={cn(fieldClass, "min-w-0 @xl/main:w-56")}>
-            {environments.length === 0 && <option value="">Nenhum ambiente</option>}
-            {environments.map((e) => (
-              <option key={e.id} value={e.id} disabled={!e.is_active}>
-                {e.name}{e.allow_write_methods ? "" : " (leitura)"}
-              </option>
-            ))}
-          </select>
+          <CurrentEnvironment className="w-full" label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
 
           <button
             type="button"

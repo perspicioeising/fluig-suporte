@@ -23,4 +23,14 @@ export type EnvironmentSummary = {
   has_credentials: boolean;
   is_active: boolean;
   allow_write_methods: boolean;
+  /** Usuário e senha do portal guardados à parte (migration 0014). Ausente sem a migration. */
+  has_portal_credentials?: boolean;
 };
+
+/**
+ * O ambiente consegue abrir a sessão do portal (Monitoramento, DevTools, SOAP com usuário e senha)?
+ * Basic usa as próprias credenciais; os demais tipos, as credenciais do portal guardadas à parte.
+ */
+export function hasPortalAccess(e: Pick<EnvironmentSummary, "auth_type" | "has_credentials" | "has_portal_credentials">): boolean {
+  return (e.auth_type === "basic" && e.has_credentials) || !!e.has_portal_credentials;
+}

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Send, Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
+import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { CatalogEntry, CatalogParameter } from "@/modules/catalog/types";
 import { documentedRows } from "@/modules/builder/tester-link";
@@ -77,7 +79,8 @@ export function InlineTester({
     [canHaveBody, entry, parameters],
   );
 
-  const [envId, setEnvId] = useState(activeEnvs[0]?.id ?? "");
+  // Ambiente do seletor do cabeçalho.
+  const envId = useEnvironmentId(activeEnvs);
   const [pathValues, setPathValues] = useState<Record<string, string>>({});
   const [query, setQuery] = useState<KeyValue[]>(docRows.query);
   const [headers, setHeaders] = useState<KeyValue[]>(docRows.headers);
@@ -116,22 +119,7 @@ export function InlineTester({
       </div>
 
       <div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-end">
-        <div className="space-y-1">
-          <label htmlFor="inline-env" className="text-xs font-medium">Ambiente</label>
-          <select
-            id="inline-env"
-            value={envId}
-            onChange={(e) => setEnvId(e.target.value)}
-            className={cn(fieldClass, "w-full @xl/main:w-56")}
-          >
-            {activeEnvs.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-                {e.allow_write_methods ? "" : " (leitura)"}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CurrentEnvironment className="flex-1" label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
         <button
           type="button"
           onClick={() =>
