@@ -315,7 +315,7 @@ O assistente responde perguntas sobre APIs REST, SOAP, SDK, autenticação e tam
 ### Como ele funciona
 
 1. Você faz uma pergunta.
-2. O app busca na base de conhecimento os trechos mais relevantes (até 8). Se você citar um nome exato de método ou serviço, a entrada correspondente do catálogo entra com prioridade.
+2. O app busca na base de conhecimento os trechos mais relevantes (até 8), de duas formas ao mesmo tempo: por **palavras-chave** e por **significado** (busca semântica na base do Hubble no LYNN). A busca por significado acha a resposta mesmo quando a pergunta usa outras palavras ("como pego o usuário logado?" encontra ‵/users/getCurrent‵). Se você citar um nome exato de método ou serviço, a entrada correspondente do catálogo entra com prioridade. Se a busca semântica falhar ou demorar, a resposta segue só com as palavras-chave.
 3. O agente de IA do **LYNN** (TOTVS) responde **apenas com esses trechos** e cita as fontes como **[1]**, **[2]** (os números são links para a página oficial). A resposta chega inteira de uma vez, depois de alguns segundos.
 4. Abaixo da resposta, **Fontes consultadas** lista os trechos usados, com as citadas destacadas e o link **ver no catálogo**.
 
@@ -808,7 +808,8 @@ Esta seção é para quem mantém a instalação do app.
 1. No LYNN Builder da sua organização, crie um **agente próprio** (por exemplo, Start → LLM Chat → End). O app manda tudo num texto só: as instruções do Hubble, o histórico e a pergunta com os trechos da documentação. O agente deve passar esse texto ao LLM Chat e devolver a resposta dele no End, sem acrescentar regras que conflitem.
 2. Crie uma **chave de API** só com o escopo ‵agent:run‵ e, em "Agentes selecionados", escolha esse agente. Nenhum outro escopo é necessário.
 3. Preencha ‵LYNN_API_KEY‵, ‵LYNN_PROJECT‵, ‵LYNN_AGENT_ID‵ e, se a organização não for a padrão, ‵LYNN_BASE_URL‵, no ‵.env‵ e na Vercel.
-4. Faça uma pergunta no Assistente. Se algo estiver errado, a mensagem indica o motivo: chave recusada (401), sem permissão para o agente (403), projeto ou agente inexistente (404) ou limite de requisições (429).
+4. **Busca semântica (opcional):** rode ‵npm run ingest -- --source=lynn-kb‵ na máquina do administrador. O script copia a base de conhecimento do Hubble para uma base própria no LYNN ("Hubble – documentação Fluig"), treina, publica e mostra o ‵LYNN_KB_ID‵. Coloque esse id no ‵.env‵ e na Vercel. Rode de novo depois de cada importação: só o que mudou é reenviado. A chave do app precisa do escopo ‵kb:run‵.
+5. Faça uma pergunta no Assistente. Se algo estiver errado, a mensagem indica o motivo: chave recusada (401), sem permissão para o agente (403), projeto ou agente inexistente (404) ou limite de requisições (429).
 
 Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL Configuration**, defina o **Site URL** do app e inclua ‵/auth/callback‵ nas **Redirect URLs**.
 

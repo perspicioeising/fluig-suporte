@@ -10,8 +10,10 @@ import {
   type LynnTransport,
   type Turn,
 } from "./lynn-core";
+import { readKbId, searchLynnKb, type KbHit } from "./lynn-kb-core";
 
 export { friendlyAiError, isLynnConfigured } from "./lynn-core";
+export type { KbHit } from "./lynn-kb-core";
 
 /** Mesmo destino validado contra SSRF que as chamadas ao Fluig (sem seguir redirecionamento). */
 const safeTransport: LynnTransport = async ({ url, headers, body, timeoutMs, signal }) => {
@@ -52,6 +54,27 @@ export async function generateWithLynn(input: {
     const detail = error instanceof LynnError ? `${error.kind}${error.status ? ` HTTP ${error.status}` : ""}` : "erro";
     console.error(`[${input.label}] LYNN falhou (${detail}) em ${Date.now() - started} ms (trace ${traceId})`);
     throw error;
+  }
+}
+
+/**
+ * Busca semântica na base do Hubble no LYNN (LYNN_KB_ID). É só reforço: sem configuração, sem
+ * limite disponível, com erro ou lenta (8 s), devolve lista vazia e a busca por palavras segue sozinha.
+ */
+export async function semanticSearch(query: string, topK = 6): Promise<KbHit[]> {
+  const kbId = readKbId();
+  const cfg = readLynnConfig();
+  if (!kbId || !cfg.ok || !query.trim()) return [];
+  const tenant = await hitRateLimit("aiTenant", "lynn");
+  if (!tenant.allowed) return [];
+  const started = Date.now();
+  try {
+    const hits = await searchLynnKb(cfg.config, safeTransport, { kbId, query, topK, timeoutMs: 8000 });
+    console.info(`[busca-semantica] ${hits.length} resultado(s) em ${Date.now() - started} ms`);
+    return hits;
+  } catch (error) {
+    console.warn(`[busca-semantica] ignorada: ${error instanceof Error ? error.message.slice(0, 120) : "erro"} (${Date.now() - started} ms)`);
+    return [];
   }
 }
 

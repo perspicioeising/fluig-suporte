@@ -2,7 +2,8 @@
  * Importação da documentação oficial do Fluig para o catálogo.
  *
  * Uso:
- *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|topics|translate|all [--dry-run] [--limit=N] [--dir=documentos]
+ *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|topics|translate|lynn-kb|all [--dry-run] [--limit=N] [--dir=documentos]
+ *   (lynn-kb não entra em "all": copia a base local para a busca semântica no LYNN; rode depois das demais.)
  *
  * --dry-run  baixa e interpreta, mas NÃO grava no banco.
  * --limit=N  (rest-old, sdk) processa só os N primeiros itens.
@@ -17,6 +18,7 @@ import { ingestRestNew, REST_NEW_SOURCE_SLUG } from "./rest-new";
 import { ingestRestOld, REST_OLD_SOURCE_SLUG } from "./rest-old";
 import { ingestSdk, SDK_SOURCE } from "./sdk-javadoc";
 import { ingestTdnLocal, SOAP_SOURCE_SLUG } from "./tdn-local";
+import { syncLynnKb } from "./lynn-kb";
 import { translateCatalog } from "./translate";
 
 type Job = {
@@ -70,6 +72,10 @@ async function main() {
 
   if (source === "translate") {
     await translateCatalog(null, { limit, dryRun });
+    return;
+  }
+  if (source === "lynn-kb") {
+    await syncLynnKb(null, { limit, dryRun });
     return;
   }
   if (source === "topics") {

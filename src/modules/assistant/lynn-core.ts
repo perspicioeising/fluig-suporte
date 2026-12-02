@@ -18,7 +18,7 @@ export const DEFAULT_LYNN_BASE_URL = "https://totvs.studio.lynn.totvs.ai";
 export type LynnConfig = { baseUrl: URL; project: string; agentId: string; apiKey: string };
 
 /** Ids de projeto e agente vão no caminho da URL: só caracteres seguros. */
-const ID_RE = /^[\w.-]{1,128}$/;
+export const ID_RE = /^[\w.-]{1,128}$/;
 
 export type LynnConfigResult = { ok: true; config: LynnConfig } | { ok: false; error: string };
 
