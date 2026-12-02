@@ -1,3 +1,5 @@
+"use client";
+
 import { ShieldCheck } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import type { AuditRow } from "../audit-queries";
