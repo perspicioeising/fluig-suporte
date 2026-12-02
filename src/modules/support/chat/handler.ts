@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { hitRateLimit } from "@/lib/security/rate-limit";
 import { WRITE_ROLES, getActiveWorkspace } from "@/lib/workspace";
 import { CHAT_MODEL, getAnthropicClient } from "@/modules/assistant/anthropic";
 import { markCitedSources } from "@/modules/assistant/citations";
@@ -10,23 +11,17 @@ import { redactSecrets } from "@/modules/diagnostics/redact";
 import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, normalizeHistory } from "./prompt";
 import type { LogChatEvent, LogChatRequest } from "./schemas";
 
-const MAX_PER_MINUTE = 12;
-const MAX_PER_DAY = 200;
 const MAX_OUTPUT_TOKENS = 2048;
 
 /**
- * Limite de uso por usuário, em memória do servidor. Não persiste nada de propósito: o conteúdo do
- * log é sensível e este chat não grava perguntas nem respostas.
+ * Limite de uso por usuário, compartilhado entre as instâncias do servidor (só contadores: este
+ * chat não grava perguntas nem respostas, porque o conteúdo do log é sensível).
  */
-const usage = new Map<string, number[]>();
-
-function rateLimited(userId: string): string | null {
-  const now = Date.now();
-  const hits = (usage.get(userId) ?? []).filter((t) => now - t < 86_400_000);
-  if (hits.filter((t) => now - t < 60_000).length >= MAX_PER_MINUTE) return "Muitas perguntas em pouco tempo. Aguarde um minuto.";
-  if (hits.length >= MAX_PER_DAY) return "Limite diário de perguntas atingido.";
-  hits.push(now);
-  usage.set(userId, hits);
+async function rateLimited(userId: string): Promise<string | null> {
+  const minute = await hitRateLimit("logChatMinute", userId);
+  if (!minute.allowed) return "Muitas perguntas em pouco tempo. Aguarde um minuto.";
+  const day = await hitRateLimit("logChatDay", userId);
+  if (!day.allowed) return "Limite diário de perguntas atingido.";
   return null;
 }
 
@@ -51,7 +46,7 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
   if (!process.env.ANTHROPIC_API_KEY) {
     return json({ error: "O assistente não está configurado (ANTHROPIC_API_KEY ausente no servidor)." }, 503);
   }
-  const limited = rateLimited(workspace.userId);
+  const limited = await rateLimited(workspace.userId);
   if (limited) return json({ error: limited }, 429);
 
   // Segredos ocultados ANTES de qualquer uso do texto.

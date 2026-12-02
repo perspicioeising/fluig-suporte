@@ -3,6 +3,8 @@
 import * as z from "zod";
 import { getRunnableEnvironment, loadPortalCredentials } from "@/modules/environments/runtime";
 import { portalGetMany } from "@/modules/environments/portal-session";
+import { audit } from "@/lib/security/audit";
+import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import { buildRequestReport, fluigErrorMessage, type RequestReport } from "./request";
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "./dataset";
 
@@ -14,9 +16,11 @@ async function prepare(environmentId: string) {
   if (!id.success) return { ok: false as const, error: "Ambiente inválido." };
   const found = await getRunnableEnvironment(id.data);
   if (!found.ok) return { ok: false as const, error: found.error };
+  const rate = await hitRateLimit("inspector", found.ctx.user.id);
+  if (!rate.allowed) return { ok: false as const, error: rateLimitMessage(rate.retryAfterSeconds) };
   const loaded = await loadPortalCredentials(found.ctx.env);
   if (!loaded.ok) return { ok: false as const, error: loaded.error };
-  return { ok: true as const, env: found.ctx.env, credentials: loaded.credentials };
+  return { ok: true as const, env: found.ctx.env, userId: found.ctx.user.id, credentials: loaded.credentials };
 }
 
 export type RequestOutcome = { ok: true; report: RequestReport; durationMs: number; partial: string[] } | Failure;
@@ -28,6 +32,8 @@ export async function inspectRequest(environmentId: string, requestNumber: strin
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
 
+  // Acesso a dados do cliente fica registrado (quem, quando, qual solicitação).
+  void audit({ workspaceId: ctx.env.workspace_id, userId: ctx.userId, environmentId: ctx.env.id, action: "inspector.request", detail: { request: n.data } });
   const base = `/process-management/api/v2/requests/${n.data}`;
   const t0 = Date.now();
   const res = await portalGetMany(ctx.env, ctx.credentials, [
@@ -66,6 +72,7 @@ export async function runDataset(input: unknown): Promise<DatasetOutcome> {
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
   const path = datasetSearchPath(query);
+  void audit({ workspaceId: ctx.env.workspace_id, userId: ctx.userId, environmentId: ctx.env.id, action: "inspector.dataset", detail: { dataset: query.datasetId } });
   const res = await portalGetMany(ctx.env, ctx.credentials, [path]);
   if (!res.ok) return { ok: false, error: res.error };
   const [r] = res.results;

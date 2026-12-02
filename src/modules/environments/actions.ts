@@ -6,12 +6,27 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptJson, encryptJson } from "@/lib/security/crypto";
 import { ADMIN_ROLES, getActiveWorkspace } from "@/lib/workspace";
+import { audit } from "@/lib/security/audit";
+import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import type { AuthType, EnvFormState } from "./constants";
 import { CredentialsSchemas, EnvironmentSchema, normalizeBaseUrl } from "./schemas";
 
 const NO_PERMISSION: EnvFormState = {
   message: "Você não tem permissão para gerenciar ambientes neste workspace.",
 };
+
+async function actorId(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id ?? null;
+}
+
+/** Limite de gravações por usuário (credenciais e cadastro). Null quando pode seguir. */
+async function writeLimited(userId: string | null): Promise<EnvFormState | null> {
+  if (!userId) return null;
+  const r = await hitRateLimit("environmentWrite", userId);
+  return r.allowed ? null : { message: rateLimitMessage(r.retryAfterSeconds) };
+}
 
 function fieldErrors(error: z.ZodError) {
   return z.flattenError(error).fieldErrors as Record<string, string[] | undefined>;
@@ -33,6 +48,8 @@ export async function createEnvironment(
   if (!workspace || !(ADMIN_ROLES as readonly string[]).includes(workspace.role)) {
     return NO_PERMISSION;
   }
+  const limitedCreate = await writeLimited(workspace.userId);
+  if (limitedCreate) return limitedCreate;
 
   const parsed = EnvironmentSchema.safeParse(formObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
@@ -64,6 +81,12 @@ export async function createEnvironment(
     };
   }
 
+  await audit({
+    workspaceId: workspace.workspaceId,
+    userId: workspace.userId,
+    action: "environment.create",
+    detail: { name: parsed.data.name, base_url: baseUrl, auth_type: parsed.data.auth_type },
+  });
   revalidatePath("/ambientes");
   return { ok: true, message: "Ambiente criado. Agora cadastre as credenciais, se houver." };
 }
@@ -98,6 +121,9 @@ export async function updateEnvironment(
     allowed_roles: [...ADMIN_ROLES],
   });
   if (!allowed) return NO_PERMISSION;
+  const uid = await actorId();
+  const limitedUpdate = await writeLimited(uid);
+  if (limitedUpdate) return limitedUpdate;
 
   const { error } = await supabase
     .from("fluig_environments")
@@ -128,6 +154,20 @@ export async function updateEnvironment(
       .eq("workspace_id", current.workspace_id);
   }
 
+  await audit({
+    workspaceId: current.workspace_id,
+    userId: uid,
+    environmentId: id.data,
+    action: "environment.update",
+    detail: {
+      name: parsed.data.name,
+      base_url: baseUrl,
+      auth_type: parsed.data.auth_type,
+      is_active: parsed.data.is_active,
+      allow_write_methods: parsed.data.allow_write_methods,
+      credentials_removed: current.auth_type !== parsed.data.auth_type,
+    },
+  });
   revalidatePath("/ambientes");
   return { ok: true, message: "Ambiente atualizado." };
 }
@@ -158,6 +198,10 @@ export async function saveCredentials(
     return { message: "Este ambiente não usa autenticação." };
   }
 
+  const uid = await actorId();
+  const limitedSave = await writeLimited(uid);
+  if (limitedSave) return limitedSave;
+
   const parsed = CredentialsSchemas[authType].safeParse(formObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -169,6 +213,7 @@ export async function saveCredentials(
     .eq("workspace_id", env.workspace_id);
   if (error) return { message: "Não foi possível salvar as credenciais." };
 
+  await audit({ workspaceId: env.workspace_id, userId: uid, environmentId: env.id, action: "credentials.save", detail: { auth_type: authType } });
   revalidatePath("/ambientes");
   return { ok: true, message: "Credenciais salvas com segurança (cifradas)." };
 }
@@ -196,6 +241,7 @@ export async function clearCredentials(formData: FormData): Promise<void> {
     .update({ encrypted_credentials: null })
     .eq("id", env.id)
     .eq("workspace_id", env.workspace_id);
+  await audit({ workspaceId: env.workspace_id, userId: await actorId(), environmentId: env.id, action: "credentials.clear" });
   revalidatePath("/ambientes");
 }
 
@@ -205,7 +251,12 @@ export async function deleteEnvironment(formData: FormData): Promise<void> {
 
   // O RLS só permite a owner/admin do workspace.
   const supabase = await createClient();
-  await supabase.from("fluig_environments").delete().eq("id", id.data);
+  const { data: env } = await supabase.from("fluig_environments").select("id, workspace_id, name").eq("id", id.data).maybeSingle();
+  if (!env) return;
+  const { data: deleted } = await supabase.from("fluig_environments").delete().eq("id", id.data).select("id");
+  if (deleted && deleted.length > 0) {
+    await audit({ workspaceId: env.workspace_id, userId: await actorId(), environmentId: env.id, action: "environment.delete", detail: { name: env.name } });
+  }
   revalidatePath("/ambientes");
 }
 
@@ -229,6 +280,9 @@ export async function savePortalCredentials(_state: EnvFormState, formData: Form
   const env = await manageableEnvironment(id.data);
   if (!env) return NO_PERMISSION;
   if (env.auth_type === "basic") return { message: "Ambientes Basic já usam as próprias credenciais no portal." };
+  const uid = await actorId();
+  const limitedPortal = await writeLimited(uid);
+  if (limitedPortal) return limitedPortal;
 
   const parsed = CredentialsSchemas.basic.safeParse(formObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
@@ -240,6 +294,7 @@ export async function savePortalCredentials(_state: EnvFormState, formData: Form
     .eq("workspace_id", env.workspace_id);
   if (error) return { message: /column/i.test(error.message) ? MISSING_PORTAL : "Não foi possível salvar o acesso ao portal." };
 
+  await audit({ workspaceId: env.workspace_id, userId: uid, environmentId: env.id, action: "portal_credentials.save", detail: { tenant: parsed.data.tenant ?? null } });
   revalidatePath("/", "layout");
   return { ok: true, message: "Acesso ao portal salvo (cifrado). Monitoramento, DevTools e SOAP já podem usar este ambiente." };
 }
@@ -254,6 +309,7 @@ export async function clearPortalCredentials(formData: FormData): Promise<void> 
     .update({ encrypted_portal_credentials: null })
     .eq("id", env.id)
     .eq("workspace_id", env.workspace_id);
+  await audit({ workspaceId: env.workspace_id, userId: await actorId(), environmentId: env.id, action: "portal_credentials.clear" });
   revalidatePath("/", "layout");
 }
 
@@ -269,6 +325,9 @@ export async function copyPortalCredentials(_state: EnvFormState, formData: Form
   if (!parsed.success) return { message: "Escolha o ambiente de origem." };
   const [target, source] = await Promise.all([manageableEnvironment(parsed.data.id), manageableEnvironment(parsed.data.sourceId)]);
   if (!target || !source) return NO_PERMISSION;
+  const uid = await actorId();
+  const limitedCopy = await writeLimited(uid);
+  if (limitedCopy) return limitedCopy;
   if (target.workspace_id !== source.workspace_id) return { message: "Os ambientes precisam ser do mesmo workspace." };
   if (source.auth_type !== "basic") return { message: "A origem precisa ser um ambiente Basic (usuário e senha)." };
   if (new URL(source.base_url).host !== new URL(target.base_url).host) return { message: "Os dois ambientes precisam apontar para o mesmo servidor." };
@@ -302,6 +361,13 @@ export async function copyPortalCredentials(_state: EnvFormState, formData: Form
   if (parsed.data.deactivate) {
     await admin.from("fluig_environments").update({ is_active: false }).eq("id", source.id).eq("workspace_id", source.workspace_id);
   }
+  await audit({
+    workspaceId: target.workspace_id,
+    userId: uid,
+    environmentId: target.id,
+    action: "portal_credentials.copy",
+    detail: { source_environment_id: source.id, source_deactivated: !!parsed.data.deactivate },
+  });
   revalidatePath("/", "layout");
   return {
     ok: true,

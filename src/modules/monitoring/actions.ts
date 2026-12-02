@@ -2,6 +2,7 @@
 
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { audit } from "@/lib/security/audit";
 import { fetchMonitoringReport, type MonitoringOutcome } from "./fetch";
 import { MONITORING_INTERVALS, normalizeInterval, type MonitoringInterval } from "./schedule";
 
@@ -44,8 +45,16 @@ export async function setMonitoringInterval(environmentId: string, minutes: numb
     .from("fluig_environments")
     .update({ monitoring_interval_minutes: parsed.data.minutes })
     .eq("id", parsed.data.id)
-    .select("id");
+    .select("id, workspace_id");
   if (error) return { ok: false, error: /column/i.test(error.message) ? MISSING : "Não foi possível salvar o intervalo." };
   if (!data || data.length === 0) return { ok: false, error: "Só owner ou admin do workspace podem alterar o intervalo." };
+  const { data: auth } = await supabase.auth.getUser();
+  await audit({
+    workspaceId: data[0].workspace_id as string,
+    userId: auth.user?.id ?? null,
+    environmentId: parsed.data.id,
+    action: "monitoring.interval",
+    detail: { minutes: parsed.data.minutes },
+  });
   return { ok: true };
 }

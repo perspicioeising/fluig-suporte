@@ -1,0 +1,13 @@
+# Alertas e PRs semanais de atualização de dependências (inclui correções de segurança).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      dependencias:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

@@ -1,4 +1,5 @@
 import "server-only";
+import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import { safeRequest } from "@/lib/security/ssrf";
 import {
   applyAuthHeaders,
@@ -38,6 +39,10 @@ export async function executeRequest(input: ExecuteInput): Promise<ExecuteOutcom
   const found = await getRunnableEnvironment(input.environmentId);
   if (!found.ok) return found;
   const { supabase, user, env } = found.ctx;
+
+  // Limite de uso por usuário (compartilhado entre instâncias): protege o Fluig do cliente.
+  const rate = await hitRateLimit("fluigCall", user.id);
+  if (!rate.allowed) return { ok: false, status: 429, error: rateLimitMessage(rate.retryAfterSeconds) };
 
   // 2. Métodos que alteram dados exigem liberação explícita no ambiente
   const isWrite = !READ_ONLY_METHODS.includes(input.method);

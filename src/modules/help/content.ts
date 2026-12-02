@@ -610,6 +610,14 @@ O login usa **Supabase Auth**. Os dados são isolados por **workspace** com **Ro
 | **Membro** | Usar API Tester, Laboratório SOAP, Construtor, Assistente e Diagnóstico; salvar coleções. |
 | **Leitor** | Apenas consultar dados; não executa chamadas nem usa a IA. |
 
+### Limites de uso
+
+Para proteger o Fluig dos clientes, cada usuário tem limites por minuto, contados no banco (valem para todas as instâncias do servidor): chamadas do API Tester e do SOAP (60), coletas do Monitoramento abertas na tela (20), consultas do DevTools (90), gravações de ambientes e credenciais (20) e perguntas ao assistente do log (12 por minuto, 200 por dia). Passando do limite, a tela pede para aguardar alguns segundos.
+
+### Atividade (auditoria)
+
+O app registra quem criou, alterou ou excluiu ambientes, quem salvou ou removeu credenciais e acesso ao portal, quem mudou o intervalo da coleta e quem consultou solicitações e datasets pelo DevTools (acesso a dados do cliente). Os registros não guardam senhas nem dados das consultas, ficam 365 dias e não podem ser alterados nem apagados pelo app. Owners e admins veem a **Atividade recente** em Ambientes.
+
 ### Credenciais
 
 - Ficam **cifradas no servidor** (AES-256-GCM) e **nunca são enviadas ao navegador**. O banco também impede o navegador de ler ou gravar essa coluna.

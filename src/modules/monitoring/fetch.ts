@@ -9,6 +9,7 @@ import {
   type Credentials,
   type RunnableEnvironment,
 } from "@/modules/environments/runtime";
+import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import {
   cachedSession,
   forgetSession,
@@ -194,6 +195,9 @@ export async function fetchMonitoringReport(environmentId: string): Promise<Moni
   const found = await getRunnableEnvironment(environmentId);
   if (!found.ok) return found;
   const { env } = found.ctx;
+
+  const rate = await hitRateLimit("monitoringRefresh", found.ctx.user.id);
+  if (!rate.allowed) return { ok: false, status: 429, error: rateLimitMessage(rate.retryAfterSeconds) };
 
   const loaded = await loadPortalCredentials(env);
   if (!loaded.ok) return loaded;
