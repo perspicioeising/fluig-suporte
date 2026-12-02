@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { formatMetric, splitOnGaps, yDomain, type MetricDef, type SeriesValue } from "../timeline";
 
 const W = 640;
-const H = 180;
+const H = 150;
 const PAD = { top: 12, right: 12, bottom: 22, left: 52 };
 const IW = W - PAD.left - PAD.right;
 const IH = H - PAD.top - PAD.bottom;
@@ -120,7 +120,7 @@ export function TimelineChart({
               x2={W - PAD.right}
               y1={y(t.value)}
               y2={y(t.value)}
-              className={t.tone === "danger" ? "stroke-danger/60" : "stroke-warning/60"}
+              className={t.tone === "danger" ? "stroke-danger/40" : "stroke-warning/40"}
               strokeDasharray="6 4"
             />
           ))}

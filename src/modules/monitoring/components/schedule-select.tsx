@@ -2,12 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Check, LoaderCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { getMonitoringInterval, setMonitoringInterval, type IntervalState } from "../actions";
 import { MONITORING_INTERVALS } from "../schedule";
+import { inlineField, inlineSelect } from "./field-styles";
 
-const LABEL: Record<number, string> = { 15: "A cada 15 min", 30: "A cada 30 min", 60: "De hora em hora" };
-const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-60";
+const LABEL: Record<number, string> = { 15: "15 min", 30: "30 min", 60: "1 hora" };
 
 /**
  * Intervalo da coleta agendada (servidor, mesmo com a tela fechada) do ambiente. Diferente da
@@ -32,49 +31,51 @@ export function ScheduleSelect({ environmentId }: { environmentId: string }) {
   const current = state.envId === environmentId ? state.value : null;
   if (current && !current.available) {
     return (
-      <div className="space-y-1">
-        <span className="block text-xs font-medium text-muted">Coleta agendada</span>
-        <p className="max-w-56 text-[11px] leading-tight text-muted" title={current.reason}>De hora em hora (padrão)</p>
-      </div>
+      <span className={inlineField} title={current.reason}>
+        Coleta agendada <span className="text-sm font-medium text-foreground">1 hora</span>
+      </span>
     );
   }
 
   return (
-    <div className="space-y-1">
-      <label htmlFor="mon-schedule" className="flex items-center gap-1.5 text-xs font-medium text-muted">
-        Coleta agendada
-        {pending && <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />}
-        {saved && <Check className="size-3 text-success" aria-label="Salvo" />}
-      </label>
-      <select
-        id="mon-schedule"
-        value={current?.minutes ?? 60}
-        disabled={!current || !current.canEdit || pending}
+    <span className="inline-flex items-center gap-1.5">
+      <label
+        className={inlineField}
         title={
           current && !current.canEdit
             ? "Só owner ou admin do workspace alteram o intervalo."
             : "Coleta feita pelo servidor, mesmo com a tela fechada. Alimenta a Linha do tempo e os avisos."
         }
-        onChange={(e) => {
-          const minutes = Number(e.target.value);
-          setError(null);
-          setSaved(false);
-          start(async () => {
-            const res = await setMonitoringInterval(environmentId, minutes);
-            if (res.ok) {
-              setState({ envId: environmentId, value: { available: true, minutes: minutes as 15 | 30 | 60, canEdit: true } });
-              setSaved(true);
-              setTimeout(() => setSaved(false), 1600);
-            } else setError(res.error ?? "Não foi possível salvar.");
-          });
-        }}
-        className={cn(field)}
       >
-        {MONITORING_INTERVALS.map((m) => (
-          <option key={m} value={m}>{LABEL[m]}</option>
-        ))}
-      </select>
-      {error && <p role="alert" className="max-w-56 text-[11px] text-danger">{error}</p>}
-    </div>
+        <span className="inline-flex items-center gap-1">
+          Coleta agendada
+          {pending && <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />}
+          {saved && <Check className="size-3 text-success" aria-label="Salvo" />}
+        </span>
+        <select
+          value={current?.minutes ?? 60}
+          disabled={!current || !current.canEdit || pending}
+          onChange={(e) => {
+            const minutes = Number(e.target.value);
+            setError(null);
+            setSaved(false);
+            start(async () => {
+              const res = await setMonitoringInterval(environmentId, minutes);
+              if (res.ok) {
+                setState({ envId: environmentId, value: { available: true, minutes: minutes as 15 | 30 | 60, canEdit: true } });
+                setSaved(true);
+                setTimeout(() => setSaved(false), 1600);
+              } else setError(res.error ?? "Não foi possível salvar.");
+            });
+          }}
+          className={inlineSelect}
+        >
+          {MONITORING_INTERVALS.map((m) => (
+            <option key={m} value={m}>{LABEL[m]}</option>
+          ))}
+        </select>
+      </label>
+      {error && <span role="alert" className="max-w-48 text-[11px] leading-tight text-danger">{error}</span>}
+    </span>
   );
 }

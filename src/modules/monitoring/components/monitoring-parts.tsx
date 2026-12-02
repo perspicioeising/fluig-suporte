@@ -31,6 +31,7 @@ import type {
   PoolInfo,
 } from "../analysis";
 import { formatBytes, formatInt, formatPct, formatUptime } from "../format";
+import { AlertList } from "./alert-list";
 
 /** Séries curtas (últimas coletas) para sparklines e variação. */
 export type Series = { users: number[]; oldGen: number[]; threads: number[]; health: number[] };
@@ -50,33 +51,19 @@ const SEVERITY_LABEL: Record<Severity, string> = { alta: "Alta", media: "Média"
 export function StatusBanner({ snapshot }: { snapshot: MonitoringSnapshot }) {
   const style = STATUS_STYLE[snapshot.status];
   const Icon = style.icon;
-  const count = (s: Severity) => snapshot.alerts.filter((a) => a.severity === s).length;
-  const chips = (["alta", "media", "baixa"] as Severity[]).filter((s) => count(s) > 0);
+  // Os alertas já vêm do mais grave ao menos grave: o primeiro resume a situação. As contagens por
+  // severidade ficam só no painel "Precisa de atenção", logo abaixo.
+  const [top, ...rest] = snapshot.alerts;
 
   return (
-    <div role="status" className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-4 animate-fade-in", style.box)}>
-      <Icon className={cn("size-7 shrink-0", style.iconClass)} aria-hidden />
+    <div role="status" className={cn("flex items-center gap-3 rounded-xl border px-4 py-3 animate-fade-in", style.box)}>
+      <Icon className={cn("size-6 shrink-0", style.iconClass)} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-base font-semibold">{style.title}</p>
-        <p className="text-sm text-muted">
-          {snapshot.alerts.length === 0
-            ? "Nenhum alerta pelas regras atuais."
-            : `${snapshot.alerts.length} ${snapshot.alerts.length === 1 ? "ponto" : "pontos"} para avaliar, do mais grave ao menos grave.`}
+        <p className="text-sm font-semibold">{style.title}</p>
+        <p className="truncate text-sm text-muted">
+          {!top ? "Nenhum alerta pelas regras atuais." : rest.length > 0 ? `${top.title} · e mais ${rest.length}` : top.title}
         </p>
       </div>
-      {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {chips.map((s) => {
-            const SIcon = SEVERITY_ICON[s];
-            return (
-              <span key={s} className={cn("inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs", SEVERITY_TEXT[s])}>
-                <SIcon className="size-3.5" aria-hidden />
-                {count(s)} {SEVERITY_LABEL[s].toLowerCase()}
-              </span>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
@@ -216,23 +203,7 @@ export function AttentionPanel({ alerts }: { alerts: MonitoringAlert[] }) {
           Nada fora do esperado em memória, disco, logs, pools, licenças e healthCheck.
         </p>
       ) : (
-        <ul className="space-y-2">
-          {alerts.map((a) => {
-            const Icon = SEVERITY_ICON[a.severity];
-            return (
-              <li key={a.id} className="flex gap-3 rounded-lg bg-surface-2 p-3 animate-fade-in">
-                <Icon className={cn("mt-0.5 size-4 shrink-0", SEVERITY_TEXT[a.severity])} aria-hidden />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">
-                    {a.title}
-                    <span className={cn("ml-2 text-xs font-normal", SEVERITY_TEXT[a.severity])}>{SEVERITY_LABEL[a.severity]}</span>
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted">{a.detail}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <AlertList alerts={alerts} icon={SEVERITY_ICON} text={SEVERITY_TEXT} label={SEVERITY_LABEL} />
       )}
     </CollapsiblePanel>
   );

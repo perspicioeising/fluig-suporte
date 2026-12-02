@@ -19,7 +19,7 @@ export function CurrentEnvironment({ className, label = "Ambiente" }: { classNam
   if (!ctx) return null;
   return (
     <div className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
-      <span className="text-xs font-medium text-muted">{label}</span>
+      {label && <span className="text-xs font-medium text-muted">{label}</span>}
       {env ? (
         <span className="flex min-w-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1" title={`${env.host} · ${AUTH_LABELS[env.authType]}`}>
           <span className={cn("size-2 shrink-0 rounded-full", env.status ? DOT[env.status] : "bg-border")} aria-hidden />

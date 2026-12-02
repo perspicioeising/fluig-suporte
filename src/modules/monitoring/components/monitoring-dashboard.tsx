@@ -16,6 +16,7 @@ import { ServicesPanel } from "./services-panel";
 import { TrendPanel } from "./trend-panel";
 import { TimelinePanel } from "./timeline-panel";
 import { ScheduleSelect } from "./schedule-select";
+import { inlineField, inlineSelect } from "./field-styles";
 import type { TrendResult } from "../history";
 import {
   AttentionPanel,
@@ -48,7 +49,7 @@ const AUTO_OPTIONS = [
   { label: "A cada 5 min", seconds: 300 },
 ];
 
-const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none-colors hover:border-accent/50";
+
 
 function toPoint(s: MonitoringSnapshot): Point {
   const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
@@ -162,37 +163,39 @@ export function MonitoringDashboard({
   return (
     <div className="space-y-4">
       {/* Barra de controle */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface p-3 shadow-sm">
-        <CurrentEnvironment className="w-full" />
-        <div className="space-y-1">
-          <label htmlFor="mon-auto" className="block text-xs font-medium text-muted" title="Só enquanto esta tela está aberta">Atualizar a tela</label>
-          <select id="mon-auto" value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={field}>
-            {AUTO_OPTIONS.map((o) => (
-              <option key={o.seconds} value={o.seconds}>{o.label}</option>
-            ))}
-          </select>
-        </div>
-
-        <ScheduleSelect environmentId={envId} />
-
-        <button
-          type="button"
-          onClick={() => load(envId)}
-          disabled={pending || !envId}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
-        >
-          <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
-          {pending ? "Coletando..." : "Atualizar"}
-        </button>
-
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          {snapshot && <HealthPill health={snapshot.health} />}
-          {snapshot && (
-            <p className="text-xs text-muted" aria-live="polite">
-              Coletado às {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR")}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-surface px-3 py-2.5 shadow-sm">
+        <CurrentEnvironment label="" />
+        {snapshot && (
+          <div className="flex flex-wrap items-center gap-2">
+            <HealthPill health={snapshot.health} />
+            <p className="text-xs text-muted tabular-nums" aria-live="polite">
+              {new Date(snapshot.collectedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
               {snapshot.clusterNode && <> · nó {snapshot.clusterNode}</>}
             </p>
-          )}
+          </div>
+        )}
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className={inlineField} title="Recarrega os dados só enquanto esta tela está aberta">
+            <span>Atualizar tela</span>
+            <select value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={inlineSelect}>
+              {AUTO_OPTIONS.map((o) => (
+                <option key={o.seconds} value={o.seconds}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <ScheduleSelect environmentId={envId} />
+
+          <button
+            type="button"
+            onClick={() => load(envId)}
+            disabled={pending || !envId}
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
+          >
+            <RefreshCw className={cn("size-4", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            {pending ? "Coletando..." : "Atualizar"}
+          </button>
         </div>
       </div>
 

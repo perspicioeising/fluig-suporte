@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChartLine, Clock, Download, Server } from "lucide-react";
+import { ChartLine, Download, Info } from "lucide-react";
+import { inlineFieldSm, inlineSelectSm } from "./field-styles";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { TrendResult } from "../history";
@@ -49,48 +50,45 @@ function MetricCard({ metric, points, from, to }: { metric: MetricDef; points: T
   const legend = series.filter((s) => s.values.length > 0);
 
   return (
-    <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm" aria-label={metric.title}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold">{metric.title}</h3>
-          <p className="mt-0.5 text-xs text-muted">{metric.hint}</p>
-        </div>
-        {stats && <p className="text-lg font-semibold tabular-nums">{formatMetric(stats.last.value, metric.unit)}</p>}
+    <section className="space-y-2 rounded-xl bg-surface px-4 pb-3 pt-3.5 shadow-sm" aria-label={metric.title}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+          <span className="truncate">{metric.title}</span>
+          <span title={metric.hint} aria-label={metric.hint} role="img" className="inline-flex shrink-0 cursor-help">
+            <Info className="size-3.5 text-muted/70" aria-hidden />
+          </span>
+        </h3>
+        {stats && <p className="shrink-0 text-lg font-semibold tabular-nums">{formatMetric(stats.last.value, metric.unit)}</p>}
       </div>
       {!stats ? (
-        <p className="rounded-lg bg-surface-2 px-3 py-6 text-center text-xs text-muted">
-          Sem dados deste indicador no período. Ele passa a aparecer a partir das próximas coletas.
-        </p>
+        <p className="rounded-lg bg-surface-2/60 px-3 py-8 text-center text-xs text-muted">Sem dados no período.</p>
       ) : (
         <>
           <TimelineChart metric={metric} series={series} from={from} to={to} peak={peakAll?.peak ?? null} />
-          <dl className="grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-lg bg-surface-2 px-2.5 py-1.5">
-              <dt className="text-muted">Pico</dt>
-              <dd className="font-semibold tabular-nums text-danger">{formatMetric(peakAll!.peak.value, metric.unit)}</dd>
-              <dd className="text-[11px] text-muted tabular-nums">{dateTime(peakAll!.peak.at)}</dd>
-            </div>
-            <div className="rounded-lg bg-surface-2 px-2.5 py-1.5">
-              <dt className="text-muted">Média</dt>
-              <dd className="font-semibold tabular-nums">{formatMetric(stats.avg, metric.unit)}</dd>
-              <dd className="text-[11px] text-muted">{stats.count} coleta(s)</dd>
-            </div>
-            <div className="rounded-lg bg-surface-2 px-2.5 py-1.5">
-              <dt className="text-muted">Mínimo</dt>
-              <dd className="font-semibold tabular-nums">{formatMetric(stats.min.value, metric.unit)}</dd>
-              <dd className="text-[11px] text-muted tabular-nums">{dateTime(stats.min.at)}</dd>
-            </div>
-          </dl>
-          {legend.length > 1 && (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-              {legend.map((s) => (
-                <span key={s.key} className="inline-flex items-center gap-1.5">
-                  <LegendSwatch s={s} />
-                  {s.label}
-                </span>
-              ))}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted tabular-nums">
+            <p className="flex flex-wrap gap-x-3 gap-y-0.5">
+              <span title={`Pico em ${dateTime(peakAll!.peak.at)}`}>
+                Pico <span className="font-medium text-danger">{formatMetric(peakAll!.peak.value, metric.unit)}</span>{" "}
+                <span className="text-[11px]">{dateTime(peakAll!.peak.at)}</span>
+              </span>
+              <span title={`${stats.count} coleta(s)`}>
+                Média <span className="font-medium text-foreground">{formatMetric(stats.avg, metric.unit)}</span>
+              </span>
+              <span title={`Mínimo em ${dateTime(stats.min.at)}`}>
+                Mín. <span className="font-medium text-foreground">{formatMetric(stats.min.value, metric.unit)}</span>
+              </span>
             </p>
-          )}
+            {legend.length > 1 && (
+              <p className="flex flex-wrap items-center gap-x-3 text-[11px]">
+                {legend.map((s) => (
+                  <span key={s.key} className="inline-flex items-center gap-1.5">
+                    <LegendSwatch s={s} />
+                    {s.label}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
         </>
       )}
     </section>
@@ -125,6 +123,11 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
   // Nó escolhido que sumiu do histórico (ex.: troca de ambiente) volta para "todos".
   const activeNode = node && nodes.includes(node) ? node : null;
   const points = useMemo(() => pointsInRange(filterByNode(all, activeNode), range), [all, activeNode, range]);
+  // Indicador sem nenhum dado no histórico (ex.: migration nova, Fluig que não informa) não ocupa um
+  // cartão vazio: só é citado no rodapé.
+  const hasData = (m: MetricDef) => m.series.some((s) => !s.limit && all.some((p) => s.get(p) !== null));
+  const shown = TIMELINE_METRICS.filter(hasData);
+  const missing = TIMELINE_METRICS.filter((m) => !hasData(m));
 
   if (!trend) return null;
   if (!trend.available) {
@@ -144,15 +147,11 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Tabs label="Período da linha do tempo" items={ranges} value={range} onChange={setRange} variant="segment" />
-        {nodes.length > 0 && (
-          <label className="inline-flex items-center gap-2 text-xs text-muted">
-            <Server className="size-3.5" aria-hidden />
-            <span>Nó do cluster</span>
-            <select
-              value={activeNode ?? ""}
-              onChange={(e) => setNode(e.target.value || null)}
-              className="h-8 rounded-lg bg-surface-2 px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
+        {/* Com um nó só (ou instância única) não há o que filtrar. */}
+        {nodes.length > 1 && (
+          <label className={inlineFieldSm}>
+            <span>Nó</span>
+            <select value={activeNode ?? ""} onChange={(e) => setNode(e.target.value || null)} className={inlineSelectSm}>
               <option value="">Todos ({nodes.length})</option>
               {nodes.map((n) => (
                 <option key={n} value={n}>
@@ -162,10 +161,8 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
             </select>
           </label>
         )}
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          <Clock className="size-3.5" aria-hidden />
-          {points.length} coleta(s) no período
-          {first && <> · histórico desde {dateTime(first.at)}</>}
+        <p className="text-xs text-muted tabular-nums" title={first ? `Histórico desde ${dateTime(first.at)}` : undefined}>
+          {points.length} coleta(s)
         </p>
         <div className="ml-auto flex items-center gap-2">
           <button
@@ -208,16 +205,16 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
         </div>
       ) : (
         <div className="grid gap-4 @5xl/main:grid-cols-2">
-          {TIMELINE_METRICS.map((m) => (
+          {shown.map((m) => (
             <MetricCard key={m.id} metric={m} points={points} from={from} to={to} />
           ))}
         </div>
       )}
 
       <p className="text-[11px] text-muted">
-        Guardamos só números agregados de cada coleta, por até 30 dias. Os valores são os do momento da coleta; o
-        &quot;pico da JVM&quot; vem do próprio Fluig e cobre também o intervalo entre coletas. Em cluster, cada coleta
-        mostra o nó que a atendeu; filtre por nó para ver a memória de cada servidor separadamente.
+        Números agregados de cada coleta, guardados por 30 dias{first && <> (histórico desde {dateTime(first.at)})</>}. Passe o
+        mouse no ícone ao lado do título para ver o que cada gráfico mede.
+        {missing.length > 0 && <> Ainda sem dados: {missing.map((m) => m.title).join(", ")}.</>}
       </p>
     </div>
   );
