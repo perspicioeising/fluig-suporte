@@ -56,6 +56,14 @@ export const CredentialsSchemas = {
   basic: z.object({
     username: z.string().min(1, { error: "Informe o usuário." }).max(300),
     password: z.string().min(1, { error: "Informe a senha." }).max(500),
+    // Fluig 1.8 com várias empresas: o login do portal vai para /portal/p/{tenant}/j_security_check.
+    tenant: z
+      .string()
+      .trim()
+      .max(40)
+      .regex(/^[A-Za-z0-9_-]*$/, { error: "Use só o código da empresa (ex.: 2)." })
+      .optional()
+      .transform((v) => v || undefined),
   }),
   bearer: z.object({
     token: z.string().min(1, { error: "Informe o token." }).max(4000),

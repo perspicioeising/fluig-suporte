@@ -44,25 +44,76 @@ export function cookieHeaderFrom(setCookie: string | undefined): string {
   return [...new Set(pairs)].join("; ");
 }
 
-export async function portalLogin(url: URL, credentials: { username: string; password: string }): Promise<{ ok: true; cookie: string } | Failure> {
+/** Junta cabeçalhos Cookie; o mesmo nome no segundo substitui o do primeiro (o login renova a sessão). */
+export function mergeCookies(...headers: string[]): string {
+  const jar = new Map<string, string>();
+  for (const h of headers) {
+    for (const pair of h.split(/;\s*/)) {
+      const i = pair.indexOf("=");
+      if (i > 0) jar.set(pair.slice(0, i), pair.slice(i + 1));
+    }
+  }
+  return [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+/** Código da empresa (tenant) do portal: só letras, números, hífen e sublinhado. */
+export const TENANT_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+const TENANT_MISSING =
+  "Este Fluig exige a empresa (tenant) no login, comum no Fluig 1.8 com várias empresas. Em Ambientes › Credenciais, informe o código que aparece no endereço do portal (ex.: 2 em /portal/p/2/home).";
+
+/**
+ * Login no portal. Fluig 2.x aceita /portal/j_security_check direto. No Fluig 1.8 com várias
+ * empresas, o login precisa ir para /portal/p/{tenant}/j_security_check, como faz o formulário do
+ * próprio portal (ação relativa à página da empresa); sem isso o portal responde "Empresa não
+ * encontrada" com HTTP 200. Com tenant, abre antes a página da empresa para receber a sessão dela.
+ */
+export async function portalLogin(
+  env: Pick<RunnableEnvironment, "base_url">,
+  credentials: { username: string; password: string; tenant?: string },
+): Promise<{ ok: true; cookie: string } | Failure> {
+  const tenant = credentials.tenant && TENANT_RE.test(credentials.tenant) ? credentials.tenant : null;
+  const target = buildTargetUrl(env, tenant ? `/portal/p/${tenant}/j_security_check` : LOGIN_PATH);
+  if (!target.ok) return target;
   const body = `j_username=${encodeURIComponent(credentials.username)}&j_password=${encodeURIComponent(credentials.password)}`;
   let res: SafeResponse;
+  let preCookie = "";
   try {
+    if (tenant) {
+      const page = buildTargetUrl(env, `/portal/p/${tenant}/home`);
+      if (!page.ok) return page;
+      const first = await safeRequest({ url: page.url, method: "GET", headers: { Accept: "text/html", "User-Agent": "FluigRadar/1.0" }, timeoutMs: TIMEOUT_MS });
+      preCookie = cookieHeaderFrom(first.headers["set-cookie"]);
+    }
     res = await safeRequest({
-      url,
+      url: target.url,
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html", "User-Agent": "FluigRadar/1.0" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "text/html",
+        "User-Agent": "FluigRadar/1.0",
+        ...(preCookie ? { Cookie: preCookie } : {}),
+      },
       body,
       timeoutMs: TIMEOUT_MS,
     });
   } catch (error) {
     return { ok: false, status: 502, error: friendlyNetworkError(error) };
   }
-  const cookie = cookieHeaderFrom(res.headers["set-cookie"]);
+  const fresh = cookieHeaderFrom(res.headers["set-cookie"]);
+  const cookie = mergeCookies(preCookie, fresh);
   const location = res.headers["location"] ?? "";
   // Sucesso: redireciona para a home com cookies de sessão. Falha: volta ao login ou sem sessão.
   const accepted = res.status >= 300 && res.status < 400 && cookie.includes("JSESSIONID") && !/login|error|erro/i.test(location);
   if (!accepted) {
+    const html = res.body.toString("utf8", 0, 6000);
+    if (/Empresa n[ãa]o encontrada|tenantNotSelected|Company not found/i.test(html)) {
+      return {
+        ok: false,
+        status: 401,
+        error: tenant ? `O portal não encontrou a empresa "${tenant}". Confira o código da empresa (tenant) em Ambientes › Credenciais.` : TENANT_MISSING,
+      };
+    }
     const where = location ? ` → ${location.split("?")[0]}` : "";
     return {
       ok: false,
@@ -80,10 +131,6 @@ export function getWithCookie(url: URL, cookie: string, timeoutMs = TIMEOUT_MS):
     headers: { Accept: "application/json", "User-Agent": "FluigRadar/1.0", Cookie: cookie },
     timeoutMs,
   });
-}
-
-export function loginUrl(env: Pick<RunnableEnvironment, "base_url">) {
-  return buildTargetUrl(env, LOGIN_PATH);
 }
 
 /** Resposta de um GET com a sessão do portal. */
@@ -114,9 +161,7 @@ export async function portalGetMany(
     if (!built.ok) return built;
     urls.push(built.url);
   }
-  const login = loginUrl(env);
-  if (!login.ok) return login;
-  const key = `${env.id}:${credentials.username}`;
+  const key = `${env.id}:${credentials.username}:${credentials.tenant ?? ""}`;
 
   const run = async (cookie: string) =>
     Promise.all(
@@ -141,7 +186,7 @@ export async function portalGetMany(
       if (!first.some((r) => looksLikeLoginPage(r.res))) return { ok: true, results: first.map((r) => r.out) };
       forgetSession(key);
     }
-    const session = await portalLogin(login.url, credentials);
+    const session = await portalLogin(env, credentials);
     if (!session.ok) return session;
     cookie = session.cookie;
     const second = await run(cookie);

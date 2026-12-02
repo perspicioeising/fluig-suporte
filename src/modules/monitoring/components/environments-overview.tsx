@@ -25,12 +25,16 @@ export function EnvironmentsOverview({
   environments,
   overview,
   currentId,
+  tab,
 }: {
   environments: { id: string; name: string }[];
   overview: EnvironmentOverview[];
   currentId: string;
+  /** Aba aberta, mantida ao trocar de ambiente. */
+  tab?: string;
 }) {
-  if (environments.length < 2) return null;
+  // Único seletor de ambiente do Monitoramento: aparece mesmo com um só ambiente (mostra qual é).
+  if (environments.length === 0) return null;
   const byId = new Map(overview.map((o) => [o.environmentId, o]));
   const rows = environments
     .map((e) => ({ env: e, o: byId.get(e.id) }))
@@ -43,7 +47,7 @@ export function EnvironmentsOverview({
         return (
           <Link
             key={env.id}
-            href={`/monitoramento?env=${env.id}`}
+            href={`/monitoramento?env=${env.id}${tab && tab !== "geral" ? `&aba=${tab}` : ""}`}
             aria-current={env.id === currentId ? "page" : undefined}
             className={cn(
               "flex min-w-44 shrink-0 flex-col gap-1 rounded-xl border bg-surface px-3 py-2 text-left transition hover:border-accent/50",

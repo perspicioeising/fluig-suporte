@@ -13,7 +13,6 @@ import {
   cachedSession,
   forgetSession,
   getWithCookie,
-  loginUrl,
   portalLogin,
   rememberSession,
 } from "@/modules/environments/portal-session";
@@ -100,12 +99,9 @@ export async function collectReport(
   if (!licenseUrl.ok) return licenseUrl;
   const monitorsUrl = buildTargetUrl(env, MONITORS_PATH);
   if (!monitorsUrl.ok) return monitorsUrl;
-  const loginTarget = loginUrl(env);
-  if (!loginTarget.ok) return loginTarget;
-
   const started = Date.now();
   const healthPromise = probeHealth(env);
-  const cacheKey = `${env.id}:${credentials.username}`;
+  const cacheKey = `${env.id}:${credentials.username}:${credentials.tenant ?? ""}`;
 
   let reportJson: unknown;
   let licenseRes: SafeResponse | null = null;
@@ -128,7 +124,7 @@ export async function collectReport(
 
     // 2. Sem sessão válida: faz login e consulta de novo.
     if (reportJson === undefined) {
-      const session = await portalLogin(loginTarget.url, credentials);
+      const session = await portalLogin(env, credentials);
       if (!session.ok) return session;
       const [report, license, monitors] = await Promise.all([
         getWithCookie(reportUrl.url, session.cookie),

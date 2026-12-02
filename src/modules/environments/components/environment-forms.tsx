@@ -115,6 +115,10 @@ export function CredentialsForm({ env }: { env: EnvironmentSummary }) {
           <>
             <Field id={`u-${env.id}`} name="username" label="Usuário" errors={e?.username} autoComplete="off" />
             <Field id={`p-${env.id}`} name="password" label="Senha" type="password" errors={e?.password} autoComplete="new-password" />
+            <Field id={`tn-${env.id}`} name="tenant" label="Empresa (tenant), opcional" errors={e?.tenant} autoComplete="off" />
+            <p className="-mt-1 text-xs text-muted">
+              Só para Fluig com várias empresas (comum no 1.8): o número que aparece no endereço do portal, como o 2 em /portal/p/2/home. Deixe vazio se o login funciona sem ele.
+            </p>
           </>
         )}
         {env.auth_type === "bearer" && <Field id={`t-${env.id}`} name="token" label="Token" type="password" errors={e?.token} autoComplete="off" />}

@@ -103,7 +103,7 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 
 ### Credenciais por tipo
 
-- **Basic:** usuário e senha.
+- **Basic:** usuário, senha e, opcionalmente, a **empresa (tenant)**. Preencha a empresa só em Fluig com várias empresas (comum no 1.8): é o número que aparece no endereço do portal, como o 2 em /portal/p/2/home. Sem ele, esses servidores respondem "Empresa não encontrada" ao login do Monitoramento e do DevTools.
 - **Bearer:** o token.
 - **Header personalizado:** nome e valor do header.
 - **OAuth 1.0a:** consumer key, consumer secret, access token (opcional) e token secret (opcional).
@@ -470,7 +470,7 @@ Cada coleta (a agendada, de hora em hora, e as abertas na tela, no máximo uma a
 
 ### Todos os ambientes
 
-No topo, um **semáforo** mostra cada ambiente Basic pela última coleta guardada (situação, alertas, disco e quando foi coletado), do pior para o melhor. Clique para abrir o ambiente.
+No topo, um **semáforo** mostra cada ambiente Basic pela última coleta guardada (situação, alertas, disco e quando foi coletado), do pior para o melhor. É ali que se escolhe o ambiente: clique no cartão para abri-lo (a aba aberta é mantida).
 
 ### Avisos (notificações)
 
@@ -667,6 +667,10 @@ Execuções e diagnósticos ficam registrados no histórico, com valores sensív
 ### "tenantNotSelected" ou 404 na API REST
 
 O Fluig não identificou o tenant da chamada. Em um ambiente de teste isso ocorreu usando **Basic** na API REST. Use um ambiente com **OAuth 1.0a** (veja [Ambientes e credenciais](#ambientes-credenciais)).
+
+### "Empresa não encontrada" ou "exige a empresa (tenant)" no Monitoramento ou DevTools
+
+O servidor tem várias empresas e o login do portal precisa saber qual usar (comum no Fluig 1.8). Em **Ambientes › Credenciais**, informe a **empresa (tenant)**: o número do endereço do portal, como o 2 em /portal/p/2/home, junto com o usuário e a senha.
 
 ### 401 ou 403 na API REST
 

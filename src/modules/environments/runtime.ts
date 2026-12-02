@@ -32,7 +32,7 @@ export type EnvContext = {
 export type Failure = { ok: false; status: number; error: string };
 
 export type Credentials =
-  | { username: string; password: string }
+  | { username: string; password: string; tenant?: string }
   | { token: string }
   | { headerName: string; headerValue: string }
   | OAuth1Credentials;

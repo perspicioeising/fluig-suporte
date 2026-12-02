@@ -83,7 +83,8 @@ export function MonitoringDashboard({
   initialEnvId: string;
   initialTab: MonitoringTab;
 }) {
-  const [envId, setEnvId] = useState(initialEnvId);
+  // O ambiente é escolhido nos cartões do semáforo (acima); trocar remonta este painel (key na página).
+  const envId = initialEnvId;
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
   const [history, setHistory] = useState<{ envId: string; points: Point[] }>({ envId: "", points: [] });
@@ -154,24 +155,6 @@ export function MonitoringDashboard({
     <div className="space-y-4">
       {/* Barra de controle */}
       <div className="flex flex-wrap items-end gap-3 rounded-xl bg-surface p-3 shadow-sm">
-        <div className="space-y-1">
-          <label htmlFor="mon-env" className="block text-xs font-medium text-muted">Ambiente</label>
-          <select
-            id="mon-env"
-            value={envId}
-            onChange={(e) => {
-              setEnvId(e.target.value);
-              syncUrl(e.target.value, tab);
-              load(e.target.value);
-            }}
-            className={cn(field, "min-w-48")}
-          >
-            {environments.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
-            ))}
-          </select>
-        </div>
-
         <div className="space-y-1">
           <label htmlFor="mon-auto" className="block text-xs font-medium text-muted" title="Só enquanto esta tela está aberta">Atualizar a tela</label>
           <select id="mon-auto" value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={field}>

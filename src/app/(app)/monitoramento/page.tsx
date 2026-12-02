@@ -62,7 +62,7 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
   const overview = await latestSnapshots(list.map((e) => e.id));
   return (
     <div className="space-y-4">
-      <EnvironmentsOverview environments={list} overview={overview} currentId={initialEnvId} />
+      <EnvironmentsOverview environments={list} overview={overview} currentId={initialEnvId} tab={params.aba} />
       {/* key: trocar de ambiente pelo semáforo remonta o painel com o novo ambiente */}
       <MonitoringDashboard key={initialEnvId} environments={list} initialEnvId={initialEnvId} initialTab={params.aba} />
     </div>
