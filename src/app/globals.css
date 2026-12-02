@@ -16,12 +16,18 @@
  *  - semânticas: success / warning / danger (severidades), secondary (links)
  */
 :root {
-  /* Escuro: fundo quase preto com toque de roxo; cartões levemente elevados. */
+  /* Escuro: fundo quase preto com toque de roxo; cartões um degrau acima. */
   --background: #0f0a17;
-  --surface: #181121;
-  --surface-2: #221a2e;
+  --surface: #1a1424;
+  --surface-2: #251e31;
   /* Linhas discretas: separam sem desenhar caixas por toda parte. */
-  --border: #2c2339;
+  --border: #30283f;
+  /*
+   * Elevação. No escuro a sombra não aparece sobre o fundo: o cartão ganha um contorno claro de 1px
+   * (padrão de temas escuros). shadow-sm usa --elevation-sm; Panel e CollapsiblePanel, --elevation-panel.
+   */
+  --elevation-sm: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+  --elevation-panel: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
   --foreground: #f4f1f8;
   --muted: #a79bb8;
   /* Destaque (links, foco, indicadores) em ciano; ação (botões) no roxo da marca. */
@@ -51,6 +57,9 @@
   --surface: #ffffff;
   --surface-2: #f1eef6;
   --border: #e6e1ee;
+  /* Claro: as mesmas sombras de antes (shadow-sm padrão do Tailwind e a sombra suave dos painéis). */
+  --elevation-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elevation-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 6px rgb(0 0 0 / 0.03);
   --foreground: #160a24;
   --muted: #564a67;
   --accent: #753399;
@@ -132,6 +141,7 @@
   --color-chrome-muted: var(--chrome-muted);
   --color-chrome-accent: var(--chrome-accent);
   --color-brand: var(--brand);
+  --shadow-sm: var(--elevation-sm);
   --font-sans: var(--font-geist-sans);
   /* Bordas usam o token suave por padrão (Tailwind 4 usa currentColor sem isso). */
   --default-border-color: var(--border);
@@ -162,23 +172,28 @@ body {
   color: var(--foreground);
 }
 
-/* Barras de rolagem discretas, no tom do tema */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background-clip: padding-box;
-}
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--muted);
+/*
+ * Barras de rolagem discretas, no tom do tema. Na camada base para que utilitários como
+ * [scrollbar-width:none] (barra de abas) consigam sobrescrever; fora de camada, esta regra vencia.
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted);
+  }
 }
 
 /* O cabeçalho é fixo: âncoras (#secao) não ficam escondidas atrás dele */

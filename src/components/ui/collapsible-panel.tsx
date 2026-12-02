@@ -57,7 +57,7 @@ export function CollapsiblePanel({
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group rounded-xl bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04),0_1px_6px_rgb(0_0_0/0.03)]"
+      className="group rounded-xl bg-surface shadow-[var(--elevation-panel)]"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-5 py-4 transition-colors hover:bg-surface-2/50 [&::-webkit-details-marker]:hidden">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
