@@ -58,7 +58,9 @@ export function FindingsCard({
                     rel="noopener noreferrer"
                     className="mt-1 inline-block text-xs text-accent hover:underline"
                   >
-                    Procedimento oficial (Central de Atendimento TOTVS)
+                    {f.issue.reference.includes("github.com/totvs/")
+                      ? "Regra oficial (Agent Skills Fluig, TOTVS)"
+                      : "Procedimento oficial (Central de Atendimento TOTVS)"}
                   </a>
                 )}
                 {solution && <SolutionLink solution={solution} />}

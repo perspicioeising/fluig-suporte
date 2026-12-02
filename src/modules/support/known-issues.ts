@@ -200,6 +200,56 @@ export const KNOWN_ISSUES: KnownIssue[] = [
       "Revise o script do dataset na linha indicada e teste com os mesmos filtros em homologação.",
     ],
   },
+  // ---- Customizações (regras oficiais do repositório TOTVS "fluig-agent-skills", licença MIT) ----
+  {
+    id: "deploy-xml-doctype",
+    title: "Deploy de widget/layout recusado: XML com <!DOCTYPE>",
+    severity: "alta",
+    // O parser XML do Fluig roda com proteção contra XXE (disallow-doctype-decl): qualquer
+    // <!DOCTYPE> no web.xml ou jboss-web.xml faz o deploy inteiro falhar com unableToParseFile.
+    pattern: /wcmapplicationcenter\.unableToParseFile|DOCTYPE is disallowed|disallow-doctype-decl/i,
+    hint: "O Fluig não conseguiu ler um descritor XML do artefato. Segundo a documentação oficial das Agent Skills da TOTVS, o parser do Fluig bloqueia <!DOCTYPE> (proteção contra XXE): uma declaração DOCTYPE no web.xml ou no jboss-web.xml quebra o deploy do artefato inteiro.",
+    reference: "https://github.com/totvs/fluig-agent-skills/blob/main/context/architecture.md",
+    kbQuery: "empacotamento web WEB-INF jboss-web.xml DOCTYPE",
+    checks: [
+      "No pacote do widget ou layout, abra src/main/webapp/WEB-INF/web.xml e jboss-web.xml.",
+      "Remova qualquer linha <!DOCTYPE ...> dos dois arquivos (o conteúdo de referência oficial não tem DOCTYPE).",
+      "Confira se o context-root do jboss-web.xml é /<application.code> do application.info.",
+      "Gere o pacote de novo e refaça o deploy em homologação.",
+    ],
+  },
+  {
+    id: "dataset-server-values-field",
+    title: "Dataset no servidor lendo o resultado como objeto (values[i].coluna)",
+    severity: "media",
+    // No Rhino, DatasetFactory.getDataset devolve um DatasetVO; values é array de arrays Java
+    // (Object[]), sem propriedades nomeadas: row.coluna lança este InternalError.
+    pattern: /Java class "\[Ljava\.lang\.Object;" has no public instance field or method named/i,
+    hint: "Um script do servidor (dataset ou evento) leu o resultado de DatasetFactory.getDataset como se fosse JSON do navegador (result.values[i].coluna). No servidor (Rhino) o retorno é um objeto Java: leia com result.getValue(i, \"coluna\") percorrendo result.rowsCount.",
+    reference: "https://github.com/totvs/fluig-agent-skills/blob/main/context/architecture.md",
+    kbQuery: "DatasetFactory getDataset getValue rowsCount servidor",
+    checks: [
+      "Use Ver contexto no Explorador para achar o dataset ou evento e a linha do erro.",
+      "Troque o acesso values[i].coluna por result.getValue(i, \"coluna\"), iterando até result.rowsCount.",
+      "Teste o dataset em homologação (DevTools › Dataset) com os mesmos filtros.",
+    ],
+  },
+  {
+    id: "rhino-es6-syntax",
+    title: "Sintaxe não suportada pelo Rhino em script do servidor",
+    severity: "media",
+    // Erros de compilação do motor Rhino (scripts server-side: datasets, eventos de formulário,
+    // de processo e globais). Restrito ao Rhino para não casar erro de sintaxe de SQL.
+    pattern: /org\.mozilla\.javascript\.(?:EvaluatorException|EcmaError)|(?:EvaluatorException|SyntaxError): (?:missing ; before statement|syntax error|invalid property id|missing \) after)/i,
+    hint: "Um script do servidor não compilou no Rhino. Datasets e eventos de formulário, processo e globais rodam em ES5: const/let, arrow functions (=>), template literals (`...`), classes e desestruturação não são aceitos. Use var e function.",
+    reference: "https://github.com/totvs/fluig-agent-skills/blob/main/context/architecture.md",
+    kbQuery: "runtime de scripting Rhino ES5 dataset eventos",
+    checks: [
+      "Identifique o script e a linha indicados na exceção (Ver contexto ajuda).",
+      "Procure no script por const, let, =>, crases (`) e class; troque por var e function.",
+      "Lembre que eventos client-side do formulário (beforeSendValidate, beforeMovementOptions) rodam no navegador e aceitam ES6; os server-side, não.",
+    ],
+  },
   {
     id: "mail-send-failed",
     title: "Falha ao enviar e-mail (endereço inválido ou SMTP)",

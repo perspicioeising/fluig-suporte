@@ -2,7 +2,7 @@
  * Importação da documentação oficial do Fluig para o catálogo.
  *
  * Uso:
- *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|topics|translate|lynn-kb|all [--dry-run] [--limit=N] [--dir=documentos]
+ *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|central|fluig-skills|topics|translate|lynn-kb|all [--dry-run] [--limit=N] [--dir=documentos]
  *   (lynn-kb não entra em "all": copia a base local para a busca semântica no LYNN; rode depois das demais.)
  *
  * --dry-run  baixa e interpreta, mas NÃO grava no banco.
@@ -11,6 +11,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { ingestCentralHelp } from "./central-help";
+import { FLUIG_SKILLS_SOURCE, ingestFluigSkills } from "./fluig-skills";
 import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource } from "./lib/db";
 import type { ParseResult } from "./lib/types";
 import { HELP_SOURCE, ingestHelp } from "./help";
@@ -68,6 +69,7 @@ async function main() {
     { key: "help", label: "Guia de uso do aplicativo (src/modules/help)", sourceSlug: HELP_SOURCE.slug, run: async () => ingestHelp() },
     { key: "tdn", label: `SOAP e documentação conceitual (TDN salvo em ${dir})`, sourceSlug: SOAP_SOURCE_SLUG, run: async () => ingestTdnLocal(dir) },
     { key: "central", label: "Central de Atendimento TOTVS (artigos públicos do Fluig)", sourceSlug: "", run: () => ingestCentralHelp(limit) },
+    { key: "fluig-skills", label: "Fluig Agent Skills (TOTVS, GitHub, licença MIT)", sourceSlug: FLUIG_SKILLS_SOURCE.slug, run: () => ingestFluigSkills(limit) },
   ];
 
   if (source === "translate") {
