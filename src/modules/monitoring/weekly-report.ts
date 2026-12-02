@@ -96,7 +96,7 @@ export function weeklySection(envName: string, points: TrendPoint[], notificatio
 
 /** Mensagem completa: cabeçalho com o período e um bloco por ambiente. */
 export function weeklyMessage(sections: string[], from: number, to: number, appUrl: string | null): string {
-  const L = [`*Fluig Radar · resumo semanal (${day(from)} a ${day(to)})*`, "", sections.join("\n\n")];
+  const L = [`*Hubble · resumo semanal (${day(from)} a ${day(to)})*`, "", sections.join("\n\n")];
   if (appUrl) L.push("", `Abrir o Monitoramento: ${appUrl}`);
   return L.join("\n");
 }

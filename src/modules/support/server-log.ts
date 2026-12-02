@@ -9,7 +9,7 @@ import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
  * Download do log do servidor, o mesmo do Painel de controle › Segurança e acesso › Controle de
  * log (widget WCMLogControl: GET /portal/api/rest/wcm/service/userlog/downloadServerLog, que
  * responde um .zip gerado na hora). Somente leitura, com a sessão do portal. O arquivo passa em
- * streaming pelo servidor do Radar até o navegador, sem ser gravado; a análise continua no navegador.
+ * streaming pelo servidor do Hubble até o navegador, sem ser gravado; a análise continua no navegador.
  */
 const DOWNLOAD_PATH = "/portal/api/rest/wcm/service/userlog/downloadServerLog";
 

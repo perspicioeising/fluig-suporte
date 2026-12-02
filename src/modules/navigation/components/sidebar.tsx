@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, Radar, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { PRIMARY_NAV_ITEMS, type NavItem } from "../nav-items";
@@ -150,9 +151,7 @@ export function Sidebar() {
       >
         {/* Marca */}
         <div className="flex h-16 shrink-0 items-center gap-2.5 px-4 lg:sidebar-collapsed:justify-center lg:sidebar-collapsed:px-0">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white shadow-sm shadow-black/30">
-            <Radar className="size-4.5" aria-hidden />
-          </span>
+          <BrandMark />
           <span className="min-w-0 leading-tight lg:sidebar-collapsed:sr-only">
             <span className="block truncate text-sm font-semibold">{APP_NAME}</span>
           </span>

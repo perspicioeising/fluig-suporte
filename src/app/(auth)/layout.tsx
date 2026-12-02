@@ -1,4 +1,5 @@
-import { BellRing, CircleCheck, Radar, ShieldCheck } from "lucide-react";
+import { BellRing, CircleCheck, ShieldCheck } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { APP_NAME } from "@/lib/brand";
 
 /** Alturas fixas do mini-histograma ilustrativo (não são dados reais). */
@@ -22,9 +23,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <div className="absolute top-0 left-0 flex items-center gap-2.5 p-10">
-          <span className="grid size-9 place-items-center rounded-xl bg-white/10 text-chrome-accent">
-            <Radar className="size-5" aria-hidden />
-          </span>
+          <BrandMark size="lg" />
           <span className="text-lg font-semibold tracking-tight">{APP_NAME}</span>
         </div>
 
@@ -97,9 +96,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
       <section className="flex items-center justify-center px-6 py-28 sm:px-10">
         <div className="w-full max-w-[22rem]">
           <div className="mb-10 flex items-center gap-2.5 lg:hidden">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#753399] text-white">
-              <Radar className="size-5" aria-hidden />
-            </span>
+            <BrandMark size="lg" />
             <span className="text-lg font-semibold tracking-tight">{APP_NAME}</span>
           </div>
           {children}

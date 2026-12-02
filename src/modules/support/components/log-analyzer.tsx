@@ -164,7 +164,7 @@ export function LogAnalyzer({
               Baixar do ambiente {env.name}
             </button>
             <p className="mt-1.5 text-xs text-muted">
-              Usa o Controle de log do Fluig (log completo do servidor, em zip). O arquivo passa pelo Radar só em trânsito e é
+              Usa o Controle de log do Fluig (log completo do servidor, em zip). O arquivo passa pelo Hubble só em trânsito e é
               descompactado e analisado aqui no navegador.
             </p>
           </div>

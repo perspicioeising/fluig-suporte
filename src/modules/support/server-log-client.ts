@@ -35,7 +35,7 @@ export function isLogEntry(name: string): boolean {
 export type DownloadProgress = { downloaded: number; extracted: number };
 
 /**
- * Baixa o log do servidor do ambiente pelo Radar e descompacta no navegador enquanto chega
+ * Baixa o log do servidor do ambiente pelo Hubble e descompacta no navegador enquanto chega
  * (fflate em streaming). Devolve um File pronto para o analisador, que continua rodando só aqui.
  */
 export async function downloadServerLog(environmentId: string, onProgress: (p: DownloadProgress) => void, signal: AbortSignal): Promise<File> {

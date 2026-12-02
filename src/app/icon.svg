@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Favicon do Hubble: mesmo desenho de src/components/ui/brand-mark.tsx, com cores fixas (roxo noturno + ciano TOTVS). -->
+  <rect width="32" height="32" rx="8" fill="#1d0e2d"/>
+  <g transform="translate(4 4)" fill="none">
+    <g transform="rotate(-20 12 12)">
+      <path d="M2 12 A10 3 0 0 1 22 12" stroke="#00dbff" stroke-width="1.8" stroke-linecap="round" opacity="0.45"/>
+      <circle cx="12" cy="12" r="5.2" fill="#00dbff"/>
+      <path d="M5.5 14.28 A10 3 0 0 0 18.5 14.28" stroke="#1d0e2d" stroke-width="3"/>
+      <path d="M2 12 A10 3 0 0 0 22 12" stroke="#00dbff" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <circle cx="20.4" cy="4.2" r="1.4" fill="#00dbff"/>
+  </g>
+</svg>

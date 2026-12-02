@@ -26,9 +26,9 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: "visao-geral",
     group: "Começando",
     title: "Visão geral",
-    summary: "O que é o Fluig Radar e como as partes se encaixam.",
+    summary: "O que é o Hubble e como as partes se encaixam.",
     body: md`
-O **Fluig Radar** é uma ferramenta para desenvolvedores e analistas que trabalham com integrações com o **TOTVS Fluig**. Ele reúne, no mesmo lugar, a documentação das APIs, geradores de código, um cliente para testar chamadas, um laboratório de Web Services SOAP, um assistente de IA e um diagnóstico de erros.
+O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham com integrações com o **TOTVS Fluig**. Ele reúne, no mesmo lugar, a documentação das APIs, geradores de código, um cliente para testar chamadas, um laboratório de Web Services SOAP, um assistente de IA e um diagnóstico de erros.
 
 ### Para que serve cada módulo
 
@@ -394,7 +394,7 @@ A tela **Análises** reúne, em quatro abas, a investigação de um atendimento:
 
 ### Aba Logs
 
-Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Radar pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo do servidor, em zip), repassa em streaming sem gravar e o navegador descompacta e analisa. Funciona no Fluig 1.8 (testado com 242 MB); em versões que não oferecem esse download, a tela avisa e você envia o arquivo manualmente. O download exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos por usuário. Na **Visão geral**, cada seção vem **recolhida** (o título mostra a contagem); clique na seção para abrir ou use o botão **Expandir todos** (com tudo aberto, ele vira **Recolher todos**). Os cartões de Reinícios e Problemas detectados abrem a Visão geral já expandida. O app processa e mostra:
+Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Hubble pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo do servidor, em zip), repassa em streaming sem gravar e o navegador descompacta e analisa. Funciona no Fluig 1.8 (testado com 242 MB); em versões que não oferecem esse download, a tela avisa e você envia o arquivo manualmente. O download exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos por usuário. Na **Visão geral**, cada seção vem **recolhida** (o título mostra a contagem); clique na seção para abrir ou use o botão **Expandir todos** (com tudo aberto, ele vira **Recolher todos**). Os cartões de Reinícios e Problemas detectados abrem a Visão geral já expandida. O app processa e mostra:
 
 - **Resumo:** tamanho, total de eventos, período coberto e contagem por nível (ERROR, WARN, INFO...).
 - **Disponibilidade e reinícios:** detecta cada vez que o serviço **reiniciou** (pelo marco de subida "up and running" / WildFly started). Para cada reinício informa o horário, o tempo fora do ar (quando há uma parada registrada antes) e a causa provável: **precedido por OutOfMemory**, **precedido por erro FATAL**, **parada registrada antes** (possível manutenção) ou **sem parada limpa antes** (possível queda abrupta). Vários reinícios em janela curta são sinalizados como **possível crash loop**. É o caminho para investigar **indisponibilidade** — a detecção é pelo reinício em si, não por silêncio no log.

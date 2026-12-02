@@ -1,4 +1,4 @@
-# Roteiro da apresentação: Fluig Radar
+# Roteiro da apresentação: Hubble
 
 Público: time de suporte, produto e gestão (reunião sobre monitoramento unificado e demonstrações internas de IA).
 Duração sugerida: 20 minutos, 12 slides, mais 8 minutos de demonstração.
@@ -10,7 +10,7 @@ Uma única ferramenta para o analista de suporte investigar um atendimento do co
 ## Slides
 
 **1. Título**
-Fluig Radar. Suporte mais rápido, com fonte oficial.
+Hubble. Suporte mais rápido, com fonte oficial.
 
 **2. O problema** (da reunião)
 - Lentidões recorrentes e disco cheio sem aviso: falta visibilidade proativa.

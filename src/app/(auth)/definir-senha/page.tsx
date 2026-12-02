@@ -9,7 +9,7 @@ export default function SetPasswordPage() {
     <div className="space-y-6">
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight">Definir senha</h1>
-        <p className="text-sm text-muted">Crie a senha de acesso. Depois você entra direto no Radar.</p>
+        <p className="text-sm text-muted">Crie a senha de acesso. Depois você entra direto no Hubble.</p>
       </div>
       <SetPasswordForm />
     </div>

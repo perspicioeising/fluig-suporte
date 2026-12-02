@@ -1,4 +1,4 @@
-# Fluig Radar: manual de funcionalidades
+# Hubble: manual de funcionalidades
 
 Ferramenta web para suporte e desenvolvimento no **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações REST e SOAP, analisa logs e configurações, monitora ambientes e usa IA com fonte citada.
 

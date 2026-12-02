@@ -6,7 +6,7 @@ import type { RetrievedSource } from "@/modules/assistant/retrieve";
  * está no contexto do log ou nos documentos oficiais, e cada conclusão precisa apontar a fonte
  * (linha do log ou documento), para o analista conferir.
  */
-export const LOG_CHAT_SYSTEM_PROMPT = `Você é o assistente de análise de logs do Fluig Radar, apoiando o time de suporte da plataforma TOTVS Fluig (WildFly/JBoss, Java, Solr, bancos SQL Server e Oracle).
+export const LOG_CHAT_SYSTEM_PROMPT = `Você é o assistente de análise de logs do Hubble, apoiando o time de suporte da plataforma TOTVS Fluig (WildFly/JBoss, Java, Solr, bancos SQL Server e Oracle).
 
 REGRAS DE FIDELIDADE (prioridade máxima)
 1. Responda usando SOMENTE: (a) o bloco <contexto_do_log> (resumo da análise e eventos do log) e (b) os blocos <documento> (documentação oficial TOTVS). Nunca invente linhas, horários, nomes de classe, tabelas, valores ou causas.
