@@ -26,6 +26,8 @@ export const RATE_RULES = {
   logChatDay: { limit: 200, windowSeconds: 86_400 },
   /** Uma linha de auditoria por hora para o acesso de analista TOTVS a um ambiente. */
   staffAccessAudit: { limit: 1, windowSeconds: 3600 },
+  /** Download do log do servidor (arquivo grande, gerado na hora pelo Fluig). */
+  logDownload: { limit: 6, windowSeconds: 600 },
   /** Gestão de clientes e membros (convites). */
   membersWrite: { limit: 30, windowSeconds: 600 },
 } as const satisfies Record<string, RateRule>;

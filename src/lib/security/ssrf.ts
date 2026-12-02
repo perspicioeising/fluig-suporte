@@ -225,3 +225,71 @@ export async function safeRequest(options: {
 
 // Tipo do callback `lookup` aceito pelo node:http (evita depender de tipos internos).
 type net_lookup = NonNullable<http.RequestOptions["lookup"]>;
+
+export type SafeStream = {
+  status: number;
+  headers: Record<string, string>;
+  /** Corpo como stream web (para repassar ao navegador sem carregar tudo na memória). */
+  body: ReadableStream<Uint8Array>;
+};
+
+/**
+ * Igual ao safeRequest (mesma validação de destino, DNS e sem seguir redirecionamentos), mas
+ * devolve o corpo em streaming e sem descompactar. Para arquivos grandes (ex.: log do servidor).
+ * `maxBytes` corta a transferência; `idleTimeoutMs` vale para cada pausa sem dados.
+ */
+export async function safeStream(options: {
+  url: URL;
+  headers: Record<string, string>;
+  idleTimeoutMs?: number;
+  maxBytes?: number;
+  signal?: AbortSignal;
+}): Promise<SafeStream> {
+  const { url, idleTimeoutMs = 60_000, maxBytes = 4 * 1024 * 1024 * 1024 } = options;
+  assertSafeHost(url);
+  const transport = url.protocol === "https:" ? https : http;
+  const headers = { ...sanitizeRequestHeaders(options.headers), "accept-encoding": "identity" } as Record<string, string>;
+
+  return new Promise<SafeStream>((resolve, reject) => {
+    const req = transport.request(
+      url,
+      { method: "GET", headers, lookup: safeLookup as unknown as net_lookup, agent: false, timeout: idleTimeoutMs },
+      (res) => {
+        const outHeaders: Record<string, string> = {};
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (v !== undefined) outHeaders[k] = Array.isArray(v) ? v.join(", ") : String(v);
+        }
+        let received = 0;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            res.on("data", (chunk: Buffer) => {
+              received += chunk.length;
+              if (received > maxBytes) {
+                controller.error(new Error("Arquivo maior que o limite aceito."));
+                res.destroy();
+                return;
+              }
+              controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+              // Contrapressão: pausa a leitura do Fluig enquanto o navegador não consome.
+              if ((controller.desiredSize ?? 1) <= 0) res.pause();
+            });
+            res.on("end", () => controller.close());
+            res.on("error", (e) => controller.error(e));
+          },
+          pull() {
+            res.resume();
+          },
+          cancel() {
+            res.destroy();
+            req.destroy();
+          },
+        });
+        resolve({ status: res.statusCode ?? 0, headers: outHeaders, body });
+      },
+    );
+    options.signal?.addEventListener("abort", () => req.destroy(new Error("Cancelado.")));
+    req.on("timeout", () => req.destroy(new Error("ETIMEDOUT")));
+    req.on("error", reject);
+    req.end();
+  });
+}

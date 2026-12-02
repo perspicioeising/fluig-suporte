@@ -20,6 +20,7 @@ export type AuditAction =
   | "monitoring.interval"
   | "inspector.request"
   | "inspector.dataset"
+  | "log.download"
   | "staff.access"
   | "staff.join"
   | "workspace.create"

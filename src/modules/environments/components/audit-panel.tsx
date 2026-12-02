@@ -14,6 +14,13 @@ const LABEL: Record<string, string> = {
   "monitoring.interval": "Mudou o intervalo da coleta",
   "inspector.request": "Consultou solicitação no DevTools",
   "inspector.dataset": "Consultou dataset no DevTools",
+  "log.download": "Baixou o log do servidor",
+  "staff.access": "Analista TOTVS acessou o ambiente",
+  "staff.join": "Analista TOTVS entrou como admin",
+  "workspace.create": "Criou o cliente",
+  "member.add": "Adicionou membro",
+  "member.role": "Mudou o papel de um membro",
+  "member.remove": "Removeu membro",
 };
 
 function summary(r: AuditRow): string {
