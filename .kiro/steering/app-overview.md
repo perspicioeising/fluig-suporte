@@ -16,7 +16,7 @@ Documentação detalhada (carregada sob demanda, não sempre):
 
 1. **Só documentação oficial.** Catálogo e base do assistente vêm de fontes oficiais (api.fluig.com, Javadoc do SDK, páginas do TDN). O que a documentação não diz **não é inventado**: vira marcador (`SUA_SENHA`, `{param}`) ou "informação insuficiente".
 2. **O app nunca altera o Fluig sozinho.** Escrita (POST/PUT/PATCH/DELETE e SOAP que não é de leitura) exige liberação explícita no ambiente; o padrão é somente leitura.
-3. **Segredos nunca chegam ao navegador.** Service role, chave da Anthropic e credenciais dos ambientes vivem só no servidor. Credenciais são cifradas (AES-256-GCM).
+3. **Segredos nunca chegam ao navegador.** Service role, chave do LYNN e credenciais dos ambientes vivem só no servidor. Credenciais são cifradas (AES-256-GCM).
 4. **RLS em tudo.** Dados isolados por workspace via Row Level Security no Supabase.
 5. **Entrada da URL é não confiável.** Todo `searchParams`/payload passa por Zod com `.catch(...)` para descartar valores inválidos.
 
@@ -28,7 +28,7 @@ Documentação detalhada (carregada sob demanda, não sempre):
   - Tipos de rota por `npx next typegen` (`PageProps<"/x">`, `LayoutProps<"/">`) — rodar após criar/renomear rotas.
   - **Antes de escrever código Next, leia o guia pertinente em `node_modules/next/dist/docs/`** — esta versão tem mudanças. Veja `AGENTS.md`.
 - **React 19**, **Tailwind 4** (config no CSS via `@theme`/`@custom-variant`, sem `tailwind.config`), **Zod 4**.
-- **@supabase/ssr** (auth + Postgres + Storage), **@anthropic-ai/sdk**, **cheerio** + **fast-xml-parser**, **react-markdown** + **remark-gfm**, **lucide-react**.
+- **@supabase/ssr** (auth + Postgres + Storage), IA pelo **LYNN** da TOTVS (Agents API REST, `modules/assistant/lynn-core.ts` + `lynn.ts`, sem SDK), **cheerio** + **fast-xml-parser**, **react-markdown** + **remark-gfm**, **lucide-react**.
 - Deploy na **Vercel**. Em rede corporativa com inspeção TLS, Node precisa de `--use-system-ca`.
 
 ## Variáveis de ambiente (`.env.example`)
@@ -37,8 +37,9 @@ Documentação detalhada (carregada sob demanda, não sempre):
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | público | Conexão do navegador com o Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | **servidor** | Credenciais cifradas, Storage, ingestão. **Nunca** com `NEXT_PUBLIC` |
-| `ANTHROPIC_API_KEY` | **servidor** | Assistente e diagnóstico |
-| `ANTHROPIC_MODEL` | servidor | Opcional; padrão `claude-sonnet-5-5` |
+| `LYNN_API_KEY` | **servidor** | Chave do LYNN (escopo `agent:run`): assistente, diagnóstico, chat do log, tradução |
+| `LYNN_PROJECT` / `LYNN_AGENT_ID` | servidor | Projeto e agente próprio da tenant executados |
+| `LYNN_BASE_URL` | servidor | Opcional; padrão `https://totvs.studio.lynn.totvs.ai` |
 | `CREDENTIALS_ENCRYPTION_KEY` | **servidor** | 32 bytes (64 hex ou base64) para cifrar credenciais dos ambientes |
 
 ## Organização do código

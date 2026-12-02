@@ -316,7 +316,7 @@ O assistente responde perguntas sobre APIs REST, SOAP, SDK, autenticação e tam
 
 1. Você faz uma pergunta.
 2. O app busca na base de conhecimento os trechos mais relevantes (até 8). Se você citar um nome exato de método ou serviço, a entrada correspondente do catálogo entra com prioridade.
-3. O modelo responde **apenas com esses trechos**, cita as fontes como **[1]**, **[2]** (os números são links para a página oficial) e escreve a resposta aos poucos.
+3. O agente de IA do **LYNN** (TOTVS) responde **apenas com esses trechos** e cita as fontes como **[1]**, **[2]** (os números são links para a página oficial). A resposta chega inteira de uma vez, depois de alguns segundos.
 4. Abaixo da resposta, **Fontes consultadas** lista os trechos usados, com as citadas destacadas e o link **ver no catálogo**.
 
 ### Quando faltar informação
@@ -334,8 +334,8 @@ Se os documentos não cobrem a pergunta, o assistente diz "**Não encontrei info
 
 - As conversas ficam salvas por usuário e podem ser excluídas.
 - Até **4.000 caracteres** por pergunta, **8 perguntas por minuto** e **300 por dia** por usuário.
-- Respostas longas podem ser interrompidas pelo limite de tamanho; peça "continue".
-- **Parar** interrompe a resposta em andamento.
+- Todas as chamadas de IA do app dividem a mesma chave do LYNN: no máximo **18 por minuto** somando todos os usuários (o plano de desenvolvimento do LYNN aceita 20). Acima disso aparece "limite de requisições do LYNN"; aguarde um minuto.
+- **Parar** cancela a resposta em andamento.
 
 ### O que ele não faz
 
@@ -418,7 +418,7 @@ Mostra os erros e avisos do arquivo com detalhe: de cada padrão são guardadas 
 
 ### Assistente de IA do log
 
-O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador. Há limite de uso por usuário (12 por minuto, 200 por dia) e é preciso haver créditos na conta Anthropic do servidor.
+O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
 
 ### Exportar a investigação
 
@@ -628,7 +628,7 @@ O app registra quem criou, alterou ou excluiu ambientes, quem salvou ou removeu 
 ### Credenciais
 
 - Ficam **cifradas no servidor** (AES-256-GCM) e **nunca são enviadas ao navegador**. O banco também impede o navegador de ler ou gravar essa coluna.
-- As chaves da Anthropic e do Supabase de serviço existem **só no servidor**.
+- A chave do LYNN e a do Supabase de serviço existem **só no servidor**.
 
 ### Proteção das chamadas
 
@@ -643,6 +643,7 @@ O app registra quem criou, alterou ou excluiu ambientes, quem salvou ou removeu 
 - **Assistente:** a sua pergunta, o histórico recente da conversa e os trechos da documentação encontrados.
 - **Diagnóstico:** o texto que você colou **depois** da ocultação de segredos, os sinais detectados, os dados não sensíveis do ambiente (nome, host, tipo de autenticação) e a requisição anexada (também com segredos ocultados).
 - Nenhuma credencial cadastrada é enviada à IA.
+- A IA é um agente próprio da tenant no **LYNN** (TOTVS), chamado pelo servidor com uma chave que só tem o escopo ‵agent:run‵. A chave nunca chega ao navegador.
 
 ### Proteções do navegador
 
@@ -798,8 +799,16 @@ Esta seção é para quem mantém a instalação do app.
 | ‵NEXT_PUBLIC_SUPABASE_URL‵ / ‵NEXT_PUBLIC_SUPABASE_ANON_KEY‵ | Conexão pública com o Supabase. |
 | ‵SUPABASE_SERVICE_ROLE_KEY‵ | Somente servidor: gravação de credenciais cifradas, Storage e importação. **Nunca** use o prefixo ‵NEXT_PUBLIC‵. |
 | ‵CREDENTIALS_ENCRYPTION_KEY‵ | 32 bytes (64 caracteres hex ou base64) para cifrar credenciais. Se for perdida, as credenciais precisam ser cadastradas de novo. |
-| ‵ANTHROPIC_API_KEY‵ | Somente servidor: assistente e diagnóstico. |
-| ‵ANTHROPIC_MODEL‵ | Opcional. Modelo usado (padrão ‵claude-sonnet-5-5‵). |
+| ‵LYNN_API_KEY‵ | Somente servidor: chave do LYNN (TOTVS) usada pelo assistente, diagnóstico, chat do log e tradução do catálogo. Crie no LYNN Builder só com o escopo ‵agent:run‵. |
+| ‵LYNN_PROJECT‵ / ‵LYNN_AGENT_ID‵ | Projeto e agente executados (o agente precisa ser **próprio da tenant**: agentes instalados não respondem por chave de API). |
+| ‵LYNN_BASE_URL‵ | Opcional. Endereço da organização (padrão ‵https://totvs.studio.lynn.totvs.ai‵). |
+
+### Configurar a IA (LYNN)
+
+1. No LYNN Builder da sua organização, crie um **agente próprio** (por exemplo, Start → LLM Chat → End). O app manda tudo num texto só: as instruções do Hubble, o histórico e a pergunta com os trechos da documentação. O agente deve passar esse texto ao LLM Chat e devolver a resposta dele no End, sem acrescentar regras que conflitem.
+2. Crie uma **chave de API** só com o escopo ‵agent:run‵ e, em "Agentes selecionados", escolha esse agente. Nenhum outro escopo é necessário.
+3. Preencha ‵LYNN_API_KEY‵, ‵LYNN_PROJECT‵, ‵LYNN_AGENT_ID‵ e, se a organização não for a padrão, ‵LYNN_BASE_URL‵, no ‵.env‵ e na Vercel.
+4. Faça uma pergunta no Assistente. Se algo estiver errado, a mensagem indica o motivo: chave recusada (401), sem permissão para o agente (403), projeto ou agente inexistente (404) ou limite de requisições (429).
 
 Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL Configuration**, defina o **Site URL** do app e inclua ‵/auth/callback‵ nas **Redirect URLs**.
 

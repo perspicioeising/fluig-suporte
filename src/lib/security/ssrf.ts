@@ -146,6 +146,8 @@ export async function safeRequest(options: {
   body?: string | Buffer;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Cancela a requisição (ex.: o usuário fechou a tela). */
+  signal?: AbortSignal;
 }): Promise<SafeResponse> {
   const { url, method, body, timeoutMs = 30_000, maxBytes = 2 * 1024 * 1024 } = options;
   assertSafeHost(url);
@@ -218,6 +220,10 @@ export async function safeRequest(options: {
 
     req.on("timeout", () => req.destroy(new Error("ETIMEDOUT")));
     req.on("error", reject);
+    if (options.signal) {
+      if (options.signal.aborted) req.destroy(new Error("Cancelado."));
+      else options.signal.addEventListener("abort", () => req.destroy(new Error("Cancelado.")), { once: true });
+    }
     if (body !== undefined) req.write(body);
     req.end();
   });

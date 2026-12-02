@@ -2,16 +2,13 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { hitRateLimit } from "@/lib/security/rate-limit";
 import { WRITE_ROLES, getActiveWorkspace } from "@/lib/workspace";
-import { CHAT_MODEL, getAnthropicClient } from "@/modules/assistant/anthropic";
+import { friendlyAiError, generateWithLynn, lynnConfigError } from "@/modules/assistant/lynn";
 import { markCitedSources } from "@/modules/assistant/citations";
 import { retrieveSources, type RetrievedSource } from "@/modules/assistant/retrieve";
 import type { Source } from "@/modules/assistant/types";
-import { friendlyAnthropicError } from "@/modules/diagnostics/analyze";
 import { redactSecrets } from "@/modules/diagnostics/redact";
 import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, normalizeHistory } from "./prompt";
 import type { LogChatEvent, LogChatRequest } from "./schemas";
-
-const MAX_OUTPUT_TOKENS = 2048;
 
 /**
  * Limite de uso por usuário, compartilhado entre as instâncias do servidor (só contadores: este
@@ -43,9 +40,8 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
   if (!(WRITE_ROLES as readonly string[]).includes(workspace.role)) {
     return json({ error: "Seu papel neste workspace não permite usar o assistente." }, 403);
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json({ error: "O assistente não está configurado (ANTHROPIC_API_KEY ausente no servidor)." }, 503);
-  }
+  const notConfigured = lynnConfigError();
+  if (notConfigured) return json({ error: `O assistente não está configurado. ${notConfigured}` }, 503);
   const limited = await rateLimited(workspace.userId);
   if (limited) return json({ error: limited }, 429);
 
@@ -76,34 +72,18 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
       try {
         send({ type: "meta", sources: publicSources(sources) });
 
-        const modelStream = getAnthropicClient().messages.stream(
-          {
-            model: CHAT_MODEL,
-            max_tokens: MAX_OUTPUT_TOKENS,
-            system: LOG_CHAT_SYSTEM_PROMPT,
-            messages: [...history, { role: "user", content: buildLogChatTurn({ question, context, sources }) }],
-          },
-          { signal: abort.signal },
-        );
-
-        let text = "";
-        for await (const event of modelStream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            text += event.delta.text;
-            send({ type: "delta", text: event.delta.text });
-          }
-        }
-        const final = await modelStream.finalMessage();
-        if (final.stop_reason === "max_tokens") {
-          const note = "\n\n_(Resposta interrompida pelo limite de tamanho. Peça para continuar ou faça uma pergunta mais específica.)_";
-          text += note;
-          send({ type: "delta", text: note });
-        }
+        const text = await generateWithLynn({
+          system: LOG_CHAT_SYSTEM_PROMPT,
+          turns: [...history, { role: "user", content: buildLogChatTurn({ question, context, sources }) }],
+          signal: abort.signal,
+          label: "assistente-log",
+        });
+        send({ type: "delta", text });
         send({ type: "done", sources: markCitedSources(text, publicSources(sources)) });
       } catch (error) {
         if (!abort.signal.aborted) {
           console.error("[assistente-log] falha ao gerar:", error instanceof Error ? error.message : error);
-          send({ type: "error", message: friendlyAnthropicError(error) });
+          send({ type: "error", message: friendlyAiError(error) });
         }
       } finally {
         try {

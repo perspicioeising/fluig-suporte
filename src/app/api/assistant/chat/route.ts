@@ -3,7 +3,8 @@ import { isCrossSiteRequest } from "@/lib/security/same-origin";
 import { handleChat } from "@/modules/assistant/chat";
 import { ChatRequestSchema } from "@/modules/assistant/types";
 
-export const maxDuration = 60;
+/** O agente do LYNN responde de uma vez e pode levar mais que 1 min (tempo limite da chamada: 90 s). */
+export const maxDuration = 120;
 
 const MAX_BODY_BYTES = 20_000;
 

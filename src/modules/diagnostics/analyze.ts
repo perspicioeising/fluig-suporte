@@ -1,8 +1,7 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { WRITE_ROLES, getActiveWorkspace } from "@/lib/workspace";
-import { CHAT_MODEL, getAnthropicClient } from "@/modules/assistant/anthropic";
+import { friendlyAiError, generateWithLynn, lynnConfigError } from "@/modules/assistant/lynn";
 import { markCitedSources } from "@/modules/assistant/citations";
 import { retrieveSources, type RetrievedSource } from "@/modules/assistant/retrieve";
 import type { Source } from "@/modules/assistant/types";
@@ -15,7 +14,7 @@ import type { DiagnoseRequest, DiagnosticEvent } from "./types";
 const MAX_PER_MINUTE = 5;
 const MAX_PER_DAY = 100;
 /** O formato fixo do diagnóstico (6 seções) é mais longo que uma resposta de chat. */
-const DIAGNOSTIC_MAX_TOKENS = 4096;
+const DIAGNOSTIC_TIMEOUT_MS = 110_000;
 const MAX_HISTORY_BODY = 1500;
 
 function json(body: unknown, status: number) {
@@ -23,20 +22,6 @@ function json(body: unknown, status: number) {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-}
-
-export function friendlyAnthropicError(error: unknown): string {
-  if (error instanceof Anthropic.APIError) {
-    // 400 com "credit balance": conta sem saldo (problema de cobrança, não de código nem de rede).
-    if (error.status === 400 && /credit balance/i.test(error.message)) {
-      return "A conta da Anthropic usada pelo servidor está sem créditos. Recarregue em Plans & Billing no console da Anthropic e tente de novo.";
-    }
-    if (error.status === 401 || error.status === 403) return "A chave da Anthropic configurada no servidor foi recusada.";
-    if (error.status === 429) return "O limite de requisições da Anthropic foi atingido. Tente novamente em instantes.";
-    if (error.status === 529 || (error.status ?? 0) >= 500) return "O serviço da Anthropic está indisponível no momento.";
-    if (error.status === 404) return "O modelo configurado não está disponível para a chave. Verifique ANTHROPIC_MODEL.";
-  }
-  return "Não foi possível gerar a resposta agora. Tente novamente.";
 }
 
 const stripBody = (text: string | null) =>
@@ -48,9 +33,8 @@ export async function handleDiagnose(input: DiagnoseRequest, requestSignal: Abor
   if (!(WRITE_ROLES as readonly string[]).includes(workspace.role)) {
     return json({ error: "Seu papel neste workspace não permite gerar diagnósticos." }, 403);
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json({ error: "O diagnóstico não está configurado (ANTHROPIC_API_KEY ausente no servidor)." }, 503);
-  }
+  const notConfigured = lynnConfigError();
+  if (notConfigured) return json({ error: `O diagnóstico não está configurado. ${notConfigured}` }, 503);
 
   const supabase = await createClient();
 
@@ -179,34 +163,19 @@ export async function handleDiagnose(input: DiagnoseRequest, requestSignal: Abor
           return;
         }
 
-        const modelStream = getAnthropicClient().messages.stream(
-          {
-            model: CHAT_MODEL,
-            max_tokens: DIAGNOSTIC_MAX_TOKENS,
-            system: DIAGNOSTIC_SYSTEM_PROMPT,
-            messages: [
-              {
-                role: "user",
-                content: buildDiagnosticTurn({ errorText: redacted.text, sources, signals, attached: attachedForModel }),
-              },
-            ],
-          },
-          { signal: abort.signal },
-        );
-
-        let text = "";
-        for await (const event of modelStream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            text += event.delta.text;
-            send({ type: "delta", text: event.delta.text });
-          }
-        }
-        const final = await modelStream.finalMessage();
-        if (final.stop_reason === "max_tokens") {
-          const note = "\n\n_(Diagnóstico interrompido pelo limite de tamanho.)_";
-          text += note;
-          send({ type: "delta", text: note });
-        }
+        const text = await generateWithLynn({
+          system: DIAGNOSTIC_SYSTEM_PROMPT,
+          turns: [
+            {
+              role: "user",
+              content: buildDiagnosticTurn({ errorText: redacted.text, sources, signals, attached: attachedForModel }),
+            },
+          ],
+          signal: abort.signal,
+          timeoutMs: DIAGNOSTIC_TIMEOUT_MS,
+          label: "diagnostico",
+        });
+        send({ type: "delta", text });
 
         const finalSources = markCitedSources(text, publicSources(sources));
         const diagnosticId = await persist(text, finalSources);
@@ -214,7 +183,7 @@ export async function handleDiagnose(input: DiagnoseRequest, requestSignal: Abor
       } catch (error) {
         if (!abort.signal.aborted) {
           console.error("[diagnostico] falha ao gerar:", error instanceof Error ? error.message : error);
-          send({ type: "error", message: friendlyAnthropicError(error) });
+          send({ type: "error", message: friendlyAiError(error) });
         }
       } finally {
         try {

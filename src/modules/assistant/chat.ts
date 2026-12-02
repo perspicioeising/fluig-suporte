@@ -1,8 +1,7 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { WRITE_ROLES, getActiveWorkspace } from "@/lib/workspace";
-import { CHAT_MODEL, MAX_OUTPUT_TOKENS, getAnthropicClient } from "./anthropic";
+import { friendlyAiError, generateWithLynn, lynnConfigError } from "./lynn";
 import { markCitedSources } from "./citations";
 import { NO_SOURCES_MESSAGE, SYSTEM_PROMPT, buildUserTurn } from "./prompt";
 import { retrieveSources, type RetrievedSource } from "./retrieve";
@@ -33,30 +32,14 @@ function normalizeTurns(turns: Turn[]): Turn[] {
   return out;
 }
 
-function friendlyAnthropicError(error: unknown): string {
-  if (error instanceof Anthropic.APIError) {
-    if (error.status === 401 || error.status === 403) {
-      return "A chave da Anthropic configurada no servidor foi recusada. Verifique ANTHROPIC_API_KEY.";
-    }
-    if (error.status === 429) return "O limite de requisições da Anthropic foi atingido. Tente novamente em instantes.";
-    if (error.status === 529 || (error.status ?? 0) >= 500) {
-      return "O serviço da Anthropic está indisponível no momento. Tente novamente em instantes.";
-    }
-    if (error.status === 404) return "O modelo configurado não está disponível para a chave. Verifique ANTHROPIC_MODEL.";
-    if (error.status === 400) return "A requisição ao modelo foi recusada. Tente reformular a pergunta.";
-  }
-  return "Não foi possível gerar a resposta agora. Tente novamente.";
-}
-
 export async function handleChat(input: ChatRequest, requestSignal: AbortSignal): Promise<Response> {
   const workspace = await getActiveWorkspace();
   if (!workspace) return json({ error: "Sessão expirada. Entre novamente." }, 401);
   if (!(WRITE_ROLES as readonly string[]).includes(workspace.role)) {
     return json({ error: "Seu papel neste workspace não permite usar o assistente." }, 403);
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json({ error: "O assistente não está configurado (ANTHROPIC_API_KEY ausente no servidor)." }, 503);
-  }
+  const notConfigured = lynnConfigError();
+  if (notConfigured) return json({ error: `O assistente não está configurado. ${notConfigured}` }, 503);
 
   const supabase = await createClient();
 
@@ -176,30 +159,9 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
           { role: "user", content: buildUserTurn(input.message, sources) },
         ]);
 
-        const modelStream = getAnthropicClient().messages.stream(
-          {
-            model: CHAT_MODEL,
-            max_tokens: MAX_OUTPUT_TOKENS,
-            system: SYSTEM_PROMPT,
-            messages: turns,
-          },
-          { signal: abort.signal },
-        );
-
-        let text = "";
-        for await (const event of modelStream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            text += event.delta.text;
-            send({ type: "delta", text: event.delta.text });
-          }
-        }
-
-        const final = await modelStream.finalMessage();
-        if (final.stop_reason === "max_tokens") {
-          const note = "\n\n_(Resposta interrompida pelo limite de tamanho. Peça para continuar.)_";
-          text += note;
-          send({ type: "delta", text: note });
-        }
+        // O LYNN responde de uma vez (a API REST não tem streaming): a resposta vai num bloco só.
+        const text = await generateWithLynn({ system: SYSTEM_PROMPT, turns, signal: abort.signal, label: "assistente" });
+        send({ type: "delta", text });
 
         const finalSources = markCitedSources(text, publicSources(sources));
         const messageId = await persistAnswer(text, finalSources);
@@ -207,7 +169,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
       } catch (error) {
         if (!abort.signal.aborted) {
           console.error("[assistente] falha ao gerar resposta:", error instanceof Error ? error.message : error);
-          send({ type: "error", message: friendlyAnthropicError(error) });
+          send({ type: "error", message: friendlyAiError(error) });
         }
       } finally {
         try {

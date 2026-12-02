@@ -11,7 +11,6 @@
     "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.4.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.118.0",
     "cheerio": "1.2.0",

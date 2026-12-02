@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV === "development";
 
 // O navegador só fala com o próprio app e com o Supabase (login/sessão).
-// As chamadas ao Fluig e à Anthropic saem do servidor, nunca do navegador.
+// As chamadas ao Fluig e ao LYNN saem do servidor, nunca do navegador.
 const supabaseOrigin = (() => {
   try {
     return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;

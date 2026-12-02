@@ -1,6 +1,6 @@
 /**
  * Variáveis públicas do Supabase (seguras para o navegador).
- * A service role e a chave da Anthropic NUNCA devem usar o prefixo NEXT_PUBLIC.
+ * A service role e a chave do LYNN NUNCA devem usar o prefixo NEXT_PUBLIC.
  */
 export function getSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

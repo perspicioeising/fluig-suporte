@@ -30,6 +30,11 @@ export const RATE_RULES = {
   logDownload: { limit: 6, windowSeconds: 600 },
   /** Gestão de clientes e membros (convites). */
   membersWrite: { limit: 30, windowSeconds: 600 },
+  /**
+   * Todas as chamadas de IA do app somadas (uma chave só no LYNN). Abaixo das 20 por minuto do plano
+   * de desenvolvimento, com folga para chamadas feitas fora do app.
+   */
+  aiTenant: { limit: 18, windowSeconds: 60 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateBucket = keyof typeof RATE_RULES;

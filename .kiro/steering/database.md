@@ -30,7 +30,7 @@ O usuário aplica migrations manualmente, então **não assuma que a coluna exis
 
 ## Busca
 
-Busca textual é **full-text por palavras-chave** (`search_kb_chunks`, tsvector português), **não embeddings** — a Anthropic não oferece embeddings. O caminho de vetor fica pluggável (coluna `embedding` e `match_kb_chunks` reservados). Filtros de catálogo/histórico usam `ILIKE` (case-insensitive), AND de termos, `.contains` para tags/topics.
+Busca textual é **full-text por palavras-chave** (`search_kb_chunks`, tsvector português), **não embeddings** — a IA do app (LYNN) é usada só por agente, sem API de embeddings no projeto. O caminho de vetor fica pluggável (coluna `embedding` e `match_kb_chunks` reservados). Filtros de catálogo/histórico usam `ILIKE` (case-insensitive), AND de termos, `.contains` para tags/topics.
 
 ## Ingestão (`scripts/ingest/`)
 

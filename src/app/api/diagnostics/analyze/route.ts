@@ -3,7 +3,8 @@ import { isCrossSiteRequest } from "@/lib/security/same-origin";
 import { handleDiagnose } from "@/modules/diagnostics/analyze";
 import { DiagnoseRequestSchema } from "@/modules/diagnostics/types";
 
-export const maxDuration = 60;
+/** O diagnóstico pelo LYNN tem tempo limite de 110 s (resposta longa, de uma vez). */
+export const maxDuration = 150;
 
 const MAX_BODY_BYTES = 80_000;
 
