@@ -14,18 +14,19 @@ export function CollapsibleGroup({ open, children }: { open: boolean; children: 
   return <GroupContext.Provider value={{ open }}>{children}</GroupContext.Provider>;
 }
 
-/** Botões "Expandir todos" e "Recolher todos" para um grupo de acordeões. */
-export function ExpandAllToggle({ onChange, className }: { onChange: (open: boolean) => void; className?: string }) {
-  const btn = "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground";
+/** Um botão só: "Expandir todos" com o grupo fechado, "Recolher todos" com o grupo aberto. */
+export function ExpandAllToggle({ open, onChange, className }: { open: boolean; onChange: (open: boolean) => void; className?: string }) {
+  const Icon = open ? ChevronsDownUp : ChevronsUpDown;
   return (
-    <div className={cn("flex items-center gap-1", className)}>
-      <button type="button" onClick={() => onChange(true)} className={btn}>
-        <ChevronsUpDown className="size-3.5" aria-hidden />
-        Expandir todos
-      </button>
-      <button type="button" onClick={() => onChange(false)} className={btn}>
-        <ChevronsDownUp className="size-3.5" aria-hidden />
-        Recolher todos
+    <div className={cn("flex items-center", className)}>
+      <button
+        type="button"
+        onClick={() => onChange(!open)}
+        aria-pressed={open}
+        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+      >
+        <Icon className="size-3.5" aria-hidden />
+        {open ? "Recolher todos" : "Expandir todos"}
       </button>
     </div>
   );

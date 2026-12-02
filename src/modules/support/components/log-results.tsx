@@ -158,12 +158,14 @@ export function LogResults({
         </p>
       )}
 
-      <Tabs label="Seções da análise do log" items={tabs} value={tab} onChange={setTab} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs label="Seções da análise do log" items={tabs} value={tab} onChange={setTab} />
+        {tab === "geral" && <ExpandAllToggle open={expand.open} onChange={(open) => setExpand((e) => ({ open, nonce: e.nonce + 1 }))} />}
+      </div>
 
       <div key={tab} className="space-y-4 animate-fade-in">
         {tab === "geral" && (
           <CollapsibleGroup key={expand.nonce} open={expand.open}>
-            <ExpandAllToggle className="-mb-2 justify-end" onChange={(open) => setExpand((e) => ({ open, nonce: e.nonce + 1 }))} />
             <AvailabilityCard result={result} />
             <FindingsCard findings={findings} solutions={solutions} />
             <UnclassifiedCard
