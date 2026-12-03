@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LifeBuoy, LogOut, Server, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
+import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 
 const LINKS: { href: "/ambientes" | "/clientes" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
@@ -19,6 +20,13 @@ export function UserMenu({ email }: { email: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const theme = useTheme();
+  const isDark = theme === "dark";
+
+  // Em dev, o Strict Mode remonta os componentes; reaplica o tema no <html> (antes no botão do cabeçalho).
+  useEffect(() => {
+    applyThemeAttribute(theme);
+  }, [theme]);
   const initial = email.trim().charAt(0).toUpperCase() || "?";
   const name = email.split("@")[0] ?? email;
 
@@ -31,7 +39,7 @@ export function UserMenu({ email }: { email: string }) {
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
     // Foco no primeiro item ao abrir (navegação por teclado).
-    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    menuRef.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
@@ -42,7 +50,7 @@ export function UserMenu({ email }: { email: string }) {
   function onMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"));
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]"));
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
     items[next]?.focus();
@@ -113,6 +121,29 @@ export function UserMenu({ email }: { email: string }) {
                 </Link>
               );
             })}
+
+            {/* Tema: alterna sem fechar o menu. */}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={isDark}
+              onClick={toggleTheme}
+              className={item}
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted transition-colors group-hover:text-accent">
+                {isDark ? <Moon className="size-4" aria-hidden /> : <Sun className="size-4" aria-hidden />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Tema escuro</span>
+                <span className="block truncate text-xs text-muted">{isDark ? "Ligado" : "Desligado"} · fica salvo neste navegador</span>
+              </span>
+              <span
+                aria-hidden
+                className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", isDark ? "bg-primary" : "bg-border")}
+              >
+                <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform", isDark ? "translate-x-4.5" : "translate-x-0.5")} />
+              </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-3 border-t border-border/60 px-4 py-2 text-[11px] text-muted">

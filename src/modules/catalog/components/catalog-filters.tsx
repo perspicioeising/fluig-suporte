@@ -75,7 +75,7 @@ export function CatalogFilters({
   const hasFilters = Object.values(values).some((v) => v.trim());
 
   return (
-    <form action="/catalogo" method="get" role="search" className="space-y-1.5" onSubmit={(e) => {
+    <form action="/catalogo" method="get" role="search" className="space-y-1" onSubmit={(e) => {
       e.preventDefault();
       navigate(values, true);
     }}>
@@ -98,7 +98,7 @@ export function CatalogFilters({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-0.5">
+      <div className="-ml-1 flex flex-wrap items-center gap-0">
         <label className={ghostField} title="Tipo de entrada do catálogo">
           <Layers className="size-3.5" aria-hidden />
           <span className="sr-only">Tipo</span>
@@ -165,7 +165,7 @@ export function CatalogFilters({
             value={values.group}
             disabled={!values.kind}
             onChange={(e) => navigate({ ...values, group: e.target.value }, true)}
-            className={cn(ghostSelect, "max-w-56", values.group && "font-medium text-accent")}
+            className={cn(ghostSelect, "max-w-48 truncate", values.group && "font-medium text-accent")}
           >
             <option value="">{values.kind ? "Grupo: todos" : "Grupo: escolha o tipo"}</option>
             {groups.map((g) => (

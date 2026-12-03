@@ -23,8 +23,8 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
         <p className="text-sm text-muted" role="status">
           {total} {total === 1 ? "entrada" : "entradas"}
         </p>

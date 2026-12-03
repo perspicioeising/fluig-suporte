@@ -22,30 +22,28 @@ const ACTIONS = [
  */
 export default function HomePage() {
   return (
-    <div className="space-y-6">
-      <Suspense fallback={<Skeleton className="h-56 rounded-xl" />}>
+    <div className="space-y-8">
+      <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
         <Health />
       </Suspense>
 
-      <nav aria-label="Atalhos" className="grid gap-3 @2xl/main:grid-cols-3">
-        {ACTIONS.map(({ href, icon: Icon, title, text }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group flex items-start gap-3 rounded-xl bg-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:bg-surface-2"
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">
-              <Icon className="size-4.5" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="flex items-center gap-1.5 text-sm font-medium">
-                {title}
-                <ArrowRight className="size-4 text-accent opacity-0 transition group-hover:opacity-100" aria-hidden />
-              </span>
-              <span className="mt-0.5 block text-xs text-muted">{text}</span>
-            </span>
-          </Link>
-        ))}
+      <nav aria-label="Atalhos" className="space-y-2">
+        <h2 className="text-xs font-medium tracking-wide text-muted uppercase">Atalhos</h2>
+        <ul className="grid gap-2 @2xl/main:grid-cols-3">
+          {ACTIONS.map(({ href, icon: Icon, title, text }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                title={text}
+                className="group flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-border/60 transition hover:bg-surface hover:ring-border"
+              >
+                <Icon className="size-4 shrink-0 text-accent" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
+                <ArrowRight className="size-3.5 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
     </div>
   );

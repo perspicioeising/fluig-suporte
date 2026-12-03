@@ -7,7 +7,6 @@ import { NAV_ITEMS } from "../nav-items";
 import { toggleMobileOpen, useSidebarState } from "../sidebar-store";
 import { SIDEBAR_ID } from "./sidebar";
 import { CommandPalette } from "./command-palette";
-import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 import { NotificationsBell } from "@/modules/notifications/components/notifications-bell";
 import { EnvironmentSwitcher } from "@/modules/environments/components/environment-switcher";
@@ -41,7 +40,7 @@ function PageTitle() {
 
 /**
  * Cabeçalho translúcido (o conteúdo passa por trás com desfoque), sem linha divisória.
- * À esquerda, a página e o ambiente em uso; à direita, busca, avisos, tema e o menu da conta.
+ * À esquerda, a página e o ambiente em uso; à direita, busca, avisos e o menu da conta (com o tema).
  */
 export function AppHeader({ email }: { email: string }) {
   const { mobileOpen } = useSidebarState();
@@ -71,7 +70,6 @@ export function AppHeader({ email }: { email: string }) {
           <CommandPalette />
         </div>
         <NotificationsBell />
-        <ThemeToggle />
         <span aria-hidden className="mx-2 h-5 w-px bg-border" />
         <UserMenu email={email} />
       </div>

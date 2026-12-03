@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "APIs Fluig" };
 
 export default function CatalogPage({ searchParams }: PageProps<"/catalogo">) {
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
 
       <Suspense
         fallback={
