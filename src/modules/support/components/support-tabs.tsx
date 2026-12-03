@@ -40,7 +40,8 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
     syncTab(t);
   }, []);
   // Estado inicial lazy: restaura a análise salva nesta aba (sessionStorage), se houver.
-  const restored = useState(() => loadAnalysis())[0];
+  // Zerado ao limpar: senão os filhos, ao remontar, recebiam de novo a análise antiga como inicial.
+  const [restored, setRestored] = useState(() => loadAnalysis());
   const [logResult, setLogResult] = useState<AnalysisResult | null>(restored?.logResult ?? null);
   const [configs, setConfigs] = useState<ConfigAnalyzed[]>(restored?.configs ?? []);
   // Muda ao limpar para remontar os filhos (que têm estado interno de upload/resultado).
@@ -82,6 +83,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
     setLogFile(null);
     setConfigs([]);
     clearAnalysis();
+    setRestored(null);
     chat.reset();
     setChatOpen(false);
     setFocus(null);

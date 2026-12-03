@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CloudDownload, LoaderCircle, ScrollText, Upload, X } from "lucide-react";
+import Link from "next/link";
+import { Activity, CloudDownload, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { formatBytes } from "../format";
@@ -11,6 +12,13 @@ import { useEnvironment } from "@/modules/environments/components/environment-co
 import { downloadServerLog, type DownloadProgress } from "../server-log-client";
 
 type Phase = "idle" | "downloading" | "reading" | "done" | "error";
+
+const WHAT_YOU_GET = [
+  { icon: TriangleAlert, title: "Problemas conhecidos", text: "Erros recorrentes, com causa provável e referência oficial." },
+  { icon: Activity, title: "Disponibilidade e reinícios", text: "Quando o servidor subiu e reiniciou." },
+  { icon: Timer, title: "Operações lentas", text: "As operações que mais demoraram." },
+  { icon: ListTree, title: "Explorador de eventos", text: "Linha do tempo, busca e filtros em todo o log." },
+] as const;
 
 /**
  * Analisador de server.log. O arquivo é lido NO NAVEGADOR em streaming (nunca é enviado
@@ -120,56 +128,95 @@ export function LogAnalyzer({
       />
 
       {/* Dropzone (some depois da análise, dando lugar à barra compacta) */}
-      {!compact && phase !== "downloading" && (
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          pick(e.dataTransfer.files);
-        }}
-        className={cn(
-          "rounded-lg border-2 border-dashed border-border bg-surface p-6 text-center transition-colors",
-          dragging && "border-accent bg-surface-2",
-        )}
-      >
-        <ScrollText className="mx-auto size-8 text-accent" aria-hidden />
-        <p className="mt-2 text-sm font-medium">Arraste o server.log aqui ou selecione o arquivo</p>
-        <p className="mt-1 text-xs text-muted">
-          Lido no seu navegador, em streaming — o arquivo <strong>não é enviado</strong> a nenhum servidor. Suporta
-          arquivos grandes (vários GB).
-        </p>
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={phase === "reading"}
-          className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
-        >
-          <Upload className="size-4" aria-hidden />
-          Selecionar arquivo
-        </button>
-        {env?.portal && (
-          <div className="mt-4 border-t border-border pt-4">
+      {!compact && phase !== "downloading" && phase !== "reading" && (
+        <div className="space-y-4">
+          <div className="grid gap-4 @3xl/main:grid-cols-2">
+            {/* Arquivo local: o cartão inteiro é clicável e aceita soltar o arquivo. */}
             <button
               type="button"
-              onClick={() => void fetchFromEnvironment()}
-              disabled={phase === "reading"}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
+              onClick={() => inputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                pick(e.dataTransfer.files);
+              }}
+              className={cn(
+                "group flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-surface px-6 py-10 text-center transition-colors hover:border-accent/60 hover:bg-surface-2 focus-visible:border-accent focus-visible:outline-none",
+                dragging && "border-accent bg-surface-2",
+              )}
             >
-              <CloudDownload className="size-4" aria-hidden />
-              Baixar do ambiente {env.name}
+              <span className="flex size-12 items-center justify-center rounded-full bg-accent/10 text-accent transition-transform group-hover:scale-105">
+                <Upload className="size-5" aria-hidden />
+              </span>
+              <span className="space-y-1">
+                <span className="block text-sm font-semibold">
+                  {dragging ? "Solte para analisar" : "Arraste o server.log ou clique para selecionar"}
+                </span>
+                <span className="block text-xs text-muted">Arquivos .log ou .txt, inclusive com vários GB</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted group-hover:bg-surface">
+                <ShieldCheck className="size-3.5 text-success" aria-hidden />
+                Lido no seu navegador, não é enviado a nenhum servidor
+              </span>
             </button>
-            <p className="mt-1.5 text-xs text-muted">
-              Usa o Controle de log do Fluig (log completo do servidor, em zip). O arquivo passa pelo Hubble só em trânsito e é
-              descompactado e analisado aqui no navegador.
-            </p>
+
+            {/* Download direto do ambiente do cabeçalho. */}
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-surface px-6 py-10 text-center shadow-sm">
+              <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-accent">
+                <CloudDownload className="size-5" aria-hidden />
+              </span>
+              {env?.portal ? (
+                <>
+                  <span className="space-y-1">
+                    <span className="block text-sm font-semibold">Baixar do ambiente {env.name}</span>
+                    <span className="block max-w-sm text-xs text-muted">
+                      Busca o log completo pelo Controle de log do Fluig. O zip passa pelo Hubble só em trânsito e é
+                      descompactado e analisado aqui no navegador.
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void fetchFromEnvironment()}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
+                  >
+                    <CloudDownload className="size-4" aria-hidden />
+                    Baixar e analisar
+                  </button>
+                </>
+              ) : (
+                <span className="space-y-1">
+                  <span className="block text-sm font-semibold">Baixar direto do ambiente</span>
+                  <span className="block max-w-sm text-xs text-muted">
+                    {env
+                      ? `O ambiente ${env.name} não tem acesso ao portal configurado. `
+                      : "Selecione um ambiente no cabeçalho. "}
+                    Com usuário e senha do portal cadastrados em{" "}
+                    <Link href="/ambientes" className="text-accent hover:underline">Ambientes</Link>, o log vem do servidor
+                    sem precisar copiar o arquivo.
+                  </span>
+                </span>
+              )}
+            </div>
           </div>
-        )}
-      </div>
+
+          {/* O que o usuário recebe depois da análise. */}
+          <ul className="grid gap-2 text-xs @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
+            {WHAT_YOU_GET.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex items-start gap-2.5 rounded-lg bg-surface/60 p-3">
+                <Icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+                <span>
+                  <span className="block font-medium text-foreground">{title}</span>
+                  <span className="text-muted">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {/* Download do ambiente */}
