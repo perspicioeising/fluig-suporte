@@ -7,6 +7,9 @@ import { listAuditEvents } from "@/modules/environments/audit-queries";
 import { listWorkspaces } from "@/modules/workspaces/queries";
 import { AuditPanel } from "@/modules/environments/components/audit-panel";
 import { EnvironmentsManager } from "@/modules/environments/components/environments-manager";
+import { hasPortalAccess } from "@/modules/environments/constants";
+import { listWidgetTokens } from "@/modules/widget-api/queries";
+import { WidgetTokensPanel } from "@/modules/widget-api/components/widget-tokens-panel";
 
 export const metadata: Metadata = { title: "Ambientes" };
 
@@ -15,6 +18,9 @@ export default function SettingsPage() {
     <section className="space-y-6">
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
         <EnvironmentList />
+      </Suspense>
+      <Suspense fallback={null}>
+        <WidgetTokens />
       </Suspense>
       <Suspense fallback={null}>
         <Activity />
@@ -36,4 +42,18 @@ async function Activity() {
   const [rows, environments] = await Promise.all([listAuditEvents(), listEnvironments()]);
   if (rows === null) return null;
   return <AuditPanel rows={rows} envNames={Object.fromEntries(environments.map((e) => [e.id, e.name]))} />;
+}
+
+/** Integração com o Fluig (widget): só owner/admin e com a migration 0019 aplicada. */
+async function WidgetTokens() {
+  const workspace = await getActiveWorkspace();
+  if (!workspace || !(ADMIN_ROLES as readonly string[]).includes(workspace.role)) return null;
+  const [tokens, environments] = await Promise.all([listWidgetTokens(), listEnvironments()]);
+  if (tokens === null) return null;
+  return (
+    <WidgetTokensPanel
+      tokens={tokens}
+      environments={environments.filter((e) => e.is_active).map((e) => ({ id: e.id, name: e.name, portal: hasPortalAccess(e) }))}
+    />
+  );
 }

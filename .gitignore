@@ -43,3 +43,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Pacote do widget do Fluig (gerado por npm run build:fluig-widget)
+fluig/dist/

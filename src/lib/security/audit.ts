@@ -26,7 +26,9 @@ export type AuditAction =
   | "workspace.create"
   | "member.add"
   | "member.role"
-  | "member.remove";
+  | "member.remove"
+  | "widget_token.create"
+  | "widget_token.revoke";
 
 const SECRET_KEY = /pass|senha|secret|token|key|cookie|authorization/i;
 

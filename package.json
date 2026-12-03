@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --conditions=react-server --import tsx --test \"tests/**/*.test.ts\"",
-    "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts"
+    "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts",
+    "build:fluig-widget": "node scripts/build-fluig-widget.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

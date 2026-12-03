@@ -1,0 +1,29 @@
+/* Escopado à raiz do widget; cores do tema pelo Style Guide (var(--fs-color-*)) quando disponíveis. */
+.hubble-painel .hubble-pane { padding-top: 16px; }
+.hubble-painel .hubble-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.hubble-painel .hubble-messages { max-height: 480px; min-height: 160px; overflow-y: auto; padding: 8px 0; }
+.hubble-painel .hubble-msg { display: flex; margin: 8px 0; }
+.hubble-painel .hubble-msg-user { justify-content: flex-end; }
+.hubble-painel .hubble-bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; background: rgba(0, 0, 0, 0.06); }
+.hubble-painel .hubble-bubble-ai { white-space: normal; background: transparent; border: 1px solid rgba(0, 0, 0, 0.1); }
+.hubble-painel .hubble-bubble p { margin: 0 0 8px; }
+.hubble-painel .hubble-code { white-space: pre; overflow-x: auto; font-size: 12px; }
+.hubble-painel .hubble-sources { margin-top: 8px; font-size: 12px; }
+.hubble-painel .hubble-sources ol { margin: 4px 0 0; padding-left: 20px; }
+.hubble-painel .hubble-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hubble-painel .hubble-suggestions .btn { white-space: normal; text-align: left; }
+.hubble-painel .hubble-composer { display: flex; gap: 8px; align-items: flex-end; }
+.hubble-painel .hubble-composer textarea { resize: vertical; }
+.hubble-painel .hubble-note { margin-top: 6px; font-size: 12px; }
+.hubble-painel .hubble-empty { padding: 16px 0; }
+.hubble-painel .hubble-dropzone { padding: 16px; margin-bottom: 12px; border: 2px dashed rgba(0, 0, 0, 0.15); border-radius: 8px; text-align: center; }
+.hubble-painel .hubble-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; margin-bottom: 12px; border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 8px; }
+.hubble-painel .hubble-card strong { font-size: 20px; }
+.hubble-painel .hubble-gauge { margin-bottom: 8px; }
+.hubble-painel .hubble-gauge-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.hubble-painel .hubble-gauge .progress { margin-bottom: 0; }
+.hubble-painel .hubble-mon-head { margin-bottom: 12px; }
+.hubble-painel .hubble-spark { width: 100%; height: 48px; color: var(--fs-color-primary, #3b82f6); }
+.hubble-painel .hubble-spark-last { font-weight: bold; }
+.hubble-painel .hubble-groups code { white-space: normal; word-break: break-word; font-size: 11px; }
+.hubble-painel .hubble-log-chat { margin-top: 16px; }

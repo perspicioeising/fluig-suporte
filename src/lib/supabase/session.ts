@@ -18,6 +18,8 @@ function isPublic(pathname: string) {
 export async function updateSession(request: NextRequest) {
   // Rotina agendada (pg_cron do Supabase) não tem sessão: a rota valida o próprio segredo (CRON_SECRET).
   if (request.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next({ request });
+  // API do widget do Fluig: quem chama é o servidor do Fluig, sem sessão; a rota valida o token.
+  if (request.nextUrl.pathname.startsWith("/api/widget/")) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
   const { url, anonKey } = getSupabaseEnv();
 

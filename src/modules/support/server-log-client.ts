@@ -45,7 +45,16 @@ export async function downloadServerLog(environmentId: string, onProgress: (p: D
     const msg = type.includes("application/json") ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null;
     throw new Error(msg ?? (res.redirected ? "Sessão expirada. Entre novamente." : "Não foi possível baixar o log do ambiente."));
   }
-  const zipName = res.headers.get("x-log-file-name") ?? "server.zip";
+  return fileFromLogResponse(res, res.headers.get("x-log-file-name") ?? "server.zip", onProgress);
+}
+
+/**
+ * Lê a resposta do download do log (zip ou texto) e devolve o arquivo de log, descompactando em
+ * streaming. Usado pelo Hubble e pelo widget do Fluig (que baixa do próprio Fluig, na mesma origem).
+ */
+export async function fileFromLogResponse(res: Response, zipName: string, onProgress: (p: DownloadProgress) => void): Promise<File> {
+  if (!res.body) throw new Error("O servidor não devolveu o arquivo do log.");
+  const type = res.headers.get("content-type") ?? "";
   const reader = res.body.getReader();
   let downloaded = 0;
 

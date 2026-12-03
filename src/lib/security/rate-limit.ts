@@ -35,6 +35,10 @@ export const RATE_RULES = {
    * de desenvolvimento, com folga para chamadas feitas fora do app.
    */
   aiTenant: { limit: 18, windowSeconds: 60 },
+  /** Widget do Fluig (por token): coleta ao vivo do Monitoramento e perguntas à IA. */
+  widgetMonitoring: { limit: 6, windowSeconds: 60 },
+  widgetAiMinute: { limit: 8, windowSeconds: 60 },
+  widgetAiDay: { limit: 300, windowSeconds: 86_400 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateBucket = keyof typeof RATE_RULES;
