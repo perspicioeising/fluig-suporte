@@ -418,7 +418,7 @@ Mostra os erros e avisos do arquivo com detalhe: de cada padrão são guardadas 
 
 ### Assistente de IA do log
 
-O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador e **minimiza** o painel. O botão flutuante no canto inferior direito abre o assistente de qualquer ponto da página e restaura o painel minimizado (botão **–** ou **Esc**) sem perder a conversa; o **X** fecha. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
+O botão flutuante **Perguntar à IA**, no canto inferior direito, abre um painel de conversa sobre o log analisado, de qualquer ponto da página. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador e **minimiza** o painel. Minimizado (botão **–** ou **Esc**), o painel guarda a conversa e volta pelo mesmo botão flutuante; o **X** fecha. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
 
 ### Exportar a investigação
 
@@ -433,7 +433,7 @@ O relatório técnico (ambiente, achados e correlações) para anexar ao ticket 
 Envie os arquivos de configuração (processados **no navegador**, senhas mascaradas). O app mostra JVM (-Xms/-Xmx/Metaspace), datasources e os **achados da validação** (memória acima da RAM, pool invertido, logger suprimido...), cada achado também com a página oficial correspondente quando existe.
 
 ### Aba Diagnóstico
-Reúne os achados do log e das configurações e mostra as **correlações** (ex.: falha de banco no log × datasource na config). Abaixo, o **Relatório técnico** pronto para copiar (ambiente, achados e correlações), em visão formatada ou Markdown, sem log bruto nem credenciais. Para conversar com a IA sobre o log, use o botão **Perguntar à IA** no topo.
+Reúne os achados do log e das configurações e mostra as **correlações** (ex.: falha de banco no log × datasource na config). Abaixo, o **Relatório técnico** pronto para copiar (ambiente, achados e correlações), em visão formatada ou Markdown, sem log bruto nem credenciais. Para conversar com a IA sobre o log, use o botão flutuante **Perguntar à IA**, no canto inferior direito.
 Reúne os achados do log e das configurações, mostra as **correlações** (ex.: falha de banco no log × datasource na config) e permite rodar o **Diagnóstico com IA** sobre esse pacote de evidências — que cita a página oficial que sustenta cada causa. Ao final, um **Relatório técnico** pronto para copiar (ambiente, achados, correlações e o diagnóstico), sem log bruto nem credenciais.
 
 ### A análise fica guardada enquanto a aba está aberta

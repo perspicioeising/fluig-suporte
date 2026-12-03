@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ScanSearch, ScrollText, Settings2, Sparkles, Stethoscope, Trash2 } from "lucide-react";
+import { ScanSearch, ScrollText, Settings2, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
@@ -159,16 +159,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
               </button>
               </>
             )}
-            {fileTab && logResult && (!chatOpen || chatMin) && (
-              <button
-                type="button"
-                onClick={openChat}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
-              >
-                <Sparkles className="size-4" aria-hidden />
-                Perguntar à IA
-              </button>
-            )}
+            {/* O assistente abre pelo botão flutuante (canto inferior direito). */}
           </div>
         </div>
 
