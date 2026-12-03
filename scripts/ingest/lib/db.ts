@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isPerPageSource, planDocumentMatch, planStaleSources } from "./doc-identity";
 import { classifyTopics } from "../../../src/modules/catalog/topics";
 import { entryToChunk, sha256 } from "./chunk";
 import type { NormalizedEntry, ParsedDocument, SourceDefinition } from "./types";
@@ -57,31 +58,56 @@ async function sourceIdOf(db: SupabaseClient, slug: string): Promise<string> {
   return data.id as string;
 }
 
-/** Grava documentos conceituais (somente texto) na base de conhecimento. */
+/**
+ * Grava documentos conceituais (somente texto) na base de conhecimento.
+ * Em fontes de uma página só (Central, TDN), URL nova do mesmo documento atualiza o registro
+ * existente e apaga as duplicatas deixadas por URLs antigas (ver lib/doc-identity.ts).
+ */
 export async function persistDocuments(
   db: SupabaseClient,
   documents: ParsedDocument[],
-): Promise<{ documents: number; chunks: number }> {
+): Promise<{ documents: number; chunks: number; urlsChanged: number; duplicatesRemoved: number }> {
   let chunkCount = 0;
+  let urlsChanged = 0;
+  let duplicatesRemoved = 0;
 
   for (const doc of documents) {
     const sourceId = await sourceIdOf(db, doc.sourceSlug);
-    const { data, error } = await db
-      .from("kb_documents")
-      .upsert(
-        {
-          source_id: sourceId,
-          url: doc.url,
-          title: doc.title,
-          content_hash: sha256(doc.chunks.map((c) => c.content).join("\n---\n")),
-          fetched_at: new Date().toISOString(),
-        },
-        { onConflict: "url" },
-      )
-      .select("id")
-      .single();
-    if (error) fail(`Falha ao gravar kb_documents (${doc.url})`, error);
-    const documentId = data.id as string;
+    const row = {
+      source_id: sourceId,
+      url: doc.url,
+      title: doc.title,
+      content_hash: sha256(doc.chunks.map((c) => c.content).join("\n---\n")),
+      fetched_at: new Date().toISOString(),
+    };
+
+    let documentId: string | null = null;
+    if (isPerPageSource(doc.sourceSlug)) {
+      const { data: existing, error: listError } = await db.from("kb_documents").select("id, url").eq("source_id", sourceId);
+      if (listError) fail("Falha ao listar kb_documents da fonte", listError);
+      const match = planDocumentMatch((existing ?? []) as { id: string; url: string }[], doc.url);
+      // Duplicatas primeiro: libera a URL (única) antes de atualizar o registro mantido.
+      if (match.deleteIds.length > 0) {
+        const { error: dupError } = await db.from("kb_documents").delete().in("id", match.deleteIds);
+        if (dupError) fail("Falha ao remover documentos duplicados", dupError);
+        duplicatesRemoved += match.deleteIds.length;
+      }
+      if (match.keepId) {
+        const { error: upError } = await db.from("kb_documents").update(row).eq("id", match.keepId);
+        if (upError) fail(`Falha ao atualizar kb_documents (${doc.url})`, upError);
+        documentId = match.keepId;
+        if (match.previousUrl) {
+          urlsChanged++;
+          console.log(`  URL mudou: ${match.previousUrl} -> ${doc.url}`);
+        }
+      }
+    }
+
+    if (!documentId) {
+      const { data, error } = await db.from("kb_documents").upsert(row, { onConflict: "url" }).select("id").single();
+      if (error) fail(`Falha ao gravar kb_documents (${doc.url})`, error);
+      documentId = data.id as string;
+    }
 
     const { error: delError } = await db.from("kb_chunks").delete().eq("document_id", documentId);
     if (delError) fail("Falha ao limpar kb_chunks", delError);
@@ -99,7 +125,38 @@ export async function persistDocuments(
     }
   }
 
-  return { documents: documents.length, chunks: chunkCount };
+  return { documents: documents.length, chunks: chunkCount, urlsChanged, duplicatesRemoved };
+}
+
+/**
+ * Remove os artigos da Central que não vieram na listagem completa (removidos ou despublicados):
+ * apaga os documentos (trechos em cascata) e as fontes `central-<id>`. Só roda sem --limit e
+ * suspende a remoção se a listagem parecer incompleta.
+ */
+export async function removeStaleCentralArticles(
+  db: SupabaseClient,
+  seenSlugs: string[],
+  force = false,
+): Promise<{ removed: number; skipped: string | null }> {
+  const stored: { id: string; slug: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("catalog_sources").select("id, slug").like("slug", "central-%").order("slug").range(from, from + 999);
+    if (error) fail("Falha ao listar as fontes da Central", error);
+    stored.push(...((data ?? []) as { id: string; slug: string }[]));
+    if (!data || data.length < 1000) break;
+  }
+  const plan = planStaleSources(stored.map((s) => s.slug), seenSlugs, force);
+  if (plan.remove.length === 0) return { removed: 0, skipped: plan.skipped };
+  const removeSet = new Set(plan.remove);
+  const ids = stored.filter((s) => removeSet.has(s.slug)).map((s) => s.id);
+  for (const batch of batches(ids, 50)) {
+    const { error: docError } = await db.from("kb_documents").delete().in("source_id", batch);
+    if (docError) fail("Falha ao remover documentos da Central", docError);
+    const { error: srcError } = await db.from("catalog_sources").delete().in("id", batch);
+    if (srcError) fail("Falha ao remover fontes da Central", srcError);
+  }
+  for (const slug of plan.remove) console.log(`  removido (não está mais na Central): ${slug}`);
+  return { removed: plan.remove.length, skipped: null };
 }
 
 /** A coluna `topics` vem da migration 0007; sem ela a importação segue normalmente. */

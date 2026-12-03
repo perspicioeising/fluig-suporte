@@ -8,11 +8,12 @@
  * --dry-run  baixa e interpreta, mas NÃO grava no banco.
  * --limit=N  (rest-old, sdk) processa só os N primeiros itens.
  * --dir=PATH (tdn) pasta com as páginas do TDN salvas manualmente.
+ * --remove-stale (central) remove os artigos sumidos mesmo acima de 20% (mudança de estrutura confirmada).
  */
 import { appendFileSync } from "node:fs";
 import { ingestCentralHelp } from "./central-help";
 import { FLUIG_SKILLS_SOURCE, ingestFluigSkills } from "./fluig-skills";
-import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource } from "./lib/db";
+import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource, removeStaleCentralArticles } from "./lib/db";
 import type { ParseResult } from "./lib/types";
 import { HELP_SOURCE, ingestHelp } from "./help";
 import { ingestRestNew, REST_NEW_SOURCE_SLUG } from "./rest-new";
@@ -41,6 +42,7 @@ function parseArgs(argv: string[]) {
     dryRun: args.get("dry-run") === "true",
     limit: args.has("limit") ? Number(args.get("limit")) : undefined,
     dir: args.get("dir") ?? "documentos",
+    removeStale: args.get("remove-stale") === "true",
   };
 }
 
@@ -60,7 +62,7 @@ function report(line: string) {
 }
 
 async function main() {
-  const { source, dryRun, limit, dir } = parseArgs(process.argv.slice(2));
+  const { source, dryRun, limit, dir, removeStale } = parseArgs(process.argv.slice(2));
 
   const jobs: Job[] = [
     { key: "rest-new", label: "REST novo (api.fluig.com/latest)", sourceSlug: REST_NEW_SOURCE_SLUG, run: ingestRestNew },
@@ -125,7 +127,18 @@ async function main() {
 
       if (documents.length > 0) {
         const stats = await persistDocuments(db, documents);
-        report(`Gravado conceitual [${job.key}]: ${stats.documents} documentos, ${stats.chunks} trechos.`);
+        const changes = [
+          stats.urlsChanged ? `${stats.urlsChanged} com URL nova` : "",
+          stats.duplicatesRemoved ? `${stats.duplicatesRemoved} duplicatas removidas` : "",
+        ].filter(Boolean);
+        report(`Gravado conceitual [${job.key}]: ${stats.documents} documentos, ${stats.chunks} trechos${changes.length ? `; ${changes.join(", ")}` : ""}.`);
+      }
+
+      // Central: com a listagem completa (sem --limit), remove os artigos que saíram de lá.
+      if (job.key === "central" && limit === undefined && sources.length > 0) {
+        const stale = await removeStaleCentralArticles(db, sources.map((s) => s.slug), removeStale);
+        if (stale.skipped) report(`Remoção de artigos sumidos suspensa: ${stale.skipped}.`);
+        else report(`Central: ${stale.removed} artigos que não estão mais publicados foram removidos.`);
       }
     }
 
