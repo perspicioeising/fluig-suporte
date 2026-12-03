@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, FlaskConical, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { resolveEndpoint } from "@/modules/soap/endpoint";
 import { KindBadge, MethodBadge } from "@/modules/catalog/components/kind-badge";
@@ -86,12 +85,13 @@ export function BuilderPanel({
 
       {entry.kind !== "sdk" && (
         <div className="flex flex-wrap items-center gap-2">
-          {!usePlaceholder && <CurrentEnvironment />}
           <label className="flex items-center gap-1.5 text-xs text-muted">
             <input type="checkbox" checked={usePlaceholder} onChange={(e) => setUsePlaceholder(e.target.checked)} className="accent-[var(--primary)]" />
             Usar marcador no lugar da URL
           </label>
-          <span className="text-xs text-muted">Define a URL base do código gerado. Credenciais nunca são incluídas.</span>
+          <span className="text-xs text-muted">
+            {usePlaceholder || !env ? "O código usa https://SEU_FLUIG como URL base." : `O código usa a URL de ${env.name}, o ambiente do cabeçalho.`} Credenciais nunca são incluídas.
+          </span>
         </div>
       )}
 

@@ -2,7 +2,6 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { FileUp, Loader2, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -109,7 +108,6 @@ function EnvImport({
       <input type="hidden" name="customPath" value={`/webdesk/${serviceName}?wsdl`} />
       <div className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="environmentId" value={envId} />
-        <CurrentEnvironment className="w-full" />
         <button
           type="submit"
           disabled={pending || !envId}

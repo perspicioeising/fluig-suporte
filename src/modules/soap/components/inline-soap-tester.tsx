@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader2, RotateCcw, Send, Stethoscope, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import { ResponseView } from "@/modules/tester/components/response-view";
@@ -103,9 +102,9 @@ export function InlineSoapTester({
       </dl>
 
       <div className="flex flex-wrap items-center gap-2">
-        <CurrentEnvironment className="w-full" label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
         <button
           type="button"
+          title={env ? `Enviar para ${env.name}` : "Escolha um ambiente no cabeçalho"}
           onClick={() => void send()}
           disabled={loading || !envId || writeBlocked}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"

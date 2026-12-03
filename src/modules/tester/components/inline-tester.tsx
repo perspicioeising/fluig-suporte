@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Send, Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { CatalogEntry, CatalogParameter } from "@/modules/catalog/types";
@@ -116,12 +115,10 @@ export function InlineTester({
       <div className="flex flex-wrap items-center gap-3">
         <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-xs font-medium text-accent">{method}</span>
         <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={basePath}>{basePath}</code>
-      </div>
-
-      <div className="flex flex-col gap-2 @xl/main:flex-row @xl/main:items-end">
-        <CurrentEnvironment className="flex-1" label={env && !env.allow_write_methods ? "Ambiente (somente leitura)" : "Ambiente"} />
+        {/* O ambiente é o do cabeçalho; aqui fica só a ação. */}
         <button
           type="button"
+          title={env ? `Executar em ${env.name}` : "Escolha um ambiente no cabeçalho"}
           onClick={() =>
             void execute({ environmentId: envId, method, path: finalPath, query, headers, bodyType, body })
           }
