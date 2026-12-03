@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, CheckCircle2, FileSearch, ListChecks, LoaderCircle, Minus, RotateCcw, ShieldCheck, Sparkles, Square, Target, X } from "lucide-react";
+import { ArrowUp, CheckCircle2, FileSearch, ListChecks, Minus, RotateCcw, ShieldCheck, Sparkles, Square, Target, X } from "lucide-react";
+import { FloatingChatButton } from "@/components/ui/floating-chat-button";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { SourcesList } from "@/modules/assistant/components/sources-list";
 import { cn } from "@/lib/utils";
@@ -381,10 +382,7 @@ export function LogChatPanel({
   );
 }
 
-/**
- * Botão flutuante do assistente do log (canto inferior direito): abre o chat de qualquer ponto da
- * página, sem rolar até o topo, e restaura o chat minimizado mostrando se há resposta chegando.
- */
+/** Botão flutuante do assistente do log: abrir (fechado) ou restaurar (minimizado). */
 export function LogChatLauncher({
   mode,
   running,
@@ -396,23 +394,13 @@ export function LogChatLauncher({
   messages: number;
   onClick: () => void;
 }) {
-  const label = mode === "open" ? "Perguntar à IA" : "Assistente do log";
   return (
-    <button
-      type="button"
+    <FloatingChatButton
+      label={mode === "open" ? "Perguntar à IA" : "Assistente do log"}
+      ariaLabel={mode === "open" ? "Abrir o assistente do log" : "Restaurar o assistente do log"}
+      running={running}
+      count={mode === "restore" ? messages : 0}
       onClick={onClick}
-      aria-label={mode === "open" ? "Abrir o assistente do log" : "Restaurar o assistente do log"}
-      className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary py-2.5 pr-4 pl-3 text-sm font-medium text-primary-foreground shadow-xl ring-1 ring-black/10 transition animate-fade-in hover:opacity-95 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-    >
-      {running ? (
-        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-      ) : (
-        <Sparkles className="size-4" aria-hidden />
-      )}
-      {label}
-      {mode === "restore" && messages > 0 && (
-        <span className="rounded-full bg-white/20 px-1.5 text-[11px] tabular-nums">{messages}</span>
-      )}
-    </button>
+    />
   );
 }

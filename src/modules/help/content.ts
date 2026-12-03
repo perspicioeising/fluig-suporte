@@ -65,7 +65,7 @@ Siga esta ordem na primeira vez. Leva poucos minutos.
 2. **Cadastre um ambiente** em **Ambientes** (menu do avatar). Informe um nome (por exemplo "QA"), a URL base (por exemplo ‵https://meu-ambiente.fluig.com‵) e o tipo de autenticação. Veja [Ambientes e credenciais](#ambientes-credenciais) para escolher o tipo certo.
 3. **Cadastre as credenciais** do ambiente (no cartão do ambiente, abra "Credenciais"). Elas são cifradas e nunca mais exibidas.
 4. **Explore o catálogo** em **APIs Fluig**. Busque por um método (ex.: ‵getAvailableDatasets‵), serviço (‵ECMDatasetService‵) ou caminho.
-5. Abra uma entrada: no detalhe você **vê a documentação**, **gera código** (aba Código) e **testa a chamada** (aba Testar), tudo no mesmo lugar. **Pedir ajuda ao assistente** e **Perguntar à IA** abrem o assistente num painel lateral, sem sair da API.
+5. Abra uma entrada: no detalhe você **vê a documentação**, **gera código** (aba Código) e **testa a chamada** (aba Testar), tudo no mesmo lugar. **Pedir ajuda ao assistente** e o botão flutuante **Perguntar à IA** (canto inferior direito) abrem o assistente num painel lateral, sem sair da API. O botão **–** ou **Esc** minimiza o painel sem perder a conversa; o **X** fecha e a próxima conversa começa do zero.
 6. **Execute uma chamada de leitura (GET)** no API Tester para confirmar que o ambiente e as credenciais estão corretos antes de qualquer outra coisa.
 
 > **Dica:** se a primeira chamada falhar, abra **Diagnóstico** e use **Diagnosticar este erro** na própria resposta. A seção [Problemas comuns](#problemas-comuns) também cobre os casos mais frequentes.

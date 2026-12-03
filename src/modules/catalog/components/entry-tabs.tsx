@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookText, Code2, MessageSquareText, Send, X } from "lucide-react";
+import { BookText, Code2, Minus, Send, X } from "lucide-react";
+import { FloatingChatButton } from "@/components/ui/floating-chat-button";
 import { cn } from "@/lib/utils";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
@@ -35,18 +36,31 @@ export function EntryTabs({
   const activeEnvs = environments.filter((e) => e.is_active);
 
   const [tab, setTab] = useState<TabId>("doc");
-  const [assistOpen, setAssistOpen] = useState(false);
+  // Fechado (conversa nova ao abrir), aberto ou minimizado (conversa preservada), como no chat do log.
+  const [assist, setAssist] = useState<"closed" | "open" | "min">("closed");
+  const assistOpen = assist === "open";
+  const setAssistOpen = (open: boolean) => setAssist(open ? "open" : "min");
+  // Muda ao fechar: remonta o painel e começa uma conversa nova na próxima abertura.
+  const [assistEpoch, setAssistEpoch] = useState(0);
   const [assistTab, setAssistTab] = useState<AssistTab>("chat");
   const [testerEnvId, setTesterEnvId] = useState(activeEnvs[0]?.id ?? "");
   const [diagSeed, setDiagSeed] = useState<{ text: string; key: number }>({ text: "", key: 0 });
   const [chatSeed, setChatSeed] = useState<{ text: string; key: number }>({ text: "", key: 0 });
 
+  // Esc minimiza (a conversa continua).
   useEffect(() => {
     if (!assistOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAssistOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAssist("min");
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [assistOpen]);
+
+  function closeAssist() {
+    setAssist("closed");
+    setAssistEpoch((n) => n + 1);
+    setChatSeed({ text: "", key: 0 });
+    setDiagSeed({ text: "", key: 0 });
+  }
 
   const suggestions = buildSuggestions(entry.name, entry.kind);
 
@@ -74,18 +88,7 @@ export function EntryTabs({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs label="Documentação, teste e código" items={tabs} value={tab} onChange={setTab} className="min-w-0 flex-1" />
-        <button
-          type="button"
-          onClick={() => setAssistOpen((v) => !v)}
-          aria-expanded={assistOpen}
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-[0.98]",
-            assistOpen ? "bg-surface-2 text-foreground" : "bg-primary text-primary-foreground hover:opacity-90",
-          )}
-        >
-          <MessageSquareText className="size-4" aria-hidden />
-          Perguntar à IA
-        </button>
+        {/* O assistente abre pelo botão flutuante (canto inferior direito). */}
       </div>
 
       <div key={tab} className="animate-fade-in">
@@ -129,12 +132,30 @@ export function EntryTabs({
             <p className="text-sm font-semibold">Assistente</p>
             <p className="truncate text-xs text-muted">Sobre {entry.name}</p>
           </div>
-          <button type="button" onClick={() => setAssistOpen(false)} aria-label="Fechar (Esc)" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground">
-            <X className="size-5" aria-hidden />
-          </button>
+          <span className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setAssist("min")}
+              title="Minimizar (Esc): a conversa continua"
+              aria-label="Minimizar assistente (Esc)"
+              className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground"
+            >
+              <Minus className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={closeAssist}
+              title="Fechar (a próxima conversa começa do zero)"
+              aria-label="Fechar assistente"
+              className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </span>
         </div>
         <div className="min-h-0 flex-1">
           <EntryAssist
+            key={assistEpoch}
             tab={assistTab}
             onTab={setAssistTab}
             suggestions={suggestions}
@@ -146,6 +167,14 @@ export function EntryTabs({
           />
         </div>
       </aside>
+
+      {!assistOpen && (
+        <FloatingChatButton
+          label={assist === "min" ? "Assistente" : "Perguntar à IA"}
+          ariaLabel={assist === "min" ? "Restaurar o assistente" : "Abrir o assistente sobre esta API"}
+          onClick={() => setAssist("open")}
+        />
+      )}
     </div>
   );
 }
