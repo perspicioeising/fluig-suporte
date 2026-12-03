@@ -86,11 +86,11 @@ export function NotificationsBell() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={state.unread > 0 ? `Notificações: ${state.unread} não lida(s)` : "Notificações"}
-        className="relative rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+        className="relative grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
       >
-        <Bell className="size-5" aria-hidden />
+        <Bell className="size-[18px]" aria-hidden />
         {state.unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white tabular-nums">
+          <span className="absolute top-0.5 right-0.5 grid min-w-4 ring-2 ring-background place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white tabular-nums">
             {state.unread > 9 ? "9+" : state.unread}
           </span>
         )}

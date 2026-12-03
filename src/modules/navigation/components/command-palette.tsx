@@ -196,11 +196,11 @@ export function CommandPalette() {
         onClick={show}
         aria-label="Abrir busca e comandos (Ctrl+K)"
         title="Buscar e executar comandos (Ctrl+K)"
-        className="inline-flex h-8 items-center gap-2 rounded-lg bg-surface px-2.5 text-sm whitespace-nowrap text-muted ring-1 ring-border transition-colors hover:text-foreground md:w-64"
+        className="group inline-flex h-9 items-center gap-2 rounded-full bg-surface/70 px-3 text-sm whitespace-nowrap text-muted shadow-sm ring-1 ring-border/60 transition hover:bg-surface hover:text-foreground hover:ring-border focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none md:w-72"
       >
         <Search className="size-4" aria-hidden />
-        <span className="hidden truncate md:inline">Buscar API ou tela…</span>
-        <kbd className="ml-auto hidden shrink-0 rounded bg-surface-2 px-1.5 font-mono text-[10px] whitespace-nowrap md:inline">Ctrl K</kbd>
+        <span className="hidden truncate md:inline">Buscar APIs, telas e comandos…</span>
+        <kbd className="ml-auto hidden shrink-0 items-center gap-0.5 rounded-md bg-surface-2 px-1.5 py-0.5 font-sans text-[10px] font-medium whitespace-nowrap text-muted ring-1 ring-border/60 group-hover:text-foreground md:inline-flex">Ctrl<span aria-hidden>+</span>K</kbd>
       </button>
 
       {/* Portal: o cabeçalho tem backdrop-filter, que prenderia o "fixed" dentro dele. */}

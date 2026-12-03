@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowRightLeft, FolderTree, Layers, LoaderCircle, Search, Tag, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ghostButton, ghostField, ghostSelect } from "@/components/ui/field-styles";
 import { TOPICS } from "../topics";
 import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS, LAST_SEARCH_KEY, catalogHref, type CatalogSearch } from "../types";
 
-const selectClass = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 const DEBOUNCE_MS = 250;
 
 type Values = {
@@ -73,12 +75,13 @@ export function CatalogFilters({
   const hasFilters = Object.values(values).some((v) => v.trim());
 
   return (
-    <form action="/catalogo" method="get" role="search" className="space-y-2" onSubmit={(e) => {
+    <form action="/catalogo" method="get" role="search" className="space-y-1.5" onSubmit={(e) => {
       e.preventDefault();
       navigate(values, true);
     }}>
-      <div className="flex flex-col gap-2 @2xl/main:flex-row">
+      <div className="relative">
         <label className="sr-only" htmlFor="q">Buscar no catálogo</label>
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
           id="q"
           name="q"
@@ -87,85 +90,101 @@ export function CatalogFilters({
           autoComplete="off"
           value={values.q}
           onChange={(e) => navigate({ ...values, q: e.target.value }, false)}
-          placeholder="Buscar por nome, caminho ou descrição (sem diferenciar maiúsculas)"
-          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none"
+          placeholder="Buscar por nome, caminho ou descrição"
+          className="h-10 w-full rounded-xl bg-surface pr-10 pl-10 text-sm shadow-sm ring-1 ring-border/60 transition placeholder:text-muted hover:ring-border focus:ring-2 focus:ring-accent focus:outline-none"
         />
-        <button
-          type="button"
-          onClick={() => navigate({ q: "", kind: "", method: "", topic: "", group: "" }, true)}
-          disabled={!hasFilters}
-          className="rounded-md px-3 py-2 text-center text-sm text-muted hover:bg-surface-2 disabled:opacity-40"
-        >
-          Limpar
-        </button>
+        {pending && (
+          <LoaderCircle role="status" aria-label="Atualizando" className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted motion-reduce:animate-none" />
+        )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <label className="sr-only" htmlFor="kind">Tipo</label>
-        <select
-          id="kind"
-          name="kind"
-          value={values.kind}
-          // trocar o tipo invalida o grupo (os grupos dependem do tipo)
-          onChange={(e) => navigate({ ...values, kind: e.target.value, group: "" }, true)}
-          className={selectClass}
-        >
-          <option value="">Todos os tipos</option>
-          {ENTRY_KINDS.map((kind) => (
-            <option key={kind} value={kind}>{KIND_LABELS[kind]}</option>
-          ))}
-        </select>
+      <div className="flex flex-wrap items-center gap-0.5">
+        <label className={ghostField} title="Tipo de entrada do catálogo">
+          <Layers className="size-3.5" aria-hidden />
+          <span className="sr-only">Tipo</span>
+          <select
+            id="kind"
+            name="kind"
+            value={values.kind}
+            // trocar o tipo invalida o grupo (os grupos dependem do tipo)
+            onChange={(e) => navigate({ ...values, kind: e.target.value, group: "" }, true)}
+            className={cn(ghostSelect, values.kind && "font-medium text-accent")}
+          >
+            <option value="">Tipo: todos</option>
+            {ENTRY_KINDS.map((kind) => (
+              <option key={kind} value={kind}>Tipo: {KIND_LABELS[kind]}</option>
+            ))}
+          </select>
+        </label>
 
-        <label className="sr-only" htmlFor="method">Método HTTP</label>
-        <select
-          id="method"
-          name="method"
-          value={values.method}
-          onChange={(e) => navigate({ ...values, method: e.target.value }, true)}
-          className={selectClass}
-        >
-          <option value="">Todos os métodos</option>
-          {HTTP_METHODS.map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </select>
+        <label className={ghostField} title="Método HTTP">
+          <ArrowRightLeft className="size-3.5" aria-hidden />
+          <span className="sr-only">Método HTTP</span>
+          <select
+            id="method"
+            name="method"
+            value={values.method}
+            onChange={(e) => navigate({ ...values, method: e.target.value }, true)}
+            className={cn(ghostSelect, values.method && "font-medium text-accent")}
+          >
+            <option value="">Método: todos</option>
+            {HTTP_METHODS.map((m) => (
+              <option key={m} value={m}>Método: {m}</option>
+            ))}
+          </select>
+        </label>
 
         {topicsAvailable && (
-          <>
-            <label className="sr-only" htmlFor="topic">Assunto</label>
+          <label className={ghostField} title="Assunto">
+            <Tag className="size-3.5" aria-hidden />
+            <span className="sr-only">Assunto</span>
             <select
               id="topic"
               name="topic"
               value={values.topic}
               onChange={(e) => navigate({ ...values, topic: e.target.value }, true)}
-              className={selectClass}
+              className={cn(ghostSelect, values.topic && "font-medium text-accent")}
             >
-              <option value="">Todos os assuntos</option>
+              <option value="">Assunto: todos</option>
               {TOPICS.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
+                <option key={t.id} value={t.id}>Assunto: {t.label}</option>
               ))}
             </select>
-          </>
+          </label>
         )}
 
-        <label className="sr-only" htmlFor="group">Grupo (API, serviço ou classe)</label>
-        <select
-          id="group"
-          name="group"
-          value={values.group}
-          disabled={!values.kind}
-          onChange={(e) => navigate({ ...values, group: e.target.value }, true)}
-          className={`${selectClass} max-w-64 disabled:opacity-50`}
-          title={values.kind ? undefined : "Escolha um tipo para filtrar por grupo"}
+        <label
+          className={cn(ghostField, !values.kind && "opacity-60")}
+          title={values.kind ? "Grupo (API, serviço ou classe)" : "Escolha um tipo para filtrar por grupo"}
         >
-          <option value="">{values.kind ? "Todos os grupos" : "Grupo (escolha o tipo)"}</option>
-          {groups.map((g) => (
-            <option key={g} value={g}>{g}</option>
-          ))}
-        </select>
+          <FolderTree className="size-3.5" aria-hidden />
+          <span className="sr-only">Grupo (API, serviço ou classe)</span>
+          <select
+            id="group"
+            name="group"
+            value={values.group}
+            disabled={!values.kind}
+            onChange={(e) => navigate({ ...values, group: e.target.value }, true)}
+            className={cn(ghostSelect, "max-w-56", values.group && "font-medium text-accent")}
+          >
+            <option value="">{values.kind ? "Grupo: todos" : "Grupo: escolha o tipo"}</option>
+            {groups.map((g) => (
+              <option key={g} value={g}>Grupo: {g}</option>
+            ))}
+          </select>
+        </label>
 
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => navigate({ q: "", kind: "", method: "", topic: "", group: "" }, true)}
+            className={cn(ghostButton, "ml-auto")}
+          >
+            <X className="size-3.5" aria-hidden />
+            Limpar filtros
+          </button>
+        )}
         <button type="submit" className="sr-only">Buscar</button>
-        {pending && <span role="status" className="self-center text-xs text-muted">Atualizando...</span>}
       </div>
     </form>
   );

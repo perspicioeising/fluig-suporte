@@ -41,7 +41,7 @@ function PageTitle() {
 
 /**
  * Cabeçalho translúcido (o conteúdo passa por trás com desfoque), sem linha divisória.
- * À direita só o essencial: busca, avisos, tema e o menu da conta.
+ * À esquerda, a página e o ambiente em uso; à direita, busca, avisos, tema e o menu da conta.
  */
 export function AppHeader({ email }: { email: string }) {
   const { mobileOpen } = useSidebarState();
@@ -59,18 +59,21 @@ export function AppHeader({ email }: { email: string }) {
         <Menu className="size-5" aria-hidden />
       </button>
 
-      <PageTitle />
+      {/* Contexto à esquerda, como migalha: Página / Ambiente (o ambiente vale para todas as telas). */}
+      <div className="flex min-w-0 items-center gap-2">
+        <PageTitle />
+        <span aria-hidden className="hidden text-lg font-light text-border select-none sm:inline">/</span>
+        <EnvironmentSwitcher />
+      </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
-        <div className="mr-1.5">
-          <EnvironmentSwitcher />
+      <div className="ml-auto flex items-center gap-1">
+        <div className="mr-2">
+          <CommandPalette />
         </div>
-        <CommandPalette />
         <NotificationsBell />
         <ThemeToggle />
-        <div className="ml-1.5">
-          <UserMenu email={email} />
-        </div>
+        <span aria-hidden className="mx-2 h-5 w-px bg-border" />
+        <UserMenu email={email} />
       </div>
     </header>
   );

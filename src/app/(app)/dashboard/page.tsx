@@ -9,6 +9,7 @@ import { MethodBadge } from "@/modules/catalog/components/kind-badge";
 import { hasPortalAccess } from "@/modules/environments/constants";
 import { listEnvironments } from "@/modules/environments/queries";
 import { latestSnapshots } from "@/modules/monitoring/queries";
+import { EnvironmentsHealth } from "@/modules/monitoring/components/environments-health";
 import { listNotifications } from "@/modules/notifications/actions";
 
 export const metadata: Metadata = { title: "Início" };
@@ -36,6 +37,10 @@ export default function HomePage() {
         </Suspense>
       </div>
 
+      <Suspense fallback={<Skeleton className="h-56 rounded-xl" />}>
+        <Health />
+      </Suspense>
+
       <nav aria-label="Atalhos" className="grid gap-3 @2xl/main:grid-cols-3">
         {ACTIONS.map(({ href, icon: Icon, title, text }) => (
           <Link
@@ -62,14 +67,6 @@ export default function HomePage() {
 
 const SEV_ICON = { alta: OctagonAlert, media: TriangleAlert, baixa: Info } as const;
 const SEV_TONE = { alta: "text-danger", media: "text-warning", baixa: "text-muted" } as const;
-/** Mesmos rótulos e ícones do Monitoramento: a situação não depende só da cor. */
-const STATUS = {
-  critico: { label: "Crítico", icon: OctagonAlert, text: "text-danger", chip: "bg-danger/10 text-danger" },
-  atencao: { label: "Atenção", icon: TriangleAlert, text: "text-warning", chip: "bg-warning-soft text-warning" },
-  ok: { label: "Saudável", icon: CircleCheck, text: "text-success", chip: "bg-success/10 text-success" },
-} as const;
-/** Disco a partir de 80% em âmbar, como na tabela "Todos os ambientes" do Monitoramento. */
-const DISK_WARN = 80;
 
 const ago = (iso: string) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -82,13 +79,9 @@ async function Attention() {
   const [notifications, environments] = await Promise.all([listNotifications(), listEnvironments()]);
   const monitored = environments.filter((e) => e.is_active && hasPortalAccess(e));
   const overview = await latestSnapshots(monitored.map((e) => e.id));
-  const names = new Map(monitored.map((e) => [e.id, e.name]));
-  const rank = { critico: 0, atencao: 1, ok: 2 } as const;
-  const envRows = [...overview].sort((a, b) => rank[a.status] - rank[b.status]).slice(0, 6);
   const unread = notifications.items.filter((n) => !n.read).slice(0, 5);
   const counts = { critico: 0, atencao: 0, ok: 0 };
   for (const o of overview) counts[o.status] += 1;
-  const withoutCollection = monitored.length - overview.length;
   // "Tudo certo" só quando não há aviso novo E nenhum ambiente crítico ou em atenção.
   const allClear = unread.length === 0 && counts.critico === 0 && counts.atencao === 0;
 
@@ -99,26 +92,6 @@ async function Attention() {
           <BellRing className="size-4 text-accent" aria-hidden />
           Precisa de atenção
         </h2>
-        {overview.length > 0 && (
-          <ul aria-label="Situação dos ambientes" className="flex flex-wrap gap-1.5">
-            {(["critico", "atencao", "ok"] as const)
-              .filter((s) => counts[s] > 0)
-              .map((s) => {
-                const { icon: Icon, label, chip } = STATUS[s];
-                return (
-                  <li key={s} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", chip)}>
-                    <Icon className="size-3.5" aria-hidden />
-                    <span className="tabular-nums">{counts[s]}</span> {label.toLowerCase()}
-                  </li>
-                );
-              })}
-            {withoutCollection > 0 && (
-              <li className="inline-flex items-center rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">
-                <span className="tabular-nums">{withoutCollection}</span>&nbsp;sem coleta
-              </li>
-            )}
-          </ul>
-        )}
       </div>
 
       {unread.length === 0 ? (
@@ -128,7 +101,7 @@ async function Attention() {
             Tudo certo: nenhum aviso novo e nenhum ambiente com problema.
           </p>
         ) : (
-          <p className="text-xs text-muted">Nenhum aviso novo. Veja abaixo os ambientes que pedem atenção.</p>
+          <p className="text-xs text-muted">Nenhum aviso novo. Veja em Saúde dos ambientes os que pedem atenção.</p>
         )
       ) : (
         <ul className="space-y-1">
@@ -154,60 +127,34 @@ async function Attention() {
         </ul>
       )}
 
-      <div className="space-y-2">
-        <h3 className="text-xs font-medium text-muted">Ambientes monitorados</h3>
-        {monitored.length === 0 ? (
-          <p className="text-sm text-muted">
-            Nenhum ambiente com usuário e senha de administrador.{" "}
-            <Link href="/ambientes" className="text-accent hover:underline">Cadastrar ambiente</Link>
-          </p>
-        ) : envRows.length === 0 ? (
-          <p className="text-sm text-muted">
-            Ainda sem coletas guardadas. <Link href="/monitoramento" className="text-accent hover:underline">Abrir o Monitoramento</Link>
-          </p>
-        ) : (
-          <ul className="grid gap-2 @xl/main:grid-cols-2">
-            {envRows.map((o) => {
-              const st = STATUS[o.status];
-              const StatusIcon = st.icon;
-              const disk = o.diskPct === null ? null : Math.min(100, Math.max(0, o.diskPct));
-              return (
-                <li key={o.environmentId}>
-                  <Link
-                    href={`/monitoramento?env=${o.environmentId}`}
-                    className="flex items-center gap-3 rounded-lg bg-surface-2/60 px-3 py-2.5 transition-colors hover:bg-surface-2"
-                  >
-                    <StatusIcon className={cn("size-4.5 shrink-0", st.text)} aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{names.get(o.environmentId) ?? "Ambiente"}</span>
-                      <span className="block truncate text-xs text-muted">
-                        <span className={cn("font-medium", st.text)}>{st.label}</span>
-                        {" · "}
-                        {o.alerts === 1 ? "1 alerta" : `${o.alerts} alertas`} · {ago(o.collectedAt)}
-                      </span>
-                    </span>
-                    {disk !== null && (
-                      <span className="w-20 shrink-0 text-right">
-                        <span className="block text-xs tabular-nums">
-                          <span className="text-muted">disco </span>
-                          <span className={disk >= DISK_WARN ? "font-medium text-warning" : "text-foreground"}>{disk.toFixed(0)}%</span>
-                        </span>
-                        <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-border">
-                          <span
-                            className={cn("block h-full rounded-full", disk >= DISK_WARN ? "bg-warning" : "bg-accent")}
-                            style={{ width: `${disk}%` }}
-                          />
-                        </span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
     </section>
+  );
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+/** Saúde de todos os ambientes com acesso ao portal (antes, aba "Todos os ambientes" do Monitoramento). */
+async function loadHealth() {
+  const environments = (await listEnvironments()).filter((e) => e.is_active && hasPortalAccess(e));
+  const overview = await latestSnapshots(environments.map((e) => e.id));
+  // Hora de referência para "há N min", tirada fora do render.
+  return { environments, overview, now: Date.now() };
+}
+
+async function Health() {
+  const { environments, overview, now } = await loadHealth();
+  return (
+    <EnvironmentsHealth
+      environments={environments.map((e) => ({ id: e.id, name: e.name, host: hostOf(e.base_url), client: e.workspace_name ?? null }))}
+      overview={overview}
+      now={now}
+    />
   );
 }
 

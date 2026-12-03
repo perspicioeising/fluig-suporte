@@ -2,6 +2,8 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Rows3 } from "lucide-react";
+import { ghostField, ghostSelect } from "@/components/ui/field-styles";
 import { PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_COOKIE } from "../types";
 
 /**
@@ -22,17 +24,13 @@ export function PageSizeSelect({ value }: { value: number }) {
   }
 
   return (
-    <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 pl-2.5 pr-1 text-xs text-muted focus-within:ring-2 focus-within:ring-accent">
-      <span>Por página</span>
-      <select
-        value={value}
-        disabled={pending}
-        onChange={(e) => change(Number(e.target.value))}
-        className="cursor-pointer bg-transparent py-0.5 text-xs font-medium text-foreground outline-none disabled:opacity-60"
-      >
+    <label className={ghostField} title="Registros por página (fica salvo para as próximas visitas)">
+      <Rows3 className="size-3.5" aria-hidden />
+      <span className="sr-only">Registros por página</span>
+      <select value={value} disabled={pending} onChange={(e) => change(Number(e.target.value))} className={ghostSelect}>
         {PAGE_SIZES.map((n) => (
           <option key={n} value={n}>
-            {n}
+            Por página: {n}
           </option>
         ))}
       </select>

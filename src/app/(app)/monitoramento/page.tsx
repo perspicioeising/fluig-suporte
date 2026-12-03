@@ -9,8 +9,6 @@ import { EnvironmentRequirement } from "@/modules/environments/components/curren
 import { MonitoringDashboard } from "@/modules/monitoring/components/monitoring-dashboard";
 import { MONITORING_TABS } from "@/modules/monitoring/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EnvironmentsOverview } from "@/modules/monitoring/components/environments-overview";
-import { latestSnapshots } from "@/modules/monitoring/queries";
 
 export const metadata: Metadata = { title: "Monitoramento" };
 
@@ -31,12 +29,6 @@ const hostOf = (url: string) => {
   }
 };
 
-/** Última coleta de cada ambiente e a hora de referência para "há N min" (fora do render). */
-async function loadOverview(ids: string[]) {
-  const overview = await latestSnapshots(ids);
-  return { overview, now: Date.now() };
-}
-
 export default function MonitoringPage({ searchParams }: PageProps<"/monitoramento">) {
   return (
     <section className="space-y-6">
@@ -56,7 +48,6 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
   // O relatório e as licenças exigem a sessão do portal: Basic ou ambientes com o acesso ao portal cadastrado.
   const environments = all.filter((e) => e.is_active && hasPortalAccess(e));
   const list = environments.map((e) => ({ id: e.id, name: e.name, host: hostOf(e.base_url), client: e.workspace_name ?? null }));
-  const { overview, now } = await loadOverview(list.map((e) => e.id));
 
   if (environments.length === 0) {
     return (
@@ -72,14 +63,11 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
   const wantedEnv = wanted ? all.find((e) => e.id === wanted) : undefined;
   if (wantedEnv && !environments.some((e) => e.id === wantedEnv.id)) {
     return (
-      <div className="space-y-6">
-        <EnvironmentRequirement title={`"${wantedEnv.name}" não tem acesso ao portal`} envName={wantedEnv.name}>
-          {wantedEnv.is_active
-            ? "O monitoramento usa a sessão do portal, que OAuth e token não abrem. Em Ambientes › Credenciais, cadastre o acesso ao portal (usuário e senha de administrador) neste ambiente, ou escolha outro abaixo."
-            : "Este ambiente está inativo. Ative-o em Ambientes ou escolha outro abaixo."}
-        </EnvironmentRequirement>
-        <EnvironmentsOverview environments={list} overview={overview} currentId={null} now={now} />
-      </div>
+      <EnvironmentRequirement title={`"${wantedEnv.name}" não tem acesso ao portal`} envName={wantedEnv.name}>
+        {wantedEnv.is_active
+          ? "O monitoramento usa a sessão do portal, que OAuth e token não abrem. Em Ambientes › Credenciais, cadastre o acesso ao portal (usuário e senha de administrador) neste ambiente, ou troque de ambiente. A situação de todos os ambientes fica no Início."
+          : "Este ambiente está inativo. Ative-o em Ambientes ou troque de ambiente. A situação de todos os ambientes fica no Início."}
+      </EnvironmentRequirement>
     );
   }
 
@@ -90,7 +78,6 @@ async function MonitoringContent({ searchParams }: { searchParams: Promise<RawSe
       environments={list}
       initialEnvId={envId}
       initialTab={params.aba}
-      overview={<EnvironmentsOverview environments={list} overview={overview} currentId={envId} now={now} />}
     />
   );
 }

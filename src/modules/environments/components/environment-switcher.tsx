@@ -23,6 +23,17 @@ function Dot({ status }: { status: EnvironmentOption["status"] }) {
   return <span className={cn("size-2 shrink-0 rounded-full", status ? DOT[status] : "bg-border")} aria-hidden />;
 }
 
+/** Ponto da situação com um halo suave; no crítico, o halo pulsa (sem animação com movimento reduzido). */
+function StatusHalo({ status }: { status: EnvironmentOption["status"] }) {
+  const tone = status ? DOT[status] : "bg-border";
+  return (
+    <span className="relative grid size-3 shrink-0 place-items-center" aria-hidden>
+      <span className={cn("absolute inset-0 rounded-full opacity-30", tone, status === "critico" && "animate-ping motion-reduce:animate-none")} />
+      <span className={cn("relative size-2 rounded-full", tone)} />
+    </span>
+  );
+}
+
 type Row = { option: EnvironmentOption; section: string };
 
 /**
@@ -123,16 +134,27 @@ export function EnvironmentSwitcher() {
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Ambiente usado em todas as telas"
-        className="inline-flex h-9 max-w-64 items-center gap-2 rounded-lg bg-surface px-3 text-sm ring-1 ring-border transition hover:ring-accent/50"
+        title={current ? `Ambiente usado em todas as telas: ${current.host}` : "Ambiente usado em todas as telas"}
+        className={cn(
+          "group inline-flex h-9 max-w-[min(22rem,50vw)] items-center gap-2 rounded-full py-1 pr-2 pl-2.5 text-sm transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none",
+          open && "bg-surface-2",
+        )}
       >
-        {pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted motion-reduce:animate-none" aria-hidden /> : <Dot status={current?.status ?? null} />}
+        {pending ? (
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted motion-reduce:animate-none" aria-hidden />
+        ) : (
+          <StatusHalo status={current?.status ?? null} />
+        )}
         <span className="min-w-0 truncate font-medium">{current?.name ?? "Escolher ambiente"}</span>
-        <ChevronsUpDown className="size-3.5 shrink-0 text-muted" aria-hidden />
+        {current && <span className="hidden truncate font-mono text-[11px] text-muted xl:inline">{current.host}</span>}
+        {current?.portal && (
+          <span className="hidden shrink-0 rounded-full bg-accent/12 px-1.5 py-px text-[10px] font-medium text-accent lg:inline">Portal</span>
+        )}
+        <ChevronsUpDown className="size-3.5 shrink-0 text-muted transition-colors group-hover:text-foreground" aria-hidden />
       </button>
 
       {open && (
-        <div className="absolute top-11 left-0 z-50 w-[26rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-surface shadow-xl ring-1 ring-border animate-fade-in">
+        <div className="absolute top-11 left-0 z-50 w-[28rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-surface shadow-xl ring-1 ring-border animate-fade-in">
           <div className="relative border-b border-border">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input

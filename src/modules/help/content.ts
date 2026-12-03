@@ -475,7 +475,7 @@ Cada coleta (a agendada, no intervalo escolhido, e as abertas na tela, no máxim
 
 ### Todos os ambientes
 
-O Monitoramento usa o **ambiente selecionado no cabeçalho**. A aba **Todos os ambientes** mostra uma tabela de todos os ambientes com acesso ao portal pela última coleta guardada (situação, alertas, disco, serviços em falha e quando foi coletado), do pior para o melhor, com busca e filtro (críticos, atenção, saudáveis, sem coleta). Aguenta centenas de ambientes. Clique numa linha para selecionar o ambiente.
+O Monitoramento usa o **ambiente selecionado no cabeçalho**. A situação de todos os ambientes com acesso ao portal fica no **Início**, no painel **Saúde dos ambientes**: uma barra com a proporção de críticos, em atenção, saudáveis e sem coleta, e um cartão por ambiente (alertas, serviços em falha, disco e quando foi coletado), do pior para o melhor, pela última coleta guardada nos últimos 7 dias. Aparecem 8 cartões; o restante abre em **Ver todos**. Clique num cartão para abrir o Monitoramento daquele ambiente.
 
 ### Avisos (notificações)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Server, Timer } from "lucide-react";
+import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Timer } from "lucide-react";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -82,13 +82,10 @@ export function MonitoringDashboard({
   environments,
   initialEnvId,
   initialTab,
-  overview,
 }: {
   environments: Environment[];
   initialEnvId: string;
   initialTab: MonitoringTab;
-  /** Tabela de todos os ambientes (aba "Todos os ambientes"), montada no servidor. */
-  overview?: React.ReactNode;
 }) {
   // O ambiente vem do seletor do cabeçalho; trocar remonta este painel (key na página).
   const envId = initialEnvId;
@@ -156,7 +153,6 @@ export function MonitoringDashboard({
     { id: "licencas", label: "Licenças", icon: KeyRound },
     { id: "artefatos", label: "Artefatos", icon: Boxes, count: totalArtifacts },
     { id: "resumo", label: "Resumo", icon: FileText },
-    { id: "todos", label: "Todos os ambientes", icon: Server, count: environments.length },
   ];
 
   return (
@@ -200,15 +196,15 @@ export function MonitoringDashboard({
         </div>
       </div>
 
-      {error && tab !== "todos" && (
+      {error && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger animate-fade-in">
           {error}
         </p>
       )}
 
-      {!snapshot && !error && tab !== "todos" && <MonitoringSkeleton />}
+      {!snapshot && !error && <MonitoringSkeleton />}
 
-      {(snapshot || tab === "todos") && (
+      {snapshot && (
         <>
           <Tabs
             label="Seções do monitoramento"
@@ -220,8 +216,7 @@ export function MonitoringDashboard({
             }}
           />
 
-          <div key={tab} className={cn("space-y-4 animate-fade-in", pending && tab !== "todos" && "opacity-70 transition-opacity")}>
-            {tab === "todos" && overview}
+          <div key={tab} className={cn("space-y-4 animate-fade-in", pending && "opacity-70 transition-opacity")}>
             {snapshot && tab === "geral" && (
               <>
                 <StatusBanner snapshot={snapshot} />

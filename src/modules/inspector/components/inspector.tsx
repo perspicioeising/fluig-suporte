@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Database, FileSearch, LoaderCircle, Search } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
-import { CurrentEnvironment } from "@/modules/environments/components/current-environment";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { inspectRequest, type RequestOutcome } from "../actions";
@@ -108,7 +107,6 @@ export function Inspector({
             syncUrl({ ver: t });
           }}
         />
-        <CurrentEnvironment className="ml-auto" />
       </div>
 
       {tab === "solicitacao" && (
