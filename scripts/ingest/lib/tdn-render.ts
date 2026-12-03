@@ -24,7 +24,10 @@ function codeLines($: Doc, el: AnyNode): string[] {
         .find("div.line")
         .map((_, line) => $(line).text().replace(/\u00a0/g, " "))
         .get();
-  return ["```", ...fallback, "```"];
+  // Página salva sem o realce aplicado: o código vem cru no <pre class="syntaxhighlighter-pre">.
+  const raw = fallback.length ? fallback : [node.text().replace(/\u00a0/g, " ").trimEnd()];
+  if (!raw.join("").trim()) return [];
+  return ["```", ...raw, "```"];
 }
 
 /** Converte um nó do Confluence em linhas de texto, preservando listas, tabelas e código. */
@@ -38,9 +41,17 @@ export function renderNode($: Doc, el: AnyNode): string[] {
 
   const node = $(el);
   const cls = node.attr("class") ?? "";
+  // Classes exatas: "syntaxhighlighter-pre" não é "syntaxhighlighter" (o \b casava no hífen e o código sumia).
+  const classes = cls.split(/\s+/);
 
   if (/toc-macro/.test(cls)) return [];
-  if (/\bsyntaxhighlighter\b/.test(cls) || (tag === "div" && /\bcode\b/.test(cls) && node.find("div.line").length)) {
+  // Abas (macro deck/card): a lista de títulos das abas é só navegação; o título vai junto do conteúdo.
+  if (classes.includes("tabs-menu")) return [];
+  const tabLabel = classes.includes("tabs-pane") ? squash(node.attr("label")) : "";
+  if (tabLabel) {
+    return [`Aba: ${tabLabel}`, ...node.contents().toArray().flatMap((child) => renderNode($, child))];
+  }
+  if (classes.includes("syntaxhighlighter") || (tag === "div" && classes.includes("code") && node.find("div.line").length)) {
     return codeLines($, el);
   }
   if (tag === "pre") {
