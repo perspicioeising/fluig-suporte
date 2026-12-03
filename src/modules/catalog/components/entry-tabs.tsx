@@ -14,7 +14,7 @@ import { EntryAssist, type AssistTab } from "./entry-assist";
 type TabId = "doc" | "test" | "code";
 
 /**
- * Detalhe da API: abas Documentação / Testar / Código ocupando a largura toda. Assistente e
+ * Detalhe da API: abas Documentação / Código / Testar ocupando a largura toda. Assistente e
  * Diagnóstico abrem sob demanda num painel lateral (não espremem o conteúdo) e continuam montados
  * para não perder a conversa. Um erro na aba Testar abre o painel já no Diagnóstico.
  */
@@ -39,6 +39,7 @@ export function EntryTabs({
   const [assistTab, setAssistTab] = useState<AssistTab>("chat");
   const [testerEnvId, setTesterEnvId] = useState(activeEnvs[0]?.id ?? "");
   const [diagSeed, setDiagSeed] = useState<{ text: string; key: number }>({ text: "", key: 0 });
+  const [chatSeed, setChatSeed] = useState<{ text: string; key: number }>({ text: "", key: 0 });
 
   useEffect(() => {
     if (!assistOpen) return;
@@ -51,9 +52,16 @@ export function EntryTabs({
 
   const tabs: TabItem<TabId>[] = [
     { id: "doc", label: "Documentação", icon: BookText },
-    ...(canTest ? [{ id: "test" as const, label: "Testar", icon: Send }] : []),
     { id: "code", label: "Código", icon: Code2 },
+    ...(canTest ? [{ id: "test" as const, label: "Testar", icon: Send }] : []),
   ];
+
+  // "Pedir ajuda ao assistente" (aba Código): mesmo painel do "Perguntar à IA", com a pergunta já escrita.
+  function handleAsk(question: string) {
+    setChatSeed((s) => ({ text: question, key: s.key + 1 }));
+    setAssistTab("chat");
+    setAssistOpen(true);
+  }
 
   function handleDiagnose(summary: string, environmentId: string) {
     setDiagSeed((s) => ({ text: summary, key: s.key + 1 }));
@@ -102,6 +110,7 @@ export function EntryTabs({
             data={builderEntry}
             environments={activeEnvs.map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
             showCatalogLink={false}
+            onAskAssistant={handleAsk}
           />
         )}
       </div>
@@ -132,6 +141,8 @@ export function EntryTabs({
             environmentId={testerEnvId || undefined}
             diagSeedText={diagSeed.key > 0 ? diagSeed.text : undefined}
             diagSeedKey={diagSeed.key}
+            chatSeedText={chatSeed.key > 0 ? chatSeed.text : undefined}
+            chatSeedKey={chatSeed.key}
           />
         </div>
       </aside>

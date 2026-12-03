@@ -18,6 +18,8 @@ export function EntryAssist({
   environmentId,
   diagSeedText,
   diagSeedKey,
+  chatSeedText,
+  chatSeedKey,
 }: {
   tab: AssistTab;
   onTab: (t: AssistTab) => void;
@@ -25,6 +27,9 @@ export function EntryAssist({
   environmentId?: string;
   diagSeedText?: string;
   diagSeedKey?: number;
+  /** Pergunta deixada pronta no campo do chat (ex.: "Pedir ajuda ao assistente"). */
+  chatSeedText?: string;
+  chatSeedKey?: number;
 }) {
   const tabs: { id: AssistTab; label: string; icon: typeof MessageSquareText }[] = [
     { id: "chat", label: "Perguntas", icon: MessageSquareText },
@@ -56,7 +61,7 @@ export function EntryAssist({
 
       {/* Mantém os dois montados (preserva conversa/resultado ao alternar); só esconde o inativo. */}
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "chat" && "hidden")}>
-        <InlineAssistant suggestions={suggestions} />
+        <InlineAssistant suggestions={suggestions} seedText={chatSeedText} seedKey={chatSeedKey} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "diag" && "hidden")}>
         <InlineDiagnostics environmentId={environmentId} seedText={diagSeedText} seedKey={diagSeedKey} />

@@ -23,10 +23,13 @@ export function BuilderPanel({
   environments,
   /** Esconde o link "Ver documentação no catálogo" quando o painel já está dentro do catálogo. */
   showCatalogLink = true,
+  onAskAssistant,
 }: {
   data: BuilderEntry;
   environments: BuilderEnvironment[];
   showCatalogLink?: boolean;
+  /** Dentro do catálogo: abre o painel do assistente na própria tela em vez de ir ao módulo. */
+  onAskAssistant?: (question: string) => void;
 }) {
   const { entry } = data;
   // URL base do código: a do ambiente do cabeçalho, ou um marcador se o usuário preferir.
@@ -64,13 +67,20 @@ export function BuilderPanel({
           >
             Fonte oficial <ExternalLink className="size-3" aria-hidden />
           </a>
-          <Link
-            href={`/assistente?ask=${encodeURIComponent(question)}`}
-            className="inline-flex items-center gap-1 text-accent hover:underline"
-          >
-            <MessageSquare className="size-3.5" aria-hidden />
-            Pedir ajuda ao assistente
-          </Link>
+          {onAskAssistant ? (
+            <button type="button" onClick={() => onAskAssistant(question)} className="inline-flex items-center gap-1 text-accent hover:underline">
+              <MessageSquare className="size-3.5" aria-hidden />
+              Pedir ajuda ao assistente
+            </button>
+          ) : (
+            <Link
+              href={`/assistente?ask=${encodeURIComponent(question)}`}
+              className="inline-flex items-center gap-1 text-accent hover:underline"
+            >
+              <MessageSquare className="size-3.5" aria-hidden />
+              Pedir ajuda ao assistente
+            </Link>
+          )}
         </div>
       </header>
 

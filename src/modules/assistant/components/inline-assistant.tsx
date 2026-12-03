@@ -10,10 +10,27 @@ import { SourcesList } from "./sources-list";
  * Assistente embutido (no painel lateral do catálogo): conversa sobre a API aberta,
  * sem a lista lateral de conversas. A conversa é gravada normalmente e aparece em /assistente.
  */
-export function InlineAssistant({ suggestions }: { suggestions: string[] }) {
+export function InlineAssistant({
+  suggestions,
+  seedText,
+  seedKey = 0,
+}: {
+  suggestions: string[];
+  /** Pergunta deixada no campo (o usuário revisa e envia); muda a cada novo seedKey. */
+  seedText?: string;
+  seedKey?: number;
+}) {
   const { messages, streaming, error, send, stop } = useChatStream();
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!seedKey || !seedText || !inputRef.current) return;
+    inputRef.current.value = seedText;
+    // Espera o painel deslizar para focar sem pular a rolagem.
+    const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 220);
+    return () => clearTimeout(t);
+  }, [seedKey, seedText]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });

@@ -174,7 +174,7 @@ export function InlineSoapTester({
               Diagnosticar este erro
             </button>
           )}
-          <ResponseView response={response} />
+          <ResponseView response={response} showDiagnoseLink={!onDiagnose} />
         </div>
       )}
     </section>

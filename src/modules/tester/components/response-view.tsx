@@ -32,7 +32,14 @@ function prettify(body: string, contentType: string | undefined) {
   return body;
 }
 
-export function ResponseView({ response }: { response: ExecuteResponse }) {
+export function ResponseView({
+  response,
+  showDiagnoseLink = true,
+}: {
+  response: ExecuteResponse;
+  /** Falso quando a tela já tem o próprio botão "Diagnosticar este erro" (ex.: detalhe do catálogo). */
+  showDiagnoseLink?: boolean;
+}) {
   const [tab, setTab] = useState<"body" | "headers">("body");
   const [raw, setRaw] = useState(false);
 
@@ -72,7 +79,7 @@ export function ResponseView({ response }: { response: ExecuteResponse }) {
         </p>
       )}
 
-      {response.historyId && (response.status === null || response.status >= 400 || "fault" in response) && (
+      {showDiagnoseLink && response.historyId && (response.status === null || response.status >= 400 || "fault" in response) && (
         <p className="text-sm">
           <Link
             href={`/diagnostico?history=${response.historyId}`}

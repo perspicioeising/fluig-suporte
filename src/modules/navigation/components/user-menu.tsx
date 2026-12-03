@@ -2,14 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LifeBuoy, LogOut, Settings, Users } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChevronRight, LifeBuoy, LogOut, Server, Users, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
 
-/** Avatar com menu: e-mail, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
+const LINKS: { href: "/ambientes" | "/clientes" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
+  { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
+  { href: "/clientes", label: "Membros", hint: "Quem acessa e com qual papel", icon: Users },
+  { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
+];
+
+/** Avatar com menu: conta, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
 export function UserMenu({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
   const initial = email.trim().charAt(0).toUpperCase() || "?";
+  const name = email.split("@")[0] ?? email;
 
   useEffect(() => {
     if (!open) return;
@@ -19,13 +30,26 @@ export function UserMenu({ email }: { email: string }) {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
+    // Foco no primeiro item ao abrir (navegação por teclado).
+    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
-  const item = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-surface-2";
+  // Setas para cima/baixo percorrem os itens do menu.
+  function onMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"));
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
+
+  const item =
+    "group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm text-foreground outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2";
 
   return (
     <div ref={ref} className="relative">
@@ -35,36 +59,81 @@ export function UserMenu({ email }: { email: string }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Conta: ${email}`}
-        className="grid size-8 place-items-center rounded-full bg-linear-to-br from-primary to-accent text-xs font-semibold text-primary-foreground ring-2 ring-background transition hover:ring-border focus-visible:ring-accent focus-visible:outline-none"
+        className={cn(
+          "grid size-8 place-items-center rounded-full bg-linear-to-br from-primary to-accent text-xs font-semibold text-primary-foreground ring-2 ring-background transition hover:ring-border focus-visible:ring-accent focus-visible:outline-none",
+          open && "ring-border",
+        )}
       >
         {initial}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-50 mt-2 w-64 rounded-xl bg-surface p-1.5 text-foreground shadow-xl ring-1 ring-black/5 animate-fade-in">
-          <div className="px-2.5 py-2">
-            <p className="text-xs text-muted">Conectado como</p>
-            <p className="truncate text-sm font-medium" title={email}>{email}</p>
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label="Conta"
+          onKeyDown={onMenuKey}
+          className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl bg-surface text-foreground shadow-2xl ring-1 ring-border/70 animate-fade-in"
+        >
+          {/* Conta */}
+          <div className="flex items-center gap-3 bg-linear-to-br from-primary/12 via-transparent to-accent/10 px-4 py-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-accent text-sm font-semibold text-primary-foreground shadow-sm">
+              {initial}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold" title={name}>{name}</span>
+              <span className="block truncate text-xs text-muted" title={email}>{email}</span>
+            </span>
           </div>
-          <div className="my-1 h-px bg-surface-2" />
-          <Link role="menuitem" href="/ambientes" onClick={() => setOpen(false)} className={item}>
-            <Settings className="size-4 text-muted" aria-hidden />
-            Ambientes
-          </Link>
-          <Link role="menuitem" href="/clientes" onClick={() => setOpen(false)} className={item}>
-            <Users className="size-4 text-muted" aria-hidden />
-            Membros
-          </Link>
-          <Link role="menuitem" href="/ajuda" onClick={() => setOpen(false)} className={item}>
-            <LifeBuoy className="size-4 text-muted" aria-hidden />
-            Ajuda
-          </Link>
-          <div className="my-1 h-px bg-surface-2" />
-          <form action={logout}>
-            <button role="menuitem" type="submit" className={item}>
-              <LogOut className="size-4 text-muted" aria-hidden />
-              Sair
-            </button>
-          </form>
+
+          <div className="p-1.5">
+            {LINKS.map(({ href, label, hint, icon: Icon }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={href}
+                  role="menuitem"
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(item, active && "bg-surface-2/70")}
+                >
+                  <span
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted transition-colors group-hover:text-accent",
+                      active && "text-accent",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{label}</span>
+                    <span className="block truncate text-xs text-muted">{hint}</span>
+                  </span>
+                  <ChevronRight className="size-3.5 shrink-0 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3 border-t border-border/60 px-4 py-2 text-[11px] text-muted">
+            <span>
+              <kbd className="rounded bg-surface-2 px-1 font-sans ring-1 ring-border/60">Ctrl K</kbd> buscar
+            </span>
+            <span>
+              <kbd className="rounded bg-surface-2 px-1 font-sans ring-1 ring-border/60">Ctrl B</kbd> menu lateral
+            </span>
+          </div>
+
+          <div className="border-t border-border/60 p-1.5">
+            <form action={logout}>
+              <button role="menuitem" type="submit" className={cn(item, "text-muted hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger")}>
+                <span className="grid size-8 shrink-0 place-items-center">
+                  <LogOut className="size-4" aria-hidden />
+                </span>
+                Sair
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>
