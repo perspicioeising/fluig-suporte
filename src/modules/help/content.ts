@@ -418,7 +418,7 @@ Mostra os erros e avisos do arquivo com detalhe: de cada padrão são guardadas 
 
 ### Assistente de IA do log
 
-O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
+O botão **Perguntar à IA** abre um painel de conversa sobre o log analisado. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador e **minimiza** o painel. O botão flutuante no canto inferior direito abre o assistente de qualquer ponto da página e restaura o painel minimizado (botão **–** ou **Esc**) sem perder a conversa; o **X** fecha. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
 
 ### Exportar a investigação
 

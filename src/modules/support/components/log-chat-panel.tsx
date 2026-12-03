@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, CheckCircle2, FileSearch, ListChecks, RotateCcw, ShieldCheck, Sparkles, Square, Target, X } from "lucide-react";
+import { ArrowUp, CheckCircle2, FileSearch, ListChecks, LoaderCircle, Minus, RotateCcw, ShieldCheck, Sparkles, Square, Target, X } from "lucide-react";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { SourcesList } from "@/modules/assistant/components/sources-list";
 import { cn } from "@/lib/utils";
@@ -60,11 +60,16 @@ export function LogChatPanel({
   chat,
   pkg,
   onClose,
+  onMinimize,
+  minimized = false,
   onOpenLine,
 }: {
   chat: Chat;
   pkg: EvidencePackage;
   onClose: () => void;
+  /** Esconde o painel sem perder a conversa nem o rascunho (volta pelo botão flutuante). */
+  onMinimize: () => void;
+  minimized?: boolean;
   onOpenLine: (line: number) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -77,15 +82,16 @@ export function LogChatPanel({
   );
   const suggestions = useMemo(() => suggestQuestions(pkg), [pkg]);
 
-  // Foco no campo ao abrir; Esc fecha.
+  // Foco no campo ao abrir ou restaurar; Esc minimiza (a conversa continua).
   useEffect(() => {
+    if (minimized) return;
     inputRef.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onMinimize();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onMinimize, minimized]);
 
   // Acompanha a resposta que chega.
   const last = chat.turns[chat.turns.length - 1];
@@ -103,9 +109,11 @@ export function LogChatPanel({
   return (
     <aside
       aria-label="Assistente do log"
+      hidden={minimized}
       className={cn(
         "flex flex-col border-border bg-surface animate-slide-in-right",
         "fixed inset-y-0 right-0 z-50 w-full max-w-md border-l shadow-2xl",
+        minimized && "hidden",
       )}
     >
       {/* Cabeçalho */}
@@ -130,8 +138,18 @@ export function LogChatPanel({
         )}
         <button
           type="button"
+          onClick={onMinimize}
+          title="Minimizar (Esc): a conversa continua"
+          aria-label="Minimizar assistente (Esc)"
+          className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+        >
+          <Minus className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
           onClick={onClose}
-          aria-label="Fechar assistente (Esc)"
+          title="Fechar"
+          aria-label="Fechar assistente"
           className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
         >
           <X className="size-4" aria-hidden />
@@ -360,5 +378,41 @@ export function LogChatPanel({
         </p>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Botão flutuante do assistente do log (canto inferior direito): abre o chat de qualquer ponto da
+ * página, sem rolar até o topo, e restaura o chat minimizado mostrando se há resposta chegando.
+ */
+export function LogChatLauncher({
+  mode,
+  running,
+  messages,
+  onClick,
+}: {
+  mode: "open" | "restore";
+  running: boolean;
+  messages: number;
+  onClick: () => void;
+}) {
+  const label = mode === "open" ? "Perguntar à IA" : "Assistente do log";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={mode === "open" ? "Abrir o assistente do log" : "Restaurar o assistente do log"}
+      className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-primary py-2.5 pr-4 pl-3 text-sm font-medium text-primary-foreground shadow-xl ring-1 ring-black/10 transition animate-fade-in hover:opacity-95 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+    >
+      {running ? (
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+      ) : (
+        <Sparkles className="size-4" aria-hidden />
+      )}
+      {label}
+      {mode === "restore" && messages > 0 && (
+        <span className="rounded-full bg-white/20 px-1.5 text-[11px] tabular-nums">{messages}</span>
+      )}
+    </button>
   );
 }

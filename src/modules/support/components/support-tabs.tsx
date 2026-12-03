@@ -9,7 +9,7 @@ import { useLogChat } from "../chat/use-log-chat";
 import { correlate } from "../correlation";
 import type { EvidencePackage } from "../evidence";
 import { LogAnalyzer } from "./log-analyzer";
-import { LogChatPanel } from "./log-chat-panel";
+import { LogChatLauncher, LogChatPanel } from "./log-chat-panel";
 import type { FocusRequest } from "./log/events-explorer";
 import type { SearchRequest } from "./log-results";
 import { PENDING_SEARCH_KEY, SEARCH_EVENT } from "@/modules/navigation/log-search-bridge";
@@ -48,6 +48,8 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
   const [epoch, setEpoch] = useState(0);
 
   const [chatOpen, setChatOpen] = useState(false);
+  // Minimizado: o painel some, mas a conversa e o rascunho ficam (volta pelo botão flutuante).
+  const [chatMin, setChatMin] = useState(false);
   const [logFile, setLogFile] = useState<File | null>(null);
   const [focus, setFocus] = useState<FocusRequest>(null);
   const [search, setSearch] = useState<SearchRequest>(null);
@@ -86,6 +88,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
     setRestored(null);
     chat.reset();
     setChatOpen(false);
+    setChatMin(false);
     setFocus(null);
     setEpoch((n) => n + 1);
   }
@@ -106,11 +109,19 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
   const openLine = useCallback((line: number) => {
     setTab("logs");
     setFocus((prev) => ({ line, nonce: (prev?.nonce ?? 0) + 1 }));
-    // Em telas estreitas o painel cobre a página: fecha para mostrar o evento.
-    setChatOpen(false);
+    // O painel cobre parte da página: minimiza para mostrar o evento (a conversa continua).
+    setChatMin(true);
   }, [setTab]);
 
-  const closeChat = useCallback(() => setChatOpen(false), []);
+  const closeChat = useCallback(() => {
+    setChatOpen(false);
+    setChatMin(false);
+  }, []);
+  const minimizeChat = useCallback(() => setChatMin(true), []);
+  const openChat = useCallback(() => {
+    setChatOpen(true);
+    setChatMin(false);
+  }, []);
 
   const goToLogs = useCallback(() => setTab("logs"), [setTab]);
   const logSession: LogSession = useMemo(
@@ -148,10 +159,10 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
               </button>
               </>
             )}
-            {fileTab && logResult && !chatOpen && (
+            {fileTab && logResult && (!chatOpen || chatMin) && (
               <button
                 type="button"
-                onClick={() => setChatOpen(true)}
+                onClick={openChat}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
               >
                 <Sparkles className="size-4" aria-hidden />
@@ -175,7 +186,18 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
         {tab === "devtools" && <LogSessionProvider value={logSession}>{devtools}</LogSessionProvider>}
       </div>
 
-      {chatOpen && logResult && <LogChatPanel chat={chat} pkg={pkg} onClose={closeChat} onOpenLine={openLine} />}
+      {chatOpen && logResult && (
+        <LogChatPanel chat={chat} pkg={pkg} onClose={closeChat} onMinimize={minimizeChat} minimized={chatMin} onOpenLine={openLine} />
+      )}
+      {/* Acesso de qualquer ponto da página: abrir (fechado) ou restaurar (minimizado). */}
+      {logResult && fileTab && (!chatOpen || chatMin) && (
+        <LogChatLauncher
+          mode={chatOpen ? "restore" : "open"}
+          running={chat.running}
+          messages={chat.turns.length}
+          onClick={openChat}
+        />
+      )}
     </div>
   );
 }
