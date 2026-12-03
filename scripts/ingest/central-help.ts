@@ -14,8 +14,12 @@ import type { AnyNode } from "domhandler";
 import type { ParsedDocument, ParseResult, SourceDefinition } from "./lib/types";
 import { squash } from "./lib/signature";
 
-/** Categoria "TOTVS Fluig Plataforma" no Help Center da Central de Atendimento. */
-const FLUIG_CATEGORY_ID = "4661069428631";
+/**
+ * Categoria "TOTVS Fluig" do Help Center (reorganizado em out/2026: ids e URLs dos artigos mudaram).
+ * Dentro dela, só a seção "TOTVS Fluig Plataforma" e as subseções (Identity, iPaaS, ESB e ECM ficam de fora).
+ */
+const FLUIG_CATEGORY_ID = "56477174164755";
+const PLATFORM_SECTION_NAME = "TOTVS Fluig Plataforma";
 const BASE = "https://centraldeatendimento.totvs.com/api/v2/help_center/pt-br";
 const PER_PAGE = 100;
 const MAX_PAGES = 50; // teto de segurança (até 5000 artigos)
@@ -31,7 +35,10 @@ type ZendeskArticle = {
   body: string | null;
   label_names?: string[];
   draft?: boolean;
+  section_id?: number;
 };
+
+type Section = { id: number; name: string; parent_section_id: number | null };
 
 type ArticlesPage = {
   articles: ZendeskArticle[];
@@ -40,14 +47,49 @@ type ArticlesPage = {
   next_page: string | null;
 };
 
+async function getJson<T>(url: string, what: string): Promise<T> {
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status} ao listar ${what}.`);
+  return (await res.json()) as T;
+}
+
+/** Ids da seção "TOTVS Fluig Plataforma" e de todas as subseções (qualquer profundidade). */
+export function platformSectionIds(sections: Section[], rootName = PLATFORM_SECTION_NAME): Set<number> {
+  const root = sections.find((s) => s.name.trim() === rootName && s.parent_section_id === null);
+  if (!root) return new Set();
+  const ids = new Set([root.id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of sections) {
+      if (s.parent_section_id !== null && ids.has(s.parent_section_id) && !ids.has(s.id)) {
+        ids.add(s.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
+}
+
 async function fetchArticles(limit?: number): Promise<ZendeskArticle[]> {
+  const sections: Section[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const data = await getJson<{ sections: Section[]; next_page: string | null }>(
+      `${BASE}/categories/${FLUIG_CATEGORY_ID}/sections.json?per_page=${PER_PAGE}&page=${page}`,
+      `as seções (página ${page})`,
+    );
+    sections.push(...(data.sections ?? []));
+    if (!data.next_page) break;
+  }
+  const allowed = platformSectionIds(sections);
+  if (allowed.size === 0) throw new Error(`Seção "${PLATFORM_SECTION_NAME}" não encontrada na Central: a estrutura mudou de novo.`);
+
   const all: ZendeskArticle[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const url = `${BASE}/categories/${FLUIG_CATEGORY_ID}/articles.json?per_page=${PER_PAGE}&page=${page}`;
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(`HTTP ${res.status} ao listar artigos (página ${page}).`);
-    const data = (await res.json()) as ArticlesPage;
-    all.push(...(data.articles ?? []));
+    const data = await getJson<ArticlesPage>(
+      `${BASE}/categories/${FLUIG_CATEGORY_ID}/articles.json?per_page=${PER_PAGE}&page=${page}`,
+      `os artigos (página ${page})`,
+    );
+    all.push(...(data.articles ?? []).filter((a) => a.section_id !== undefined && allowed.has(a.section_id)));
     if (limit && all.length >= limit) return all.slice(0, limit);
     if (!data.next_page || page >= data.page_count) break;
   }
