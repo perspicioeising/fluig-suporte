@@ -70,7 +70,12 @@ export async function retrieveSources(
   previousQuestion?: string,
 ): Promise<RetrievedSource[]> {
   // Perguntas curtas costumam ser continuações ("e o retorno?"): inclui a anterior.
-  const query = question.length < 60 && previousQuestion ? `${previousQuestion} ${question}` : question;
+  // Limita a query a 400 chars para não corromper o websearch_to_tsquery com textos longos
+  // (ex.: pergunta anterior contendo tabelas, e-mails ou logs colados pelo usuário).
+  const prevSnippet = previousQuestion ? previousQuestion.slice(0, 200) : undefined;
+  const query = question.length < 60 && prevSnippet
+    ? `${prevSnippet} ${question}`.slice(0, 400)
+    : question.slice(0, 400);
 
   // Busca semântica no LYNN em paralelo (vazia se não estiver configurada ou falhar).
   const semanticPromise = semanticSearch(query);
@@ -155,7 +160,7 @@ export async function retrieveSources(
     if (error.code === "PGRST202" || /search_kb_chunks/.test(error.message)) {
       throw new Error("A busca na base de conhecimento ainda não foi instalada (execute a migration 0006).");
     }
-    throw new Error("Falha ao consultar a base de conhecimento.");
+    throw new Error(`Falha ao consultar a base de conhecimento (${error.code ?? error.message}).`);
   }
 
   for (const r of (found ?? []) as {
