@@ -2,9 +2,6 @@
  * Análise dos eventos do server.log: contagem por nível, erros agrupados por "assinatura"
  * (ignorando ids/datas/números que mudam), timeline por janela de tempo e painel do ambiente
  * extraído do bloco BootStrap. Funções puras.
- *
- * Para arquivos grandes (>500 MB) use `createLogAnalyzer()` em vez de `analyzeEvents()`:
- * o analisador incremental acumula os agregados evento a evento sem guardar o array inteiro.
  */
 
 import { LOG_LEVELS, type LogEvent, type LogLevel } from "./log-parser";
@@ -49,29 +46,43 @@ export type TimelineBucket = {
 
 /** Um reinício (start) do servidor detectado no log, com o contexto que o antecede. */
 export type Restart = {
+  /** Momento do start detectado. */
   epochMs: number;
   line: number;
+  /** Como o start foi reconhecido ("up and running" do Fluig ou WildFly "started"). */
   via: "fluig-bootstrap" | "wildfly-started";
+  /** Shutdown/parada detectado imediatamente antes, se houver (limpo = restart planejado). */
   precededByShutdown: boolean;
+  /** Houve OOM ou FATAL nos segundos anteriores ao start (indício de crash). */
   precededByCrashSignal: "oom" | "fatal" | null;
+  /** Tempo de indisponibilidade estimado (ms) entre a parada e este start, se mensurável. */
   downtimeMs: number | null;
 };
 
 export type AvailabilityAnalysis = {
   restarts: Restart[];
+  /** true quando há vários reinícios em janela curta (instabilidade/crash loop). */
   crashLoop: boolean;
 };
 
 export type LogSummary = {
   totalEvents: number;
   counts: Record<LogLevel, number>;
+  /** Intervalo coberto pelo log. */
   firstEpochMs: number | null;
   lastEpochMs: number | null;
   environment: EnvInfo[];
+  /** Grupos de ERROR/FATAL/WARN, do mais frequente ao menos. */
   errorGroups: ErrorGroup[];
+  /**
+   * Ocorrências por padrão e janela de tempo (assinatura -> { início da janela em ms -> contagem }),
+   * dos padrões mais frequentes. Permite contar com exatidão dentro de um período, sem guardar eventos.
+   * Ausente em análises restauradas de versões antigas.
+   */
   groupBuckets?: Record<string, Record<string, number>>;
   timeline: TimelineBucket[];
   bucketMs: number;
+  /** Reinícios do servidor e indisponibilidade inferida a partir deles. */
   availability: AvailabilityAnalysis;
 };
 
@@ -112,33 +123,55 @@ export function extractEnvironment(events: LogEvent[]): EnvInfo[] {
   }));
 }
 
+// Marcadores de disponibilidade do servidor (WildFly/JBoss + Fluig).
+// "up and running": o Fluig terminou de subir e está atendendo (marcador definitivo).
 const UP_AND_RUNNING_RE = /up and running|is up and running|fluig .*(?:iniciad|dispon[íi]vel)|plataforma .*(?:iniciad|no ar)/i;
+// WildFly terminou de subir ("started in N ms"): serviço de aplicação pronto.
 const WILDFLY_STARTED_RE = /WFLYSRV0025|started in \d+ms|started \(with errors\) in \d+ms/i;
+// Parada do servidor (shutdown limpo = manutenção; sem isso antes de um start = possível crash).
 const SHUTDOWN_RE = /WFLYSRV0050|stopped in \d+ms|Shutdown|shutting down|JBAS015950|Undeploying/i;
 
+/** Janela (ms) para considerar reinícios próximos como instabilidade/crash loop. */
 const CRASH_LOOP_WINDOW_MS = 30 * 60_000;
+/** A partir de quantos reinícios na janela consideramos crash loop. */
 const CRASH_LOOP_MIN = 3;
 
+/**
+ * Detecta reinícios do servidor e infere a indisponibilidade a partir deles — NÃO a partir
+ * de silêncio no log (o Fluig reinicia rápido e volta a escrever logo). O sinal confiável é
+ * o próprio ciclo parada/subida: medimos o tempo até o "up and running" e sinalizamos quando
+ * há vários reinícios em janela curta (crash loop).
+ */
 export function analyzeAvailability(events: LogEvent[]): AvailabilityAnalysis {
+  // Momentos-chave em ordem cronológica.
   let lastShutdownMs: number | null = null;
   let lastShutdownIdx = -1;
   let lastOomMs: number | null = null;
   let lastFatalMs: number | null = null;
+  // Evita contar o mesmo ciclo de subida várias vezes (bootstrap + starting + started juntos).
   let lastRestartMs: number | null = null;
+
   const restarts: Restart[] = [];
 
+  // Conta reinícios pelo marco de CONCLUSÃO da subida ("up and running" / WildFly started):
+  // é quando o serviço volta a atender. O BootStrap/starting só marca o começo e aparece em
+  // todo boot (inclusive o primeiro, normal), então não é usado como gatilho de reinício.
   const isUp = (e: LogEvent) => UP_AND_RUNNING_RE.test(e.message) || WILDFLY_STARTED_RE.test(e.message);
   const via = (e: LogEvent): Restart["via"] =>
     UP_AND_RUNNING_RE.test(e.message) ? "fluig-bootstrap" : "wildfly-started";
 
   for (const e of events) {
+    // sinais de crash que podem explicar um reinício logo em seguida
     if (/OutOfMemoryError|Java heap space|Metaspace|GC overhead limit exceeded/i.test(e.message)) lastOomMs = e.epochMs;
     if (e.level === "FATAL") lastFatalMs = e.epochMs;
     if (SHUTDOWN_RE.test(e.message)) {
       lastShutdownMs = e.epochMs;
       lastShutdownIdx = restarts.length;
     }
+
     if (!isUp(e)) continue;
+
+    // Agrupa marcos próximos do MESMO ciclo (ex.: "started in" seguido de "up and running") num reinício só.
     if (lastRestartMs !== null && e.epochMs - lastRestartMs < 2 * 60_000) continue;
 
     const crashSignal: Restart["precededByCrashSignal"] =
@@ -147,22 +180,38 @@ export function analyzeAvailability(events: LogEvent[]): AvailabilityAnalysis {
         : lastFatalMs !== null && e.epochMs - lastFatalMs < 5 * 60_000
           ? "fatal"
           : null;
+
     const precededByShutdown = lastShutdownMs !== null && e.epochMs - lastShutdownMs < 10 * 60_000;
     const downtimeMs = precededByShutdown && lastShutdownMs !== null ? e.epochMs - lastShutdownMs : null;
-    restarts.push({ epochMs: e.epochMs, line: e.line, via: via(e), precededByShutdown, precededByCrashSignal: crashSignal, downtimeMs });
+
+    restarts.push({
+      epochMs: e.epochMs,
+      line: e.line,
+      via: via(e),
+      precededByShutdown,
+      precededByCrashSignal: crashSignal,
+      downtimeMs,
+    });
     lastRestartMs = e.epochMs;
+    // consome o shutdown já associado
     if (lastShutdownIdx >= 0) lastShutdownMs = null;
   }
 
+  // Crash loop: CRASH_LOOP_MIN+ reinícios dentro de uma janela deslizante curta.
   let crashLoop = false;
   for (let i = 0; i < restarts.length; i++) {
     const windowEnd = restarts[i].epochMs + CRASH_LOOP_WINDOW_MS;
     const inWindow = restarts.filter((r) => r.epochMs >= restarts[i].epochMs && r.epochMs <= windowEnd).length;
-    if (inWindow >= CRASH_LOOP_MIN) { crashLoop = true; break; }
+    if (inWindow >= CRASH_LOOP_MIN) {
+      crashLoop = true;
+      break;
+    }
   }
+
   return { restarts, crashLoop };
 }
 
+/** Escolhe uma janela de tempo (bucket) para ~120 pontos na timeline. */
 function chooseBucket(spanMs: number): number {
   const target = spanMs / 120;
   const steps = [1_000, 5_000, 15_000, 30_000, 60_000, 300_000, 900_000, 1_800_000, 3_600_000, 21_600_000, 86_400_000];
@@ -175,12 +224,14 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
   const counts = Object.fromEntries(LOG_LEVELS.map((l) => [l, 0])) as Record<LogLevel, number>;
   let first: number | null = null;
   let last: number | null = null;
+
   const groups = new Map<string, ErrorGroup>();
 
   for (const e of events) {
     counts[e.level]++;
     if (first === null || e.epochMs < first) first = e.epochMs;
     if (last === null || e.epochMs > last) last = e.epochMs;
+
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       const sig = signatureOf(e);
       const existing = groups.get(sig);
@@ -189,22 +240,38 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
         existing.lastEpochMs = Math.max(existing.lastEpochMs, e.epochMs);
         existing.firstEpochMs = Math.min(existing.firstEpochMs, e.epochMs);
       } else {
-        groups.set(sig, { signature: sig, level: e.level, count: 1, sample: e.message.slice(0, 300), category: e.category, exception: firstException(e), firstEpochMs: e.epochMs, lastEpochMs: e.epochMs, firstLine: e.line });
+        groups.set(sig, {
+          signature: sig,
+          level: e.level,
+          count: 1,
+          sample: e.message.slice(0, 300),
+          category: e.category,
+          exception: firstException(e),
+          firstEpochMs: e.epochMs,
+          lastEpochMs: e.epochMs,
+          firstLine: e.line,
+        });
       }
     }
   }
 
   const severityRank: Record<string, number> = { FATAL: 0, ERROR: 1, WARN: 2 };
-  const errorGroups = [...groups.values()].sort((a, b) => b.count - a.count || severityRank[a.level] - severityRank[b.level]);
-  const bucketMs = first !== null && last !== null && last > first ? chooseBucket(last - first) : 60_000;
+  const errorGroups = [...groups.values()].sort(
+    (a, b) => b.count - a.count || severityRank[a.level] - severityRank[b.level],
+  );
 
+  // Timeline
+  const bucketMs = first !== null && last !== null && last > first ? chooseBucket(last - first) : 60_000;
   const timeline: TimelineBucket[] = [];
   if (first !== null && last !== null) {
     const bucketIndex = new Map<number, TimelineBucket>();
     for (const e of events) {
       const start = Math.floor(e.epochMs / bucketMs) * bucketMs;
       let b = bucketIndex.get(start);
-      if (!b) { b = { startEpochMs: start, total: 0, errors: 0, warns: 0 }; bucketIndex.set(start, b); }
+      if (!b) {
+        b = { startEpochMs: start, total: 0, errors: 0, warns: 0 };
+        bucketIndex.set(start, b);
+      }
       b.total++;
       if (e.level === "ERROR" || e.level === "FATAL") b.errors++;
       else if (e.level === "WARN") b.warns++;
@@ -212,6 +279,7 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
     timeline.push(...[...bucketIndex.values()].sort((a, b) => a.startEpochMs - b.startEpochMs));
   }
 
+  // Contagem por padrão e janela (só os padrões mais frequentes, para limitar a memória).
   const groupBuckets: Record<string, Record<string, number>> = {};
   if (errorGroups.length > 0 && first !== null) {
     const tracked = new Set(errorGroups.slice(0, MAX_TRACKED_GROUPS).map((g) => g.signature));
@@ -225,130 +293,16 @@ export function analyzeEvents(events: LogEvent[]): LogSummary {
     }
   }
 
-  return { totalEvents: events.length, counts, firstEpochMs: first, lastEpochMs: last, environment: extractEnvironment(events), errorGroups, groupBuckets, timeline, bucketMs, availability: analyzeAvailability(events) };
-}
-
-// ---------------------------------------------------------------------------
-// Analisador incremental (streaming) — para arquivos grandes (vários GB).
-// Acumula APENAS os agregados evento a evento, sem array de eventos em memória.
-// ---------------------------------------------------------------------------
-
-/**
- * Cria um analisador de log incremental que processa um evento de cada vez e não
- * guarda o array de eventos — adequado para arquivos de vários GB.
- * Chame `feed(event)` para cada evento e `result()` ao final.
- */
-export function createLogAnalyzer() {
-  const counts = Object.fromEntries(LOG_LEVELS.map((l) => [l, 0])) as Record<LogLevel, number>;
-  let first: number | null = null;
-  let last: number | null = null;
-  let totalEvents = 0;
-
-  const groups = new Map<string, ErrorGroup>();
-  const envFound = new Map<string, string>();
-
-  // Eventos leves para a timeline (sem texto): limitados a MAX_LIGHT com amostragem adaptativa.
-  type LightEvent = { epochMs: number; level: LogLevel };
-  const lightEvents: LightEvent[] = [];
-  const MAX_LIGHT = 500_000;
-  let lightSampleRate = 1;
-  let lightCounter = 0;
-
-  // Disponibilidade (streaming).
-  let lastShutdownMs: number | null = null;
-  let lastShutdownConsumed = false;
-  let lastOomMs: number | null = null;
-  let lastFatalMs: number | null = null;
-  let lastRestartMs: number | null = null;
-  const restarts: Restart[] = [];
-
-  const isUp = (e: LogEvent) => UP_AND_RUNNING_RE.test(e.message) || WILDFLY_STARTED_RE.test(e.message);
-  const viaOf = (e: LogEvent): Restart["via"] =>
-    UP_AND_RUNNING_RE.test(e.message) ? "fluig-bootstrap" : "wildfly-started";
-
   return {
-    feed(e: LogEvent) {
-      totalEvents++;
-      counts[e.level]++;
-      if (first === null || e.epochMs < first) first = e.epochMs;
-      if (last === null || e.epochMs > last) last = e.epochMs;
-
-      // Environment
-      if (e.category.includes("BootStrap")) {
-        const eq = e.message.indexOf("=");
-        if (eq > 0) {
-          const key = e.message.slice(0, eq).trim();
-          const value = e.message.slice(eq + 1).trim();
-          if (value && !envFound.has(key)) envFound.set(key, value);
-        }
-      }
-
-      // Grupos de erro
-      if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
-        const sig = signatureOf(e);
-        const existing = groups.get(sig);
-        if (existing) {
-          existing.count++;
-          existing.lastEpochMs = Math.max(existing.lastEpochMs, e.epochMs);
-          existing.firstEpochMs = Math.min(existing.firstEpochMs, e.epochMs);
-        } else {
-          groups.set(sig, { signature: sig, level: e.level, count: 1, sample: e.message.slice(0, 300), category: e.category, exception: firstException(e), firstEpochMs: e.epochMs, lastEpochMs: e.epochMs, firstLine: e.line });
-        }
-      }
-
-      // Timeline: guarda evento leve com amostragem adaptativa
-      lightCounter++;
-      if (lightCounter >= lightSampleRate) {
-        lightEvents.push({ epochMs: e.epochMs, level: e.level });
-        lightCounter = 0;
-        if (lightEvents.length >= MAX_LIGHT) {
-          lightSampleRate *= 2;
-          lightEvents.splice(0, lightEvents.length, ...lightEvents.filter((_, i) => i % 2 === 0));
-          lightCounter = 0;
-        }
-      }
-
-      // Disponibilidade (streaming)
-      if (/OutOfMemoryError|Java heap space|Metaspace|GC overhead limit exceeded/i.test(e.message)) lastOomMs = e.epochMs;
-      if (e.level === "FATAL") lastFatalMs = e.epochMs;
-      if (SHUTDOWN_RE.test(e.message)) { lastShutdownMs = e.epochMs; lastShutdownConsumed = false; }
-      if (isUp(e) && (lastRestartMs === null || e.epochMs - lastRestartMs >= 2 * 60_000)) {
-        const crashSignal: Restart["precededByCrashSignal"] =
-          lastOomMs !== null && e.epochMs - lastOomMs < 5 * 60_000 ? "oom"
-            : lastFatalMs !== null && e.epochMs - lastFatalMs < 5 * 60_000 ? "fatal" : null;
-        const precededByShutdown = !lastShutdownConsumed && lastShutdownMs !== null && e.epochMs - lastShutdownMs < 10 * 60_000;
-        const downtimeMs = precededByShutdown && lastShutdownMs !== null ? e.epochMs - lastShutdownMs : null;
-        restarts.push({ epochMs: e.epochMs, line: e.line, via: viaOf(e), precededByShutdown, precededByCrashSignal: crashSignal, downtimeMs });
-        lastRestartMs = e.epochMs;
-        if (precededByShutdown) lastShutdownConsumed = true;
-      }
-    },
-
-    result(): LogSummary {
-      const severityRank: Record<string, number> = { FATAL: 0, ERROR: 1, WARN: 2 };
-      const errorGroups = [...groups.values()].sort((a, b) => b.count - a.count || severityRank[a.level] - severityRank[b.level]);
-      const bucketMs = first !== null && last !== null && last > first ? chooseBucket(last - first) : 60_000;
-
-      const bucketIndex = new Map<number, TimelineBucket>();
-      for (const e of lightEvents) {
-        const start = Math.floor(e.epochMs / bucketMs) * bucketMs;
-        let b = bucketIndex.get(start);
-        if (!b) { b = { startEpochMs: start, total: 0, errors: 0, warns: 0 }; bucketIndex.set(start, b); }
-        b.total++;
-        if (e.level === "ERROR" || e.level === "FATAL") b.errors++;
-        else if (e.level === "WARN") b.warns++;
-      }
-      const timeline = [...bucketIndex.values()].sort((a, b) => a.startEpochMs - b.startEpochMs);
-
-      let crashLoop = false;
-      for (let i = 0; i < restarts.length; i++) {
-        const windowEnd = restarts[i].epochMs + CRASH_LOOP_WINDOW_MS;
-        if (restarts.filter((r) => r.epochMs >= restarts[i].epochMs && r.epochMs <= windowEnd).length >= CRASH_LOOP_MIN) { crashLoop = true; break; }
-      }
-
-      const environment = ENV_KEYS.filter(([key]) => envFound.has(key)).map(([key, label]) => ({ key, label, value: envFound.get(key)! }));
-
-      return { totalEvents, counts, firstEpochMs: first, lastEpochMs: last, environment, errorGroups, groupBuckets: {}, timeline, bucketMs, availability: { restarts, crashLoop } };
-    },
+    totalEvents: events.length,
+    counts,
+    firstEpochMs: first,
+    lastEpochMs: last,
+    environment: extractEnvironment(events),
+    errorGroups,
+    groupBuckets,
+    timeline,
+    bucketMs,
+    availability: analyzeAvailability(events),
   };
 }
