@@ -61,7 +61,7 @@ export async function generateWithLynn(input: {
  * Busca semântica na base do Hubble no LYNN (LYNN_KB_ID). É só reforço: sem configuração, sem
  * limite disponível, com erro ou lenta (8 s), devolve lista vazia e a busca por palavras segue sozinha.
  */
-export async function semanticSearch(query: string, topK = 6): Promise<KbHit[]> {
+export async function semanticSearch(query: string, topK = 10): Promise<KbHit[]> {
   const kbId = readKbId();
   const cfg = readLynnConfig();
   if (!kbId || !cfg.ok || !query.trim()) return [];

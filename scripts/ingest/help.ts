@@ -8,7 +8,7 @@ export const HELP_SOURCE: SourceDefinition = {
   url: "/ajuda",
 };
 
-const MAX_CHUNK = 1500;
+const MAX_CHUNK = 4000;
 
 /** Quebra o corpo de uma seção por subtítulos (###) e, se preciso, por parágrafos. */
 function splitBody(body: string): { heading: string | null; text: string }[] {

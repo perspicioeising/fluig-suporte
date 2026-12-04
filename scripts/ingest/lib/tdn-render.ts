@@ -2,7 +2,9 @@ import type { AnyNode } from "domhandler";
 import type { CheerioAPI } from "cheerio";
 import { squash } from "./signature";
 
-const MAX_CHUNK_CHARS = 1800;
+const MAX_CHUNK_CHARS = 4000;
+/** Tabelas nunca são cortadas no meio; podem ultrapassar o limite até este máximo. */
+const MAX_TABLE_CHARS = 12000;
 
 type Doc = CheerioAPI;
 
@@ -143,6 +145,22 @@ export function chunkWikiContent(
       // Remove lacunas se algum nível foi pulado
       for (let i = path.length - 1; i >= 0; i--) if (!path[i]) path.splice(i, 1);
       return;
+    }
+
+    // Tabelas são tratadas como unidades atômicas: o bloco inteiro vai no mesmo chunk
+    // para não cortar tabelas de configuração/portas no meio.
+    // Verifica tanto o elemento direto quanto o primeiro <table> dentro de um wrapper.
+    const tableEl = tag === "table" ? el : ($(el).find("table").length === 1 && $(el).children().length <= 2 ? $(el).find("table")[0] : null);
+    if (tableEl) {
+      const lines = renderNode($, tableEl);
+      const tableText = lines.join("\n");
+      if (tableText.length > 0 && tableText.length <= MAX_TABLE_CHARS) {
+        if (size > 0 && size + tableText.length > MAX_CHUNK_CHARS) flush();
+        buffer.push(...lines);
+        size += tableText.length + 1;
+        return; // next child
+      }
+      // Tabela gigante ou wrapper com mais conteúdo: cai no fluxo normal
     }
 
     for (const line of renderNode($, el)) {

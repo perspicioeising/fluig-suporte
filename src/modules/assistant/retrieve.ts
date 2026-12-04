@@ -7,9 +7,9 @@ import type { Source } from "./types";
 
 export type RetrievedSource = Source & { content: string };
 
-const MAX_SOURCES = 8;
+const MAX_SOURCES = 10;
 const MAX_BOOSTED = 4;
-const MAX_CONTENT_CHARS = 1800;
+const MAX_CONTENT_CHARS = 4000;
 
 /** Identificadores citados na pergunta: getFooBar, ECMFooService, Service.metodo. */
 const IDENTIFIER =

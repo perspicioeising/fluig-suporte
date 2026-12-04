@@ -15,7 +15,7 @@ import type { ParsedDocument, ParseResult, SourceDefinition } from "./lib/types"
 const OWNER = "totvs";
 const REPO = "fluig-agent-skills";
 const BRANCH = "main";
-const MAX_CHUNK = 1800;
+const MAX_CHUNK = 4000;
 
 export const FLUIG_SKILLS_SOURCE: SourceDefinition = {
   slug: "fluig-agent-skills",

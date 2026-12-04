@@ -23,7 +23,7 @@ const PLATFORM_SECTION_NAME = "TOTVS Fluig Plataforma";
 const BASE = "https://centraldeatendimento.totvs.com/api/v2/help_center/pt-br";
 const PER_PAGE = 100;
 const MAX_PAGES = 50; // teto de segurança (até 5000 artigos)
-const MAX_CHUNK_CHARS = 1800;
+const MAX_CHUNK_CHARS = 4000;
 
 export const CENTRAL_SOURCE_PREFIX = "central-";
 
