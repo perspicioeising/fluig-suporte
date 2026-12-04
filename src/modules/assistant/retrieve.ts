@@ -10,6 +10,12 @@ export type RetrievedSource = Source & { content: string };
 const MAX_SOURCES = 10;
 const MAX_BOOSTED = 4;
 const MAX_CONTENT_CHARS = 4000;
+/**
+ * Quantos chunks adjacentes (antes e depois) buscar para cada doc recuperado.
+ * Só para artigos de docs (não catálogo), e só se o chunk não foi recuperado já.
+ * Mantém o total de chars abaixo de MAX_CONTENT_CHARS por fonte.
+ */
+const ADJACENT_WINDOW = 2;
 
 /** Identificadores citados na pergunta: getFooBar, ECMFooService, Service.metodo. */
 const IDENTIFIER =
@@ -17,6 +23,8 @@ const IDENTIFIER =
 
 type Row = {
   id: string;
+  document_id?: string;
+  chunk_index?: number;
   content: string;
   metadata: Record<string, unknown> | null;
   catalog_entry_id: string | null;
@@ -123,7 +131,7 @@ export async function retrieveSources(
       if (ids.length > 0) {
         const { data } = await supabase
           .from("kb_chunks")
-          .select("id, content, metadata, catalog_entry_id, kb_documents(url, title)")
+          .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
           .in("catalog_entry_id", [...new Set(ids)])
           .limit(MAX_BOOSTED + 2);
 
@@ -152,6 +160,7 @@ export async function retrieveSources(
 
   for (const r of (found ?? []) as {
     chunk_id: string;
+    document_id: string;
     content: string;
     metadata: Record<string, unknown> | null;
     catalog_entry_id: string | null;
@@ -161,6 +170,7 @@ export async function retrieveSources(
     if (rows.has(r.chunk_id)) continue;
     rows.set(r.chunk_id, {
       id: r.chunk_id,
+      document_id: r.document_id,
       content: r.content,
       metadata: r.metadata,
       catalog_entry_id: r.catalog_entry_id,
@@ -179,7 +189,92 @@ export async function retrieveSources(
     max: MAX_SOURCES,
   });
 
-  return ordered.map((row, i) => sourceFrom(row, i + 1));
+  // Expande cada fonte de docs com chunks adjacentes do mesmo documento, para que seções
+  // vizinhas (ex.: tabela na seção seguinte ao texto recuperado) cheguem juntas à IA.
+  const expandedRows = await expandAdjacent(supabase, ordered, rows);
+
+  return expandedRows.map((row, i) => sourceFrom(row, i + 1));
+}
+
+/**
+ * Para cada fonte de docs (não catálogo) que veio da busca, busca os chunks adjacentes
+ * (±ADJACENT_WINDOW) no mesmo documento e cola o conteúdo deles no chunk encontrado.
+ * Isso garante que, quando a busca acha a introdução de um artigo, a tabela logo abaixo
+ * também chega à IA — sem ocupar uma "fonte" extra nem ultrapassar MAX_CONTENT_CHARS.
+ *
+ * Entradas do catálogo (catalog_entry_id não nulo) e resultados semânticos sem chunk_index
+ * são ignorados: eles já chegam completos por outras rotas.
+ */
+async function expandAdjacent(
+  supabase: SupabaseClient,
+  ordered: Row[],
+  knownRows: Map<string, Row>,
+): Promise<Row[]> {
+  // Coleta documentos que precisam de expansão: apenas docs, com document_id e chunk_index.
+  type ExpandTarget = { row: Row; docId: string; idx: number };
+  const targets: ExpandTarget[] = [];
+  for (const row of ordered) {
+    if (row.catalog_entry_id) continue; // entrada do catálogo — já é autocontida
+    if (!row.document_id || row.chunk_index == null) continue;
+    targets.push({ row, docId: row.document_id, idx: row.chunk_index });
+  }
+  if (targets.length === 0) return ordered;
+
+  // Uma única query traz todos os chunks adjacentes necessários.
+  // Filtra por (document_id, chunk_index) dentro da janela de cada alvo.
+  const docIds = [...new Set(targets.map((t) => t.docId))];
+  const { data: adjData } = await supabase
+    .from("kb_chunks")
+    .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
+    .in("document_id", docIds)
+    .order("chunk_index")
+    .limit(targets.length * ADJACENT_WINDOW * 2 + targets.length);
+
+  type AdjRow = {
+    id: string;
+    document_id: string;
+    chunk_index: number;
+    content: string;
+    metadata: Record<string, unknown> | null;
+    catalog_entry_id: string | null;
+    kb_documents: { url: string; title: string | null } | null;
+  };
+
+  // Indexa por docId → lista ordenada de chunks
+  const byDoc = new Map<string, AdjRow[]>();
+  for (const r of (adjData ?? []) as unknown as AdjRow[]) {
+    if (!r.kb_documents) continue;
+    const list = byDoc.get(r.document_id) ?? [];
+    list.push(r);
+    byDoc.set(r.document_id, list);
+  }
+
+  return ordered.map((row) => {
+    if (row.catalog_entry_id || !row.document_id || row.chunk_index == null) return row;
+    const siblings = byDoc.get(row.document_id) ?? [];
+    const lo = row.chunk_index - ADJACENT_WINDOW;
+    const hi = row.chunk_index + ADJACENT_WINDOW;
+    const adjacent = siblings.filter(
+      (s) => s.chunk_index >= lo && s.chunk_index <= hi && s.id !== row.id && !knownRows.has(s.id),
+    ).sort((a, b) => a.chunk_index - b.chunk_index);
+
+    if (adjacent.length === 0) return row;
+
+    // Monta o conteúdo expandido: chunks antes + chunk encontrado + chunks depois,
+    // dentro do limite de MAX_CONTENT_CHARS.
+    const before = adjacent.filter((s) => s.chunk_index < (row.chunk_index as number));
+    const after = adjacent.filter((s) => s.chunk_index > (row.chunk_index as number));
+    let combined = row.content;
+    for (const s of [...before.reverse(), ...after]) {
+      const sep = "\n\n---\n\n";
+      const addition = s.chunk_index < row.chunk_index
+        ? sep + s.content + "\n\n" + combined
+        : combined + sep + s.content;
+      if (addition.length > MAX_CONTENT_CHARS) break;
+      combined = addition;
+    }
+    return { ...row, content: combined };
+  });
 }
 
 /**

@@ -149,8 +149,17 @@ export function chunkWikiContent(
 
     // Tabelas são tratadas como unidades atômicas: o bloco inteiro vai no mesmo chunk
     // para não cortar tabelas de configuração/portas no meio.
-    // Verifica tanto o elemento direto quanto o primeiro <table> dentro de um wrapper.
-    const tableEl = tag === "table" ? el : ($(el).find("table").length === 1 && $(el).children().length <= 2 ? $(el).find("table")[0] : null);
+    // Verifica tanto o elemento direto quanto o primeiro <table> dentro de um wrapper simples
+    // (ex.: Confluence envolve tabelas em divs). Exclui wrappers de código (syntaxhighlighter).
+    const cls = $(el).attr("class") ?? "";
+    const isSyntaxWrapper = /syntaxhighlighter|codeContent|code\s/.test(cls);
+    const tableEl = isSyntaxWrapper
+      ? null
+      : tag === "table"
+        ? el
+        : $(el).find("table").length === 1 && $(el).children().length <= 2
+          ? ($(el).find("table")[0] ?? null)
+          : null;
     if (tableEl) {
       const lines = renderNode($, tableEl);
       const tableText = lines.join("\n");
