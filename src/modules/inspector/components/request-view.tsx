@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, CircleAlert, ClipboardList, FileText, History, Info, ListChecks, OctagonAlert, Paperclip, Search, TriangleAlert } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 import type { RequestReport } from "../request";
@@ -112,7 +113,7 @@ export function RequestView({ report, partial, durationMs, onOpenRequest }: { re
       )}
 
       <div className="grid gap-4 @4xl/main:grid-cols-2">
-        <Panel title={`Tarefas (${report.tasks.length})`} icon={ListChecks}>
+        <CollapsiblePanel title={`Tarefas (${report.tasks.length})`} icon={ListChecks} defaultOpen={report.tasks.length <= 5}>
           {report.tasks.length === 0 ? (
             <p className="text-sm text-muted">Nenhuma tarefa retornada.</p>
           ) : (
@@ -131,13 +132,13 @@ export function RequestView({ report, partial, durationMs, onOpenRequest }: { re
               ))}
             </ul>
           )}
-        </Panel>
+        </CollapsiblePanel>
 
-        <Panel title={`Histórico (${report.history.length})`} icon={History}>
+        <CollapsiblePanel title={`Histórico (${report.history.length})`} icon={History} defaultOpen={report.history.length <= 5}>
           {report.history.length === 0 ? (
             <p className="text-sm text-muted">Sem histórico.</p>
           ) : (
-            <ol className="max-h-96 space-y-3 overflow-y-auto pr-1">
+            <ol className="space-y-3">
               {report.history.map((h, i) => (
                 <li key={i} className="flex gap-3 text-sm">
                   <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", h.type === "MOVEMENT" ? "bg-accent" : "bg-muted/60")} aria-hidden />
@@ -160,7 +161,7 @@ export function RequestView({ report, partial, durationMs, onOpenRequest }: { re
               ))}
             </ol>
           )}
-        </Panel>
+        </CollapsiblePanel>
       </div>
 
       <RequestLogPanel key={report.id} report={report} />

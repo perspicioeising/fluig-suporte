@@ -37,6 +37,13 @@ export function HistoryFilters({
   const [values, setValues] = useState({ ...EMPTY, ...filter });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Sincroniza o estado local quando o Server Component re-renderiza com novos filtros
+  // (ex.: após editar um ambiente e o revalidatePath recarregar a página).
+  useEffect(() => {
+    setValues({ ...EMPTY, ...filter });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(filter)]);
+
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
