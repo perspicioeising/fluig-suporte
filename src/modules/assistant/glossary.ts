@@ -27,6 +27,14 @@ const GLOSSARY: [RegExp, string[]][] = [
   [/\bsubstitut/, ["substitute"]],
   [/\bferiado/, ["holiday"]],
   [/\bagendamento|\bagendad/, ["scheduler"]],
+  [/\bbanco de dados|\bsgbd|\bmysql|\boracle|\bsql server/, ["database", "portability"]],
+  [/\bhomolog|\bportabilidade|\bvers[aã]o suportada/, ["portability", "homologado"]],
+  [/\brequisito|\bespecifica/, ["requirements", "specifications"]],
+  [/\bporta\b|\bfirewall|\brendere[cç]/, ["port", "address"]],
+  [/\bdimensionamento|\bhardware|\bmemoria|\bram|\bvcpu/, ["sizing", "dimensionamento"]],
+  [/\balta disponibilidade|\bload balance|\bbalanceamento/, ["availability", "load balance"]],
+  [/\bhttps|\bssl|\btls|\bcertificado/, ["https", "ssl", "certificate"]],
+  [/\binstal|\batualiza/, ["installation", "update", "upgrade"]],
 ];
 
 const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
