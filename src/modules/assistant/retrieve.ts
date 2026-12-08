@@ -267,6 +267,7 @@ async function expandAdjacent(
   const fullDocIds = new Set<string>();
   for (const [docId, chunks] of byDoc) {
     const total = chunks.reduce((n, c) => n + c.content.length, 0);
+    console.info(`[expandAdjacent] doc ${docId}: ${chunks.length} chunks, ${total} chars, full=${total <= FULL_DOC_CHAR_LIMIT}`);
     if (total <= FULL_DOC_CHAR_LIMIT) fullDocIds.add(docId);
   }
 
