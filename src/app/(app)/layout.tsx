@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { LoadingState } from "@/components/ui/loading-state";
 import { AppHeader } from "@/modules/navigation/components/app-header";
@@ -54,6 +55,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function AuthenticatedContent({ children }: { children: React.ReactNode }) {
+  await connection();
   // Verificação real de sessão no servidor (o proxy faz apenas checagem otimista).
   const supabase = await createClient();
   const {

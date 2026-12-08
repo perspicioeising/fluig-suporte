@@ -191,6 +191,22 @@ export async function retrieveSources(
     });
   }
 
+  // O RPC não retorna chunk_index; buscamos numa query separada para que o expandAdjacent
+  // consiga identificar quais documentos são pequenos e entregar o artigo inteiro.
+  {
+    const chunkIds = [...rows.keys()].filter((id) => rows.get(id)?.chunk_index == null);
+    if (chunkIds.length > 0) {
+      const { data: idxData } = await supabase
+        .from("kb_chunks")
+        .select("id, chunk_index")
+        .in("id", chunkIds);
+      for (const r of (idxData ?? []) as { id: string; chunk_index: number }[]) {
+        const row = rows.get(r.id);
+        if (row) row.chunk_index = r.chunk_index;
+      }
+    }
+  }
+
   const semanticRows = await semanticToRows(supabase, await semanticPromise);
 
   // Reforçados primeiro; depois palavra-chave (ordem do RPC) alternada com a busca semântica.
