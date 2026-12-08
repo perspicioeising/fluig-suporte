@@ -227,26 +227,6 @@ async function expandAdjacent(
   ordered: Row[],
   knownRows: Map<string, Row>,
 ): Promise<Row[]> {
-  type ExpandTarget = { row: Row; docId: string; idx: number };
-  const targets: ExpandTarget[] = [];
-  for (const row of ordered) {
-    if (row.catalog_entry_id) continue;
-    if (!row.document_id || row.chunk_index == null) continue;
-    targets.push({ row, docId: row.document_id, idx: row.chunk_index });
-  }
-  if (targets.length === 0) return ordered;
-
-  const docIds = [...new Set(targets.map((t) => t.docId))];
-
-  // Busca todos os chunks dos documentos relevantes de uma vez.
-  // O limite é generoso: documentos de referência têm 10–20 chunks.
-  const { data: adjData } = await supabase
-    .from("kb_chunks")
-    .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
-    .in("document_id", docIds)
-    .order("chunk_index")
-    .limit(docIds.length * 30);
-
   type AdjRow = {
     id: string;
     document_id: string;
@@ -257,23 +237,39 @@ async function expandAdjacent(
     kb_documents: { url: string; title: string | null } | null;
   };
 
+  const targets: { row: Row; docId: string }[] = [];
+  for (const row of ordered) {
+    if (row.catalog_entry_id) continue;
+    if (!row.document_id || row.chunk_index == null) continue;
+    targets.push({ row, docId: row.document_id });
+  }
+  if (targets.length === 0) return ordered;
+
+  const docIds = [...new Set(targets.map((t) => t.docId))];
+
+  // Query separada por documento para garantir que nenhum seja cortado por um limit global.
   const byDoc = new Map<string, AdjRow[]>();
-  for (const r of (adjData ?? []) as unknown as AdjRow[]) {
-    if (!r.kb_documents) continue;
-    const list = byDoc.get(r.document_id) ?? [];
-    list.push(r);
-    byDoc.set(r.document_id, list);
+  for (const docId of docIds) {
+    const { data } = await supabase
+      .from("kb_chunks")
+      .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
+      .eq("document_id", docId)
+      .order("chunk_index")
+      .limit(100);
+    const list: AdjRow[] = [];
+    for (const r of (data ?? []) as unknown as AdjRow[]) {
+      if (r.kb_documents) list.push(r);
+    }
+    if (list.length > 0) byDoc.set(docId, list);
   }
 
-  // Documentos cujo total de chars cabe no limite → artigo inteiro numa fonte só.
+  // Documentos cujo total cabe no limite → entregues inteiros numa fonte só.
   const fullDocIds = new Set<string>();
   for (const [docId, chunks] of byDoc) {
     const total = chunks.reduce((n, c) => n + c.content.length, 0);
     if (total <= FULL_DOC_CHAR_LIMIT) fullDocIds.add(docId);
   }
 
-  // Para documentos que vão como inteiro, mantemos só a primeira ocorrência na lista ordenada
-  // e marcamos as demais para remoção (evita duplicar o mesmo artigo).
   const seenFullDoc = new Set<string>();
 
   return ordered.flatMap((row) => {
@@ -282,11 +278,11 @@ async function expandAdjacent(
     const docId = row.document_id;
     const siblings = byDoc.get(docId) ?? [];
 
-    // Documento pequeno: artigo inteiro.
+    // Documento pequeno: artigo inteiro em ordem.
     if (fullDocIds.has(docId)) {
-      if (seenFullDoc.has(docId)) return []; // já incluído antes nesta lista
+      if (seenFullDoc.has(docId)) return [];
       seenFullDoc.add(docId);
-      const full = siblings
+      const full = [...siblings]
         .sort((a, b) => a.chunk_index - b.chunk_index)
         .map((s) => s.content)
         .join("\n\n---\n\n")
@@ -294,7 +290,7 @@ async function expandAdjacent(
       return [{ ...row, content: full }];
     }
 
-    // Documento grande: janela de adjacentes.
+    // Documento grande: janela de adjacentes ±ADJACENT_WINDOW.
     const lo = row.chunk_index - ADJACENT_WINDOW;
     const hi = row.chunk_index + ADJACENT_WINDOW;
     const adjacent = siblings
@@ -308,7 +304,7 @@ async function expandAdjacent(
     let combined = row.content;
     for (const s of [...before.reverse(), ...after]) {
       const sep = "\n\n---\n\n";
-      const addition = s.chunk_index < row.chunk_index
+      const addition = s.chunk_index < (row.chunk_index as number)
         ? sep + s.content + "\n\n" + combined
         : combined + sep + s.content;
       if (addition.length > MAX_CONTENT_CHARS) break;
