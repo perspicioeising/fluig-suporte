@@ -15,7 +15,14 @@ const MAX_CONTENT_CHARS = 4000;
  * Só para artigos de docs (não catálogo), e só se o chunk não foi recuperado já.
  * Mantém o total de chars abaixo de MAX_CONTENT_CHARS por fonte.
  */
-const ADJACENT_WINDOW = 2;
+const ADJACENT_WINDOW = 4;
+/**
+ * Limite de chars para incluir o artigo inteiro quando ele é pequeno.
+ * Artigos de referência (Dimensionamento, Portas, Matriz) têm ~8–12 k chars de texto útil.
+ * Quando o total de todos os chunks do documento cabe nesse limite, substituímos os chunks
+ * avulsos por uma única fonte com o artigo completo.
+ */
+const FULL_DOC_CHAR_LIMIT = 12_000;
 
 /** Identificadores citados na pergunta: getFooBar, ECMFooService, Service.metodo. */
 const IDENTIFIER =
@@ -202,10 +209,15 @@ export async function retrieveSources(
 }
 
 /**
- * Para cada fonte de docs (não catálogo) que veio da busca, busca os chunks adjacentes
- * (±ADJACENT_WINDOW) no mesmo documento e cola o conteúdo deles no chunk encontrado.
- * Isso garante que, quando a busca acha a introdução de um artigo, a tabela logo abaixo
- * também chega à IA — sem ocupar uma "fonte" extra nem ultrapassar MAX_CONTENT_CHARS.
+ * Para cada fonte de docs (não catálogo) que veio da busca, expande o conteúdo com os
+ * chunks do mesmo documento de duas formas:
+ *
+ * 1. Documento pequeno (total ≤ FULL_DOC_CHAR_LIMIT): substitui o chunk avulso pelo
+ *    artigo inteiro. Resolve artigos de referência como "Modelo de dimensionamento" e
+ *    "Portas e endereços", onde a busca acha a introdução mas a tabela está em outro chunk.
+ *
+ * 2. Documento grande: inclui os chunks adjacentes (±ADJACENT_WINDOW) dentro de
+ *    MAX_CONTENT_CHARS. Comportamento anterior, com janela maior.
  *
  * Entradas do catálogo (catalog_entry_id não nulo) e resultados semânticos sem chunk_index
  * são ignorados: eles já chegam completos por outras rotas.
@@ -215,25 +227,25 @@ async function expandAdjacent(
   ordered: Row[],
   knownRows: Map<string, Row>,
 ): Promise<Row[]> {
-  // Coleta documentos que precisam de expansão: apenas docs, com document_id e chunk_index.
   type ExpandTarget = { row: Row; docId: string; idx: number };
   const targets: ExpandTarget[] = [];
   for (const row of ordered) {
-    if (row.catalog_entry_id) continue; // entrada do catálogo — já é autocontida
+    if (row.catalog_entry_id) continue;
     if (!row.document_id || row.chunk_index == null) continue;
     targets.push({ row, docId: row.document_id, idx: row.chunk_index });
   }
   if (targets.length === 0) return ordered;
 
-  // Uma única query traz todos os chunks adjacentes necessários.
-  // Filtra por (document_id, chunk_index) dentro da janela de cada alvo.
   const docIds = [...new Set(targets.map((t) => t.docId))];
+
+  // Busca todos os chunks dos documentos relevantes de uma vez.
+  // O limite é generoso: documentos de referência têm 10–20 chunks.
   const { data: adjData } = await supabase
     .from("kb_chunks")
     .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
     .in("document_id", docIds)
     .order("chunk_index")
-    .limit(targets.length * ADJACENT_WINDOW * 2 + targets.length);
+    .limit(docIds.length * 30);
 
   type AdjRow = {
     id: string;
@@ -245,7 +257,6 @@ async function expandAdjacent(
     kb_documents: { url: string; title: string | null } | null;
   };
 
-  // Indexa por docId → lista ordenada de chunks
   const byDoc = new Map<string, AdjRow[]>();
   for (const r of (adjData ?? []) as unknown as AdjRow[]) {
     if (!r.kb_documents) continue;
@@ -254,19 +265,44 @@ async function expandAdjacent(
     byDoc.set(r.document_id, list);
   }
 
-  return ordered.map((row) => {
-    if (row.catalog_entry_id || !row.document_id || row.chunk_index == null) return row;
-    const siblings = byDoc.get(row.document_id) ?? [];
+  // Documentos cujo total de chars cabe no limite → artigo inteiro numa fonte só.
+  const fullDocIds = new Set<string>();
+  for (const [docId, chunks] of byDoc) {
+    const total = chunks.reduce((n, c) => n + c.content.length, 0);
+    if (total <= FULL_DOC_CHAR_LIMIT) fullDocIds.add(docId);
+  }
+
+  // Para documentos que vão como inteiro, mantemos só a primeira ocorrência na lista ordenada
+  // e marcamos as demais para remoção (evita duplicar o mesmo artigo).
+  const seenFullDoc = new Set<string>();
+
+  return ordered.flatMap((row) => {
+    if (row.catalog_entry_id || !row.document_id || row.chunk_index == null) return [row];
+
+    const docId = row.document_id;
+    const siblings = byDoc.get(docId) ?? [];
+
+    // Documento pequeno: artigo inteiro.
+    if (fullDocIds.has(docId)) {
+      if (seenFullDoc.has(docId)) return []; // já incluído antes nesta lista
+      seenFullDoc.add(docId);
+      const full = siblings
+        .sort((a, b) => a.chunk_index - b.chunk_index)
+        .map((s) => s.content)
+        .join("\n\n---\n\n")
+        .slice(0, MAX_CONTENT_CHARS);
+      return [{ ...row, content: full }];
+    }
+
+    // Documento grande: janela de adjacentes.
     const lo = row.chunk_index - ADJACENT_WINDOW;
     const hi = row.chunk_index + ADJACENT_WINDOW;
-    const adjacent = siblings.filter(
-      (s) => s.chunk_index >= lo && s.chunk_index <= hi && s.id !== row.id && !knownRows.has(s.id),
-    ).sort((a, b) => a.chunk_index - b.chunk_index);
+    const adjacent = siblings
+      .filter((s) => s.chunk_index >= lo && s.chunk_index <= hi && s.id !== row.id && !knownRows.has(s.id))
+      .sort((a, b) => a.chunk_index - b.chunk_index);
 
-    if (adjacent.length === 0) return row;
+    if (adjacent.length === 0) return [row];
 
-    // Monta o conteúdo expandido: chunks antes + chunk encontrado + chunks depois,
-    // dentro do limite de MAX_CONTENT_CHARS.
     const before = adjacent.filter((s) => s.chunk_index < (row.chunk_index as number));
     const after = adjacent.filter((s) => s.chunk_index > (row.chunk_index as number));
     let combined = row.content;
@@ -278,7 +314,7 @@ async function expandAdjacent(
       if (addition.length > MAX_CONTENT_CHARS) break;
       combined = addition;
     }
-    return { ...row, content: combined };
+    return [{ ...row, content: combined }];
   });
 }
 
