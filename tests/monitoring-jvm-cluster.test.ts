@@ -99,7 +99,7 @@ test("exportação: CSV com ; e BOM, JSON com as mesmas colunas", () => {
   assert.equal(json.ambiente, "QA");
   assert.equal(json.no_cluster, "todos");
   assert.equal(json.coletas.length, 2);
-  assert.equal(json.coletas[0].usuarios_conectados, 12);
+  assert.equal(json.coletas[0].sessoes_ativas, 12);
   assert.equal(json.coletas[0].non_heap_usado_bytes, 100);
   assert.equal(json.coletas[1].no_cluster, null);
 });

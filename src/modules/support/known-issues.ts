@@ -58,16 +58,18 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "alta",
     // Só padrões inequívocos de conexão com BANCO. "Connection refused/reset" solto é ambíguo
     // (casa Solr, serviços externos etc.), então exigimos contexto JDBC/datasource/Hibernate.
+    // IJ000453/IJ031084 são do IronJacamar (pool WildFly): incapaz de entregar/criar conexão.
     // Erros de SQL (constraint, sintaxe) são tratados à parte.
-    pattern: /Communications link failure|CannotGetJdbcConnection|No operations allowed after connection closed|Could not open (?:JDBC |JPA )?connection|Could not (?:open|get) .*(?:JDBC|hibernate|datasource).*connection|JDBCConnectionException|The connection is closed|ORA-12(?:17|70|05)|Connection (?:refused|timed out|reset).*(?:jdbc|sqlserver|oracle|postgres|datasource|FluigDS)/i,
-    hint: "Há indícios de falha ao conectar ao banco. Verifique a disponibilidade do banco, a connection-url e o pool do datasource.",
+    pattern: /IJ000453.*(?:FluigDS|jdbc)|IJ031084.*Unable to create connection|Communications link failure|CannotGetJdbcConnection|No operations allowed after connection closed|Could not open (?:JDBC |JPA )?connection|Could not (?:open|get) .*(?:JDBC|hibernate|datasource).*connection|JDBCConnectionException|The connection is closed|ORA-12(?:17|70|05)|Connection (?:refused|timed out|reset).*(?:jdbc|sqlserver|oracle|postgres|datasource|FluigDS)/i,
+    hint: "O pool de conexões do WildFly (IronJacamar) não consegue entregar ou criar conexões com o banco (datasource FluigDS/FluigDSRO). Causa mais comum: banco parado ou inacessível por rede/firewall. Verifique a disponibilidade do banco e a conectividade do servidor do Fluig até o host/porta do datasource.",
     reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27663436384663",
     kbQuery: "could not open connection pool de conexões",
     checks: [
-      "Confirme que o serviço do banco está no ar e aceitando conexões (do próprio servidor do Fluig, não só da sua máquina).",
-      "Teste a conectividade do servidor do Fluig até o host/porta do banco (telnet/Test-NetConnection).",
-      "Confira a connection-url, o usuário e a senha do datasource no standalone.xml (ou domain.xml).",
-      "Verifique o max-pool-size do datasource: sob carga, um pool pequeno gera espera por conexão.",
+      "Confirme que o serviço do banco está no ar e aceitando conexões a partir do próprio servidor do Fluig (não só da sua máquina).",
+      "Teste a porta: Test-NetConnection <host-do-banco> -Port <porta> (Windows) ou telnet <host> <porta> (Linux). Timeout = banco inacessível ou firewall.",
+      "Confira host, porta e nome da instância na connection-url do datasource (standalone.xml ou domain.xml). A porta pode ter mudado se for instância nomeada do SQL Server com porta dinâmica.",
+      "Verifique se houve mudança de firewall, VLAN ou IP no servidor de banco.",
+      "Confira o max-pool-size do datasource: sob carga, um pool pequeno gera espera por conexão.",
     ],
   },
   {

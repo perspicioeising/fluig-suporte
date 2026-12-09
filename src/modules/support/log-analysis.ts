@@ -57,6 +57,11 @@ export type Restart = {
   precededByCrashSignal: "oom" | "fatal" | null;
   /** Tempo de indisponibilidade estimado (ms) entre a parada e este start, se mensurável. */
   downtimeMs: number | null;
+  /**
+   * Causa provável de falha na subida, detectada pelos erros que precederam ou acompanharam
+   * este reinício. Null quando não há padrão reconhecido.
+   */
+  startupFailureCause: "db-connection" | "port-in-use" | "update-failed" | null;
 };
 
 export type AvailabilityAnalysis = {
@@ -131,6 +136,13 @@ const WILDFLY_STARTED_RE = /WFLYSRV0025|started in \d+ms|started \(with errors\)
 // Parada do servidor (shutdown limpo = manutenção; sem isso antes de um start = possível crash).
 const SHUTDOWN_RE = /WFLYSRV0050|stopped in \d+ms|Shutdown|shutting down|JBAS015950|Undeploying/i;
 
+// Padrões de causa de falha na subida: detectados nos eventos próximos ao reinício.
+const STARTUP_CAUSE_RES: { cause: Restart["startupFailureCause"]; re: RegExp }[] = [
+  { cause: "db-connection", re: /IJ000453|IJ031084.*Unable to create connection|Communications link failure|CannotGetJdbcConnection|Unable to get managed connection.*(?:FluigDS|jdbc)/i },
+  { cause: "port-in-use",   re: /Address already in use|BindException/i },
+  { cause: "update-failed", re: /Update \d+ Failed|ERROR EXECUTING UPDATES|EXECUTION FAIL/i },
+];
+
 /** Janela (ms) para considerar reinícios próximos como instabilidade/crash loop. */
 const CRASH_LOOP_WINDOW_MS = 30 * 60_000;
 /** A partir de quantos reinícios na janela consideramos crash loop. */
@@ -191,10 +203,31 @@ export function analyzeAvailability(events: LogEvent[]): AvailabilityAnalysis {
       precededByShutdown,
       precededByCrashSignal: crashSignal,
       downtimeMs,
+      startupFailureCause: null, // preenchido na segunda passagem abaixo
     });
     lastRestartMs = e.epochMs;
     // consome o shutdown já associado
     if (lastShutdownIdx >= 0) lastShutdownMs = null;
+  }
+
+  // Segunda passagem: detecta causa de falha na subida.
+  // Para cada reinício, examina os eventos dentro de uma janela de 10 min após o boot
+  // (ou até o próximo reinício) em busca de padrões conhecidos de falha de inicialização.
+  const CAUSE_WINDOW_MS = 10 * 60_000;
+  for (let i = 0; i < restarts.length; i++) {
+    const r = restarts[i];
+    const windowEnd = i + 1 < restarts.length
+      ? Math.min(r.epochMs + CAUSE_WINDOW_MS, restarts[i + 1].epochMs)
+      : r.epochMs + CAUSE_WINDOW_MS;
+    for (const e of events) {
+      if (e.epochMs < r.epochMs || e.epochMs > windowEnd) continue;
+      if (e.level !== "ERROR" && e.level !== "FATAL" && e.level !== "WARN") continue;
+      const hay = e.detail ? `${e.message}\n${e.detail}` : e.message;
+      for (const { cause, re } of STARTUP_CAUSE_RES) {
+        if (re.test(hay)) { r.startupFailureCause = cause; break; }
+      }
+      if (r.startupFailureCause) break;
+    }
   }
 
   // Crash loop: CRASH_LOOP_MIN+ reinícios dentro de uma janela deslizante curta.

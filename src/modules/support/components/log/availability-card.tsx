@@ -9,6 +9,21 @@ const RESTART_CAUSE: Record<NonNullable<Restart["precededByCrashSignal"]>, strin
   fatal: "precedido por erro FATAL",
 };
 
+const STARTUP_FAILURE_LABEL: Record<NonNullable<Restart["startupFailureCause"]>, { text: string; cls: string }> = {
+  "db-connection": {
+    text: "serviço pode não ter subido: sem conexão com o banco",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+  },
+  "port-in-use": {
+    text: "serviço pode não ter subido: porta em uso",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+  },
+  "update-failed": {
+    text: "serviço pode não ter subido: update de banco falhou",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+  },
+};
+
 /** Reinícios do servidor (janelas de indisponibilidade), com causa provável e alerta de crash loop. */
 export function AvailabilityCard({ result }: { result: AnalysisResult }) {
   const { restarts, crashLoop } = result.summary.availability;
@@ -59,6 +74,14 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
                 sem parada limpa antes (possível queda abrupta)
               </span>
             )}
+            {r.startupFailureCause && (() => {
+              const lbl = STARTUP_FAILURE_LABEL[r.startupFailureCause];
+              return (
+                <span className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${lbl.cls}`}>
+                  ⚠ {lbl.text}
+                </span>
+              );
+            })()}
           </li>
         ))}
       </ul>
