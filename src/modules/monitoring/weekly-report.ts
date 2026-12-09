@@ -83,7 +83,7 @@ export function weeklySection(envName: string, points: TrendPoint[], notificatio
     const change = Math.abs(delta) < 0.1 ? "estável" : `${delta > 0 ? "+" : "−"}${formatPct(Math.abs(delta))} na semana`;
     L.push(`• Disco: ${formatPct(f.disk.last)} (${change})${f.diskDays !== null ? `, pode encher em ~${Math.max(1, Math.round(f.diskDays))} dias` : ""}`);
   }
-  if (f.usersPeak) L.push(`• Usuários conectados: pico de ${Math.round(f.usersPeak.value).toLocaleString("pt-BR")} em ${when(f.usersPeak.at)}`);
+  if (f.usersPeak) L.push(`• Sessões ativas: pico de ${Math.round(f.usersPeak.value).toLocaleString("pt-BR")} em ${when(f.usersPeak.at)}`);
   if (f.healthWorst) L.push(`• healthCheck: pior latência ${Math.round(f.healthWorst.value).toLocaleString("pt-BR")} ms`);
   if (f.restarts > 0) L.push(`• Reinícios do Fluig percebidos: ${f.restarts}`);
   if (f.longestGap) {

@@ -143,7 +143,7 @@ export function KpiGrid({ snapshot, series }: { snapshot: MonitoringSnapshot; se
   const oldGen = snapshot.gauges.find((g) => g.id === "old-gen") ?? snapshot.gauges.find((g) => g.id === "heap");
   return (
     <div className="grid gap-3 @md/main:grid-cols-2 @5xl/main:grid-cols-4">
-      <Kpi icon={Users} label="Usuários conectados" value={connectedUsers !== null ? formatInt(connectedUsers) : "—"} series={series.users} />
+      <Kpi icon={Users} label="Sessões ativas" value={connectedUsers !== null ? formatInt(connectedUsers) : "—"} series={series.users} />
       <Kpi
         icon={MemoryStick}
         label={oldGen?.label ?? "Heap"}

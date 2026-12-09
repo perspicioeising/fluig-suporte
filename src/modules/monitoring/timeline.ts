@@ -94,7 +94,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
   },
   {
     id: "users",
-    title: "Usuários conectados",
+    title: "Sessões ativas",
     unit: "count",
     hint: "Sessões ativas no momento da coleta.",
     series: [{ key: "users", label: "Conectados", get: (p) => p.users }],
@@ -184,7 +184,7 @@ const EXPORT_COLUMNS: { header: string; get: (p: TrendPoint) => string | number 
   { header: "disco_usado_bytes", get: (p) => p.diskUsed },
   { header: "disco_total_bytes", get: (p) => p.diskTotal },
   { header: "logs_bytes", get: (p) => p.logSize },
-  { header: "usuarios_conectados", get: (p) => p.users },
+  { header: "sessoes_ativas", get: (p) => p.users },
   { header: "threads", get: (p) => p.threads },
   { header: "threads_pico", get: (p) => p.threadsPeak },
   { header: "healthcheck_ms", get: (p) => p.healthMs },

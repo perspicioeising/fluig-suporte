@@ -411,7 +411,7 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
       id: "pool-stats-off",
       severity: "baixa",
       title: "Estatísticas dos pools de conexão zeradas",
-      detail: `Há ${formatInt(connectedUsers ?? 0)} usuários conectados, mas todos os pools mostram 0 conexões ativas, criadas e no pico. Parece estatística de pool desligada (statistics-enabled no datasource), não pool ocioso; sem ela não dá para ver esgotamento de conexões por aqui.`,
+      detail: `Há ${formatInt(connectedUsers ?? 0)} sessões ativas, mas todos os pools mostram 0 conexões ativas, criadas e no pico. Parece estatística de pool desligada (statistics-enabled no datasource), não pool ocioso; sem ela não dá para ver esgotamento de conexões por aqui.`,
     });
   } else {
     for (const p of pools) {
@@ -622,7 +622,7 @@ export function buildMonitoringSummary(snapshot: MonitoringSnapshot, environment
   }
 
   L.push("\n## Indicadores");
-  if (s.connectedUsers !== null) L.push(`- **Usuários conectados:** ${formatInt(s.connectedUsers)}`);
+  if (s.connectedUsers !== null) L.push(`- **Sessões ativas no portal:** ${formatInt(s.connectedUsers)}`);
   if (s.runtime.uptimeMs !== null) L.push(`- **Serviço ativo há:** ${formatUptime(s.runtime.uptimeMs)}`);
   if (s.threads.count !== null) {
     L.push(`- **Threads:** ${formatInt(s.threads.count)}${s.threads.peak !== null ? ` (pico ${formatInt(s.threads.peak)})` : ""}`);

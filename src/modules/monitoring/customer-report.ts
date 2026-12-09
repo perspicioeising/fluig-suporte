@@ -39,7 +39,7 @@ export function buildCustomerReport(s: MonitoringSnapshot, environmentName: stri
   }
 
   if (s.connectedUsers !== null) {
-    L.push(`- **Pessoas conectadas agora:** ${s.connectedUsers.toLocaleString("pt-BR")}.`);
+    L.push(`- **Sessões ativas no portal:** ${s.connectedUsers.toLocaleString("pt-BR")}.`);
   }
 
   const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
