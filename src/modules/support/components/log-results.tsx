@@ -149,7 +149,7 @@ export function LogResults({
         <Kpi label="Erros" value={errorTotal} hint="Ver no explorador" icon={Bug} tone="danger" series={summary.timeline.map((b) => b.errors)} onClick={() => openExplorer("erros")} />
         <Kpi label="Avisos" value={counts.WARN} hint="Ver no explorador" icon={TriangleAlert} tone="warning" series={summary.timeline.map((b) => b.warns)} onClick={() => openExplorer("avisos")} />
         <Kpi label="Reinícios" value={restartCount} hint={summary.availability.crashLoop ? "Possível crash loop" : "Ver disponibilidade"} icon={Power} tone="accent" onClick={() => openOverview()} />
-        <Kpi label="Problemas detectados" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => openOverview()} />
+        <Kpi label="Problemas Conhecidos" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => openOverview()} />
       </div>
       {result.truncatedEvents && (
         <p className="text-xs text-muted">
