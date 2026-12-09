@@ -67,9 +67,25 @@ function sourceFrom(row: Row, index: number): RetrievedSource {
 }
 
 /**
+ * Artigos de referência que devem ser incluídos quando a pergunta menciona certos temas.
+ * Mapeamento: regex da pergunta (normalizada, sem acentos) → título do documento no banco.
+ * Quando a busca textual não os ranqueia alto o suficiente, são injetados diretamente.
+ */
+const REFERENCE_TRIGGERS: [RegExp, string][] = [
+  [/dimension|hardware|servidor|sizing|infraestrutura|vcpu|ram|disco|instala|recurso/, "Modelo de dimensionamento"],
+  [/portabilidade|homolog|vers[aã]o.*banco|banco.*vers|mysql.*vers|oracle.*vers|sql.?server.*vers/, "Matriz de Portabilidade"],
+  [/porta\b|firewall|endere[cç]|tcp|udp|ftp.*porta|porta.*ftp/, "Portas e endereços"],
+  [/checklist.*instal|instal.*checklist|pr[eé]-requisito.*instal/, "Checklist de instalação da plataforma"],
+  [/alta disponibilidade|load.?balance|balanceamento/, "Alta disponibilidade e balanceamento de carga"],
+];
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
  * Recupera os trechos mais relevantes da documentação oficial.
  *  1. Busca por texto completo (Postgres) com a pergunta.
  *  2. Reforço por identificadores citados (nome exato de método/serviço no catálogo).
+ *  3. Boost por artigos de referência quando a pergunta aciona temas conhecidos.
  */
 export async function retrieveSources(
   supabase: SupabaseClient,
@@ -208,6 +224,40 @@ export async function retrieveSources(
   }
 
   const semanticRows = await semanticToRows(supabase, await semanticPromise);
+
+  // 3. Boost por artigos de referência: quando a pergunta aciona um tema conhecido,
+  // injeta o primeiro chunk do documento correspondente para que o expandAdjacent
+  // possa entregar o artigo inteiro. Só age se o documento ainda não está nos resultados.
+  const questionFolded = fold(query);
+  const refTitles = REFERENCE_TRIGGERS
+    .filter(([re]) => re.test(questionFolded))
+    .map(([, title]) => title);
+
+  if (refTitles.length > 0) {
+    const alreadyPresentTitles = new Set([...rows.values()].map((r) => r.title ?? ""));
+    const missing = refTitles.filter((t) => ![...alreadyPresentTitles].some((p) => p.includes(t)));
+    if (missing.length > 0) {
+      const { data: refDocs } = await supabase
+        .from("kb_documents")
+        .select("id, url, title")
+        .or(missing.map((t) => `title.ilike.%${t}%`).join(","))
+        .limit(missing.length * 2);
+      const docIds = (refDocs ?? []).map((d: { id: string }) => d.id);
+      if (docIds.length > 0) {
+        const { data: refChunks } = await supabase
+          .from("kb_chunks")
+          .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
+          .in("document_id", docIds)
+          .eq("chunk_index", 0)
+          .limit(docIds.length);
+        for (const r of (refChunks ?? []) as unknown as (Omit<Row, "url" | "title"> & { kb_documents: { url: string; title: string | null } | null })[]) {
+          if (!r.kb_documents || rows.has(r.id)) continue;
+          rows.set(r.id, { ...r, url: r.kb_documents.url, title: r.kb_documents.title });
+          boostedIds.push(r.id);
+        }
+      }
+    }
+  }
 
   // Reforçados primeiro; depois palavra-chave (ordem do RPC) alternada com a busca semântica.
   const ordered = mergeSources({
