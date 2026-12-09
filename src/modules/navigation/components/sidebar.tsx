@@ -183,6 +183,10 @@ export function Sidebar() {
           </ul>
         </nav>
 
+        {/* Crédito */}
+        <div className="shrink-0 px-4 pb-1 lg:sidebar-collapsed:hidden">
+          <p className="text-[10px] text-chrome-muted/50">Desenvolvido por Bruno Eising</p>
+        </div>
         {/* Recolher / expandir (desktop) */}
         <div className="hidden shrink-0 border-t border-chrome-border p-2 lg:block">
           <button
