@@ -98,6 +98,7 @@ const SERVICE_INFO: Record<string, { label: string; impact: Severity; effect: st
   VIEWER_AVAILABILITY: { label: "Viewer de documentos", impact: "baixa", effect: "Visualização de documentos no navegador pode falhar." },
   ANALYTICS_AVAIABILITY: { label: "Analytics", impact: "baixa", effect: "Indicadores e relatórios do Analytics ficam indisponíveis." },
   MS_OFFICE_AVAILABILITY: { label: "MS Office (conversão)", impact: "baixa", effect: "Conversão de arquivos do Office pode falhar." },
+  CACHE_AVAIABILITY: { label: "Cache (Memcached/Redis)", impact: "media", effect: "Cache do Fluig indisponível: pode aumentar carga no banco e lentidão geral." },
 };
 
 /** Lê { items: [{ name, status, sucessRate }] } de /environment/api/v2/monitors; formato inesperado vira lista vazia. */
@@ -156,6 +157,10 @@ export type MonitoringSnapshot = {
     driver: string | null;
     driverVersion: string | null;
     sizeError: string | null;
+    /** Tráfego de rede do banco (bytes enviados/recebidos). Só MySQL; null nos demais. */
+    traffic: { sent: number | null; received: number | null } | null;
+    /** Configuração do cache: "LOCAL_MAP" = cache local (sem servidor externo). */
+    cacheConfig: string | null;
   };
   os: {
     cores: number | null;
@@ -167,7 +172,11 @@ export type MonitoringSnapshot = {
     logSize: number | null;
     tempSize: number | null;
     heapMax: number | null;
+    /** Partições de disco do servidor (ROOT_FILE_SYSTEMS). */
+    fileSystems: { path: string; total: number; free: number }[];
   };
+  /** Conversor interno de documentos (EXTERNAL_CONVERTER). */
+  externalConverter: "ok" | "falha" | null;
   pools: PoolInfo[];
   /** true quando todos os pools vieram zerados (estatística de pool provavelmente desligada). */
   poolStatsOff: boolean;
@@ -284,6 +293,9 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
   const threading = obj(root.THREADING);
   const db = obj(root.DATABASE_INFO);
   const dbSize = obj(root.DATABASE_SIZE);
+  const dbTraffic = obj(root.DATABASE_TRAFFIC);
+  const cacheConfig = obj(root.CACHE_CONFIGURATION);
+  const extConverter = obj(root.EXTERNAL_CONVERTER);
 
   const heapMax = num(osInfo["heap-max-size"]);
   const memTotal = num(osInfo["server-memory-size"]);
@@ -470,6 +482,32 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
     }
   }
 
+  /* conversor externo de documentos */
+  const extConverterStatus = str(extConverter.status)?.toUpperCase() ?? null;
+  const externalConverter: MonitoringSnapshot["externalConverter"] =
+    extConverterStatus === "OK" ? "ok" : extConverterStatus === "FAILURE" ? "falha" : null;
+  if (externalConverter === "falha") {
+    add({
+      id: "ext-converter",
+      severity: "baixa",
+      title: "Conversor interno de documentos indisponível",
+      detail: "O EXTERNAL_CONVERTER retornou FAILURE. Conversão e visualização de documentos no portal podem falhar.",
+    });
+  }
+
+  /* partições de disco (ROOT_FILE_SYSTEMS) */
+  const rootFsSrc = root.ROOT_FILE_SYSTEMS;
+  const fileSystems: { path: string; total: number; free: number }[] = [];
+  if (Array.isArray(rootFsSrc)) {
+    for (const item of rootFsSrc) {
+      const o = obj(item);
+      const path = str(o.name) ?? str(o.path);
+      const total = num(o["total-space"]) ?? num(o.total);
+      const free = num(o["usable-space"]) ?? num(o["free-space"]) ?? num(o.free);
+      if (path && total !== null && free !== null) fileSystems.push({ path, total, free });
+    }
+  }
+
   /* serviços de apoio (monitors) */
   const services = readMonitors(extras.monitors);
   for (const sv of services) {
@@ -530,6 +568,10 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
       driver: str(db.driverName),
       driverVersion: str(db.driverVersion),
       sizeError,
+      traffic: dbTraffic && Object.keys(dbTraffic).length > 0
+        ? { sent: num(dbTraffic["bytes-sent"]) ?? num(dbTraffic.sent), received: num(dbTraffic["bytes-received"]) ?? num(dbTraffic.received) }
+        : null,
+      cacheConfig: str(cacheConfig.cacheAddress) ?? str(cacheConfig.address) ?? str(cacheConfig.status),
     },
     os: {
       cores: num(osInfo["server-core-system"]),
@@ -541,7 +583,9 @@ export function analyzeReport(raw: unknown, now: number = Date.now(), extras: Re
       logSize,
       tempSize: num(osInfo["server-temp-size"]),
       heapMax,
+      fileSystems,
     },
+    externalConverter,
     pools,
     poolStatsOff,
     artifacts: {

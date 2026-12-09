@@ -387,7 +387,35 @@ export function ServerInfoPanel({ snapshot }: { snapshot: MonitoringSnapshot }) 
         <Row label="Serviço ativo há" value={runtime.uptimeMs !== null ? formatUptime(runtime.uptimeMs) : null} />
         <Row label="Nó do cluster (desta coleta)" value={snapshot.clusterNode ?? "instância única ou não informado"} />
         <Row label="Servidor ligado há" value={runtime.systemUptimeSec !== null ? formatUptime(runtime.systemUptimeSec * 1000) : null} />
+        {snapshot.externalConverter !== null && (
+          <Row
+            label="Conversor de documentos"
+            value={snapshot.externalConverter === "ok" ? "ativo" : "indisponível (EXTERNAL_CONVERTER: FAILURE)"}
+          />
+        )}
       </dl>
+      {snapshot.os.fileSystems.length > 0 && (
+        <div className="mt-3 space-y-1">
+          <p className="text-xs font-medium text-muted">Partições de disco</p>
+          {snapshot.os.fileSystems.map((fs) => {
+            const usedPct = fs.total > 0 ? Math.round(((fs.total - fs.free) / fs.total) * 100) : 0;
+            return (
+              <div key={fs.path} className="flex items-center gap-2 text-xs">
+                <span className="w-32 shrink-0 truncate font-mono text-muted" title={fs.path}>{fs.path}</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className={cn("h-full rounded-full", usedPct >= 90 ? "bg-danger" : usedPct >= 75 ? "bg-warning" : "bg-success")}
+                    style={{ width: `${usedPct}%` }}
+                  />
+                </div>
+                <span className="w-24 shrink-0 text-right tabular-nums text-muted">
+                  {formatBytes(fs.total - fs.free)} / {formatBytes(fs.total)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -401,6 +429,22 @@ export function DatabasePanel({ snapshot }: { snapshot: MonitoringSnapshot }) {
         <Row label="Versão" value={database.version} />
         <Row label="Driver JDBC" value={database.driver ? `${database.driver}${database.driverVersion ? ` ${database.driverVersion}` : ""}` : null} />
         <Row label="Tamanho" value={database.sizeError ? "indisponível" : null} />
+        {database.traffic && (
+          <Row
+            label="Tráfego de rede (banco)"
+            value={
+              database.traffic.sent !== null || database.traffic.received !== null
+                ? `↑ ${database.traffic.sent !== null ? formatBytes(database.traffic.sent) : "—"}  ↓ ${database.traffic.received !== null ? formatBytes(database.traffic.received) : "—"}`
+                : null
+            }
+          />
+        )}
+        {database.cacheConfig && (
+          <Row
+            label="Configuração de cache"
+            value={database.cacheConfig}
+          />
+        )}
       </dl>
       {database.sizeError && <p className="text-xs text-muted">O monitor retornou: {database.sizeError.replace(/\s+/g, " ")}</p>}
     </Panel>
