@@ -174,6 +174,7 @@ export async function handleDiagnose(input: DiagnoseRequest, requestSignal: Abor
           signal: abort.signal,
           timeoutMs: DIAGNOSTIC_TIMEOUT_MS,
           label: "diagnostico",
+          userId: workspace.userId,
         });
         send({ type: "delta", text });
 

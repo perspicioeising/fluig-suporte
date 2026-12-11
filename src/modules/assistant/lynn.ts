@@ -32,13 +32,24 @@ export async function generateWithLynn(input: {
   timeoutMs?: number;
   /** Rótulo do log do servidor (ex.: "assistente"). */
   label: string;
+  /** ID do usuário que disparou a chamada; usado para o limite individual. */
+  userId?: string;
 }): Promise<string> {
   const cfg = readLynnConfig();
   if (!cfg.ok) throw new Error(cfg.error);
-  const tenant = await hitRateLimit("aiTenant", "lynn");
+
+  // Verifica o limite por usuário e o limite global da tenant em paralelo.
+  const [user, tenant] = await Promise.all([
+    input.userId ? hitRateLimit("aiUser", input.userId) : Promise.resolve<{ allowed: true }>({ allowed: true }),
+    hitRateLimit("aiTenant", "lynn"),
+  ]);
+  if (!user.allowed) {
+    const secs = user.retryAfterSeconds;
+    throw new LynnError("rate-limit", 429, `Limite por usuário atingido. retry=${secs}`);
+  }
   if (!tenant.allowed) {
     const secs = tenant.retryAfterSeconds;
-    throw new LynnError("rate-limit", 429, `Limite local da tenant LYNN atingido. retry=${secs}`);
+    throw new LynnError("rate-limit", 429, `Limite global da chave LYNN atingido. retry=${secs}`);
   }
 
   const traceId = randomUUID();

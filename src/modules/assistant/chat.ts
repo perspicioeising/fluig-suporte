@@ -160,7 +160,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
         ]);
 
         // O LYNN responde de uma vez (a API REST não tem streaming): a resposta vai num bloco só.
-        const text = await generateWithLynn({ system: SYSTEM_PROMPT, turns, signal: abort.signal, label: "assistente" });
+        const text = await generateWithLynn({ system: SYSTEM_PROMPT, turns, signal: abort.signal, label: "assistente", userId: workspace.userId });
         send({ type: "delta", text });
 
         const finalSources = markCitedSources(text, publicSources(sources));

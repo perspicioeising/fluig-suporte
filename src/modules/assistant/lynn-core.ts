@@ -156,9 +156,11 @@ export function friendlyAiError(error: unknown): string {
       case "rate-limit": {
         const m = /retry=(\d+)/.exec(error.message);
         const secs = m ? parseInt(m[1], 10) : null;
-        return secs && secs > 5
-          ? `O limite de requisições do LYNN foi atingido. Aguarde ${secs} segundo${secs === 1 ? "" : "s"} e tente de novo.`
-          : "O limite de requisições do LYNN foi atingido. Aguarde um momento e tente de novo.";
+        const wait = secs && secs > 5 ? ` Aguarde ${secs} segundo${secs === 1 ? "" : "s"} e tente de novo.` : " Aguarde um momento e tente de novo.";
+        if (/por usuário/i.test(error.message)) {
+          return `Muitas perguntas em pouco tempo.${wait}`;
+        }
+        return `O limite de requisições do LYNN foi atingido (muitos usuários simultâneos).${wait}`;
       }
       case "unavailable":
         return "O LYNN está indisponível no momento. Tente novamente em instantes.";
