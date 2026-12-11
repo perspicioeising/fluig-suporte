@@ -153,8 +153,13 @@ export function friendlyAiError(error: unknown): string {
         return "A chave do LYNN não pode executar este agente. Ela precisa do escopo agent:run e, se tiver agentes selecionados, incluir o agente do Hubble.";
       case "not-found":
         return "Projeto ou agente não encontrado no LYNN. Confira LYNN_PROJECT e LYNN_AGENT_ID (precisa ser um agente próprio da tenant; agentes instalados não funcionam por chave).";
-      case "rate-limit":
-        return "O limite de requisições do LYNN foi atingido. Aguarde um minuto e tente de novo.";
+      case "rate-limit": {
+        const m = /retry=(\d+)/.exec(error.message);
+        const secs = m ? parseInt(m[1], 10) : null;
+        return secs && secs > 5
+          ? `O limite de requisições do LYNN foi atingido. Aguarde ${secs} segundo${secs === 1 ? "" : "s"} e tente de novo.`
+          : "O limite de requisições do LYNN foi atingido. Aguarde um momento e tente de novo.";
+      }
       case "unavailable":
         return "O LYNN está indisponível no momento. Tente novamente em instantes.";
       case "timeout":

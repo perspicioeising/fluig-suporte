@@ -36,7 +36,10 @@ export async function generateWithLynn(input: {
   const cfg = readLynnConfig();
   if (!cfg.ok) throw new Error(cfg.error);
   const tenant = await hitRateLimit("aiTenant", "lynn");
-  if (!tenant.allowed) throw new LynnError("rate-limit", 429, "Limite local da tenant LYNN atingido.");
+  if (!tenant.allowed) {
+    const secs = tenant.retryAfterSeconds;
+    throw new LynnError("rate-limit", 429, `Limite local da tenant LYNN atingido. retry=${secs}`);
+  }
 
   const traceId = randomUUID();
   const started = Date.now();
