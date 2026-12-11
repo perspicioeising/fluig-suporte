@@ -35,8 +35,6 @@ export const RATE_RULES = {
    * de desenvolvimento, com folga para chamadas feitas fora do app.
    */
   aiTenant: { limit: 18, windowSeconds: 60 },
-  /** Por usuário: evita que um único usuário monopolize a cota da chave do LYNN. */
-  aiUser: { limit: 10, windowSeconds: 60 },
   /** Widget do Fluig (por token): coleta ao vivo do Monitoramento e perguntas à IA. */
   widgetMonitoring: { limit: 6, windowSeconds: 60 },
   widgetAiMinute: { limit: 8, windowSeconds: 60 },

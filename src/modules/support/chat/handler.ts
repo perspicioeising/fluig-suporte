@@ -77,7 +77,6 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
           turns: [...history, { role: "user", content: buildLogChatTurn({ question, context, sources }) }],
           signal: abort.signal,
           label: "assistente-log",
-          userId: workspace.userId,
         });
         send({ type: "delta", text });
         send({ type: "done", sources: markCitedSources(text, publicSources(sources)) });

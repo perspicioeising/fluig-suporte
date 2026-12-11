@@ -18,7 +18,7 @@ export type { KbHit } from "./lynn-kb-core";
 /** Mesmo destino validado contra SSRF que as chamadas ao Fluig (sem seguir redirecionamento). */
 const safeTransport: LynnTransport = async ({ url, headers, body, timeoutMs, signal }) => {
   const res = await safeRequest({ url, method: "POST", headers, body, timeoutMs, maxBytes: 4 * 1024 * 1024, signal });
-  return { status: res.status, body: res.body.toString("utf8"), headers: res.headers };
+  return { status: res.status, body: res.body.toString("utf8") };
 };
 
 /**
@@ -32,25 +32,11 @@ export async function generateWithLynn(input: {
   timeoutMs?: number;
   /** Rótulo do log do servidor (ex.: "assistente"). */
   label: string;
-  /** ID do usuário que disparou a chamada; usado para o limite individual. */
-  userId?: string;
 }): Promise<string> {
   const cfg = readLynnConfig();
   if (!cfg.ok) throw new Error(cfg.error);
-
-  // Verifica o limite por usuário e o limite global da tenant em paralelo.
-  const [user, tenant] = await Promise.all([
-    input.userId ? hitRateLimit("aiUser", input.userId) : Promise.resolve<{ allowed: true }>({ allowed: true }),
-    hitRateLimit("aiTenant", "lynn"),
-  ]);
-  if (!user.allowed) {
-    const secs = user.retryAfterSeconds;
-    throw new LynnError("rate-limit", 429, `Limite por usuário atingido. retry=${secs}`);
-  }
-  if (!tenant.allowed) {
-    const secs = tenant.retryAfterSeconds;
-    throw new LynnError("rate-limit", 429, `Limite global da chave LYNN atingido. retry=${secs}`);
-  }
+  const tenant = await hitRateLimit("aiTenant", "lynn");
+  if (!tenant.allowed) throw new LynnError("rate-limit", 429, "Limite local da tenant LYNN atingido.");
 
   const traceId = randomUUID();
   const started = Date.now();
