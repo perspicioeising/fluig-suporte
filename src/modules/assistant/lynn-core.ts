@@ -114,11 +114,20 @@ export class LynnError extends Error {
   }
 }
 
-export function errorForStatus(status: number): LynnError {
+export function errorForStatus(status: number, headers?: Record<string, string>, body?: string): LynnError {
   if (status === 401) return new LynnError("auth", status, `LYNN respondeu HTTP ${status}`);
   if (status === 403) return new LynnError("forbidden", status, `LYNN respondeu HTTP ${status}`);
   if (status === 404) return new LynnError("not-found", status, `LYNN respondeu HTTP ${status}`);
-  if (status === 429) return new LynnError("rate-limit", status, `LYNN respondeu HTTP ${status}`);
+  if (status === 429) {
+    // Budget esgotado: o LYNN devolve 429 com "Budget has been exceeded" no corpo.
+    if (body && /budget has been exceeded/i.test(body)) {
+      return new LynnError("rate-limit", status, "LYNN budget exceeded");
+    }
+    const retryAfter = headers?.["retry-after"] ?? headers?.["x-ratelimit-reset-after"];
+    const secs = retryAfter ? parseInt(retryAfter, 10) : null;
+    const retryPart = secs && Number.isFinite(secs) && secs > 0 ? ` retry=${secs}` : "";
+    return new LynnError("rate-limit", status, `LYNN respondeu HTTP ${status}${retryPart}`);
+  }
   if (status >= 500) return new LynnError("unavailable", status, `LYNN respondeu HTTP ${status}`);
   return new LynnError("rejected", status, `LYNN respondeu HTTP ${status}`);
 }
@@ -154,6 +163,9 @@ export function friendlyAiError(error: unknown): string {
       case "not-found":
         return "Projeto ou agente não encontrado no LYNN. Confira LYNN_PROJECT e LYNN_AGENT_ID (precisa ser um agente próprio da tenant; agentes instalados não funcionam por chave).";
       case "rate-limit": {
+        if (/budget exceeded/i.test(error.message)) {
+          return "O budget do LYNN para este projeto foi esgotado. Um administrador precisa aumentar o limite de créditos no painel do LYNN (totvs.studio.lynn.totvs.ai).";
+        }
         const m = /retry=(\d+)/.exec(error.message);
         const secs = m ? parseInt(m[1], 10) : null;
         const wait = secs && secs > 5 ? ` Aguarde ${secs} segundo${secs === 1 ? "" : "s"} e tente de novo.` : " Aguarde um momento e tente de novo.";
@@ -181,14 +193,14 @@ export function friendlyAiError(error: unknown): string {
   return "Não foi possível gerar a resposta agora. Tente novamente.";
 }
 
-/** Transporte HTTP: recebe a URL, cabeçalhos e corpo; devolve status e corpo em texto. */
+/** Transporte HTTP: recebe a URL, cabeçalhos e corpo; devolve status, corpo em texto e cabeçalhos de resposta. */
 export type LynnTransport = (req: {
   url: URL;
   headers: Record<string, string>;
   body: string;
   timeoutMs: number;
   signal?: AbortSignal;
-}) => Promise<{ status: number; body: string }>;
+}) => Promise<{ status: number; body: string; headers?: Record<string, string> }>;
 
 const RETRY_STATUS = new Set([502, 503, 504]);
 
@@ -209,7 +221,7 @@ export async function runLynnAgent(
   const timeoutMs = input.timeoutMs ?? 90_000;
 
   for (let attempt = 0; ; attempt++) {
-    let res: { status: number; body: string };
+    let res: Awaited<ReturnType<LynnTransport>>;
     try {
       res = await transport({ url: runUrl(config), headers, body, timeoutMs, signal: input.signal });
     } catch (error) {
@@ -224,7 +236,7 @@ export async function runLynnAgent(
       await new Promise((r) => setTimeout(r, 1500));
       continue;
     }
-    throw errorForStatus(res.status);
+    throw errorForStatus(res.status, res.headers, res.body);
   }
 }
 
@@ -232,5 +244,7 @@ export async function runLynnAgent(
 export const fetchTransport: LynnTransport = async ({ url, headers, body, timeoutMs, signal }) => {
   const timeout = AbortSignal.timeout(timeoutMs);
   const res = await fetch(url, { method: "POST", headers, body, signal: signal ? AbortSignal.any([signal, timeout]) : timeout, redirect: "manual" });
-  return { status: res.status, body: await res.text() };
+  const resHeaders: Record<string, string> = {};
+  res.headers.forEach((value, key) => { resHeaders[key.toLowerCase()] = value; });
+  return { status: res.status, body: await res.text(), headers: resHeaders };
 };

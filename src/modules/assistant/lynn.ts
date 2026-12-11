@@ -18,7 +18,7 @@ export type { KbHit } from "./lynn-kb-core";
 /** Mesmo destino validado contra SSRF que as chamadas ao Fluig (sem seguir redirecionamento). */
 const safeTransport: LynnTransport = async ({ url, headers, body, timeoutMs, signal }) => {
   const res = await safeRequest({ url, method: "POST", headers, body, timeoutMs, maxBytes: 4 * 1024 * 1024, signal });
-  return { status: res.status, body: res.body.toString("utf8") };
+  return { status: res.status, body: res.body.toString("utf8"), headers: res.headers };
 };
 
 /**
