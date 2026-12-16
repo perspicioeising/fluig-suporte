@@ -34,8 +34,11 @@ export function inProcessRunner(size = 1): TaskRunner {
 
 /** Processos disponíveis: um núcleo fica livre para a tela, até 8 no total. */
 export function workerCount(): number {
-  const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 2 : 2;
-  return Math.max(1, Math.min(8, cores - 1));
+  const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+  const cores = nav?.hardwareConcurrency || 2;
+  // Cada worker usa ~150 MB durante a leitura. Com pouca RAM (o Chrome informa até 8 GB), usa menos.
+  const memoryCap = nav?.deviceMemory !== undefined && nav.deviceMemory <= 4 ? 2 : 8;
+  return Math.max(1, Math.min(memoryCap, cores - 1));
 }
 
 /** Executa `jobs` com no máximo `limit` ao mesmo tempo, devolvendo os resultados na ordem dos jobs. */
