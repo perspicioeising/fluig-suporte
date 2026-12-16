@@ -36,6 +36,14 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const log = (...a) => console.log("%c[varredura TDN]", "color:#00a2e8;font-weight:bold", ...a);
   const parser = new DOMParser();
+  // O TDN substitui o URL global por uma versão sem createObjectURL: usa um limpo, de um iframe.
+  const CleanURL = (() => {
+    if (typeof URL === "function" && typeof URL.createObjectURL === "function") return URL;
+    const frame = document.createElement("iframe");
+    frame.style.display = "none";
+    document.body.appendChild(frame);
+    return frame.contentWindow.URL;
+  })();
 
   const space = document.querySelector('meta[name="ajs-space-key"]')?.content || "fluig";
   const homeId = document.querySelector('meta[name="ajs-page-id"]')?.content;
@@ -50,21 +58,34 @@
     return text;
   }
 
-  function download(name, blob) {
+  async function download(name, blob) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    let objectUrl = null;
+    try {
+      objectUrl = CleanURL.createObjectURL(blob);
+      a.href = objectUrl;
+    } catch {
+      // Sem createObjectURL: o arquivo vai como data: URL (mais lento, mas funciona).
+      a.href = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
     a.download = name;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {
-      URL.revokeObjectURL(a.href);
+      if (objectUrl) CleanURL.revokeObjectURL(objectUrl);
       a.remove();
-    }, 2000);
+    }, 5000);
   }
 
   const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const fileName = (title, id) => `${title.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 150)} [${id}].html`;
-  const absolute = (href) => new URL(href, location.origin).href;
+  /** Endereço absoluto de um link, resolvido a partir da página onde ele está (não da aba). */
+  const absolute = (href, base = location.href) => new CleanURL(href, base).href;
 
   /** ZIP sem compressão (formato "stored"), suficiente para juntar os HTML num único download. */
   const CRC = (() => {
@@ -149,18 +170,27 @@
       if (visited.has(id)) continue;
       visited.add(id);
       const url = `/plugins/pagetree/naturalchildren.action?decorator=none&excerpt=false&sort=position&reverse=false&disableLinks=false&expandCurrent=false&hasRoot=false&pageId=${id}&treeId=0&startDepth=0&mobile=false`;
-      const doc = parser.parseFromString(await getHtml(url), "text/html");
+      const html = await getHtml(url);
+      const doc = parser.parseFromString(html, "text/html");
       requests++;
-      for (const span of doc.querySelectorAll('span[id^="childrenspan"]')) {
-        const childId = /^childrenspan(\d+)-/.exec(span.id)?.[1];
-        const a = span.querySelector("a[href]");
-        if (!childId || !a) continue;
+      let nodes = 0;
+      // Cada nó da árvore: um elemento com o pageId no id (childrenspan123-0) e o link da página.
+      for (const holder of doc.querySelectorAll('[id^="childrenspan"], [data-page-id], [data-pageid]')) {
+        const childId = /^childrenspan(\d+)/.exec(holder.id)?.[1] ?? holder.getAttribute("data-page-id") ?? holder.getAttribute("data-pageid");
+        const a = holder.matches("a[href]") ? holder : holder.querySelector("a[href]");
+        if (!childId || !a || childId === id) continue;
+        nodes++;
         const title = a.textContent.trim();
         const parentTitle = found.get(id)?.title ?? "";
         const childPath = [path, parentTitle].filter(Boolean).join(" > ");
-        add({ id: childId, title, url: absolute(a.getAttribute("href")), path: childPath, via: "árvore" });
+        add({ id: childId, title, url: absolute(a.getAttribute("href"), location.origin + url), path: childPath, via: "árvore" });
         // Só desce quando o nó tem filhos (o TDN mostra o botão de expandir).
-        if (doc.getElementById(`plusminus${childId}-0`)) queue.push({ id: childId, path: childPath });
+        if (doc.getElementById(`plusminus${childId}-0`) || doc.querySelector(`[id^="plusminus${childId}"]`)) queue.push({ id: childId, path: childPath });
+      }
+      // Na página inicial sem nenhum nó, mostra o começo da resposta para diagnóstico.
+      if (nodes === 0 && id === homeId) {
+        log(`árvore: a resposta não trouxe nós no formato esperado (HTTP ok, ${html.length} caracteres). Início da resposta, para análise:`);
+        console.log(html.slice(0, 1500));
       }
       if (requests % 20 === 0) log(`árvore: ${requests} consultas, ${found.size} páginas…`);
       await sleep(PAUSA_MS);
@@ -173,7 +203,8 @@
     const before = found.size;
     const spaceLink = new RegExp(`/display/(?:public/)?${space}/[^?#]+`, "i");
     const seenUrls = new Set();
-    let url = `/pages/listpages-alphaview.action?key=${encodeURIComponent(space)}`;
+    // Endereços sempre absolutos: os links da lista são relativos a /pages/, não à aba aberta.
+    let url = `${location.origin}/pages/listpages-alphaview.action?key=${encodeURIComponent(space)}`;
     for (let page = 0; url && page < 1000; page++) {
       const doc = parser.parseFromString(await getHtml(url), "text/html");
       const scope = doc.querySelector("#content, #main-content, main") ?? doc.body;
@@ -183,7 +214,7 @@
         if (a.closest("#breadcrumbs, .breadcrumbs, .pagination, .aui-nav-pagination, #navigation, nav")) continue;
         const byId = /viewpage\.action\?pageId=(\d+)/.exec(href)?.[1];
         if (!byId && !spaceLink.test(href)) continue;
-        const abs = absolute(href);
+        const abs = absolute(href, url);
         if (seenUrls.has(abs)) continue;
         seenUrls.add(abs);
         const title = a.textContent.trim();
@@ -193,7 +224,7 @@
       }
       // Próxima página da lista (link "Próxima"/"Next"); sem link ou sem nada novo, acabou.
       const next = [...doc.querySelectorAll("a[href]")].find((a) => /^(pr[oó]xim|next|»|›)/i.test(a.textContent.trim()) || /\bnext\b/i.test(a.className));
-      url = fresh > 0 && next ? next.getAttribute("href") : null;
+      url = fresh > 0 && next ? absolute(next.getAttribute("href"), url) : null;
       if ((page + 1) % 10 === 0) log(`lista alfabética: ${page + 1} páginas da lista lidas…`);
       await sleep(PAUSA_MS);
     }
@@ -224,7 +255,7 @@
 
   if (MODO === "listar") {
     const csv = ["pageId;titulo;caminho;url;origem", ...novas.map((p) => [p.id, p.title, p.path, p.url, p.via].map(csvCell).join(";"))].join("\r\n");
-    download("tdn-paginas-novas.csv", new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    await download("tdn-paginas-novas.csv", new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     log('CSV baixado. Para baixar o HTML, troque MODO para "baixar" (opcional: preencha SOMENTE) e rode de novo.');
     return;
   }
@@ -259,7 +290,7 @@
     if ((i + 1) % 10 === 0) log(`${i + 1}/${fila.length} páginas baixadas…`);
     await sleep(PAUSA_MS);
   }
-  if (files.length > 0) download("tdn-paginas-novas.zip", zip(files));
+  if (files.length > 0) await download("tdn-paginas-novas.zip", zip(files));
   log(`${files.length} páginas no zip, ${falhas.length} falhas. Extraia o zip em documentos/ e rode: npm run ingest -- --source=tdn`);
   if (falhas.length) console.table(falhas);
 })().catch((e) => console.error("[varredura TDN]", e));
