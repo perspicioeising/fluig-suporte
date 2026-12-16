@@ -438,7 +438,7 @@ Reúne os achados do log e das configurações, mostra as **correlações** (ex.
 
 ### A análise fica guardada enquanto a aba está aberta
 
-O resultado é salvo no **armazenamento da sessão do navegador**: se você navegar para outra tela e voltar, a análise continua lá. Ela **não** é enviada a servidor nem persiste depois que você fecha a aba (os dados de log são sensíveis). Use **Limpar análise** para descartar antes disso.
+O resultado é salvo **neste navegador** (IndexedDB), completo e com os stack traces: se você navegar para outra tela, recarregar a página ou fechar a aba, a análise continua lá. Ela **não** é enviada a servidor, e só a conta que fez a análise a vê (outra conta no mesmo navegador não). O log em si não é guardado: para ver o contexto ou abrir qualquer ocorrência depois de voltar, use **Reabrir** (Chrome/Edge) ou selecione o mesmo arquivo, que é só anexado, sem analisar de novo. Use **Limpar análise** para apagar.
 `,
   },
   {

@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Pacote do widget do Fluig (gerado por npm run build:fluig-widget)
 fluig/dist/
+
+# worker da análise de log (gerado por scripts/build-log-worker.mjs)
+/public/workers/

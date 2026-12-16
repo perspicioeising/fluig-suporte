@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import * as z from "zod";
 import type { Metadata } from "next";
 import { Skeleton } from "@/components/ui/skeleton";
+import { createClient } from "@/lib/supabase/server";
 import { SupportTabs } from "@/modules/support/components/support-tabs";
 import { ANALYSIS_TABS } from "@/modules/support/tabs";
 import { InspectorPanel } from "@/modules/inspector/components/inspector-panel";
@@ -33,8 +34,13 @@ export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
 async function AnalysisContent({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const raw = await searchParams;
   const p = SearchSchema.parse({ aba: first(raw.aba), env: first(raw.env), ver: first(raw.ver), n: first(raw.n) });
+  // A análise salva no navegador é por usuário: outra conta no mesmo navegador não a vê.
+  const {
+    data: { user },
+  } = await (await createClient()).auth.getUser();
   return (
     <SupportTabs
+      ownerId={user?.id ?? ""}
       initialTab={p.aba}
       devtools={
         <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}>

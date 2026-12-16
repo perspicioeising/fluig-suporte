@@ -79,7 +79,7 @@ export function pickRelevantEvents(events: LogEvent[], question: string, limit =
 
 /** "[L123] 10:20:08 ERROR [categoria] mensagem" + as linhas "Caused by" (causa raiz costuma estar nelas). */
 export function renderEvent(e: LogEvent): string {
-  const head = `[L${e.line}] ${formatLogTime(e.epochMs)} ${e.level} [${e.category}] ${e.message.replace(/\s+/g, " ").slice(0, MAX_EVENT_MESSAGE)}`;
+  const head = `[L${e.line}] ${formatLogTime(e.epochMs)} ${e.level}${e.rawLevel ? ` (${e.rawLevel})` : ""} [${e.category}] ${e.message.replace(/\s+/g, " ").slice(0, MAX_EVENT_MESSAGE)}`;
   const caused = e.detail
     .split("\n")
     .map((l) => l.trim())

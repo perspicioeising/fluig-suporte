@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Activity, CloudDownload, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
+import { Activity, CloudDownload, FolderOpen, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
+import { analyzeLogFileParallel, PARALLEL_MIN_BYTES } from "../parallel-analysis";
+import { createWorkerRunner } from "../worker-runner";
 import { formatBytes } from "../format";
 import { LogResults, type SearchRequest } from "./log-results";
 import type { FocusRequest } from "./log/events-explorer";
@@ -12,6 +14,25 @@ import { useEnvironment } from "@/modules/environments/components/environment-co
 import { downloadServerLog, type DownloadProgress } from "../server-log-client";
 
 type Phase = "idle" | "downloading" | "reading" | "done" | "error";
+
+/* APIs de acesso a arquivos do Chrome/Edge, ainda fora dos tipos padrão do TypeScript. */
+type PickerWindow = Window & { showOpenFilePicker?: (options?: { multiple?: boolean }) => Promise<FileSystemFileHandle[]> };
+type PermissionHandle = FileSystemFileHandle & {
+  queryPermission?: (d: { mode: "read" }) => Promise<PermissionState>;
+  requestPermission?: (d: { mode: "read" }) => Promise<PermissionState>;
+};
+type HandleItem = DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> };
+
+/** O arquivo é o mesmo da análise? Nome, tamanho e data de modificação (quando registrada). */
+function isSameFile(f: File, result: AnalysisResult): boolean {
+  return f.name === result.fileName && f.size === result.fileSize && (result.fileLastModified === undefined || f.lastModified === result.fileLastModified);
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const min = Math.floor(ms / 60_000);
+  return `${min} min ${Math.round((ms % 60_000) / 1000)}s`;
+}
 
 /**
  * Tempo restante pela velocidade média até agora. Só aparece depois de alguns segundos e de 2% lidos:
@@ -41,14 +62,17 @@ export function LogAnalyzer({
   onResult,
   onFile,
   initialResult = null,
+  initialHandle = null,
   focus = null,
   search = null,
 }: {
   onResult?: (r: AnalysisResult | null) => void;
-  /** Arquivo em análise (para outras abas lerem o log, ex.: DevTools). */
-  onFile?: (f: File | null) => void;
-  /** Resultado restaurado (sessionStorage) para reexibir ao voltar à tela. */
+  /** Arquivo em análise (para outras abas lerem o log, ex.: DevTools) e, quando houver, o acesso salvo a ele. */
+  onFile?: (f: File | null, handle?: FileSystemFileHandle | null) => void;
+  /** Resultado restaurado (IndexedDB) para reexibir ao voltar à tela. */
   initialResult?: AnalysisResult | null;
+  /** Acesso salvo ao arquivo da análise restaurada (Chrome/Edge), para reabri-lo. */
+  initialHandle?: FileSystemFileHandle | null;
   /** Pedido para abrir um evento por linha no explorador (citações da IA). */
   focus?: FocusRequest;
   /** Pedido de busca por texto no explorador (paleta de comandos). */
@@ -61,6 +85,7 @@ export function LogAnalyzer({
   const [elapsed, setElapsed] = useState(0);
   const [remaining, setRemaining] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [handle, setHandle] = useState<FileSystemFileHandle | null>(initialHandle);
   const [dragging, setDragging] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   // Ambiente do cabeçalho: com acesso ao portal, o log pode vir direto do Controle de log do Fluig.
@@ -68,26 +93,89 @@ export function LogAnalyzer({
   const [download, setDownload] = useState<DownloadProgress | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  async function run(file: File) {
+  /**
+   * Arquivo escolhido: se for o mesmo da análise na tela (nome, tamanho e data), só o anexa (para ver
+   * contexto e abrir ocorrências) sem analisar de novo; senão, analisa.
+   */
+  function accept(chosen: File, chosenHandle: FileSystemFileHandle | null) {
+    if (result && isSameFile(chosen, result)) {
+      setFile(chosen);
+      setHandle(chosenHandle);
+      setError(null);
+      onFile?.(chosen, chosenHandle);
+      return;
+    }
+    void run(chosen, chosenHandle);
+  }
+
+  /** Seletor do sistema: no Chrome/Edge guarda o acesso ao arquivo; nos outros, o input comum. */
+  async function choose() {
+    const picker = (window as PickerWindow).showOpenFilePicker;
+    if (!picker) {
+      inputRef.current?.click();
+      return;
+    }
+    try {
+      const [h] = await picker({ multiple: false });
+      accept(await h.getFile(), h);
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") inputRef.current?.click();
+    }
+  }
+
+  /** Reabre o arquivo da análise restaurada (pede permissão de leitura ao navegador). */
+  async function reopen() {
+    if (!handle || !result) return;
+    try {
+      const h = handle as PermissionHandle;
+      const granted = (await h.queryPermission?.({ mode: "read" })) === "granted" || (await h.requestPermission?.({ mode: "read" })) === "granted";
+      if (!granted) {
+        setError("Sem permissão para ler o arquivo. Selecione-o novamente.");
+        return;
+      }
+      const reopened = await handle.getFile();
+      if (!isSameFile(reopened, result)) {
+        setError("O arquivo mudou desde a análise (tamanho ou data diferentes). Analise-o de novo para ver o contexto.");
+        return;
+      }
+      accept(reopened, handle);
+    } catch {
+      setError("Não foi possível reabrir o arquivo (movido ou apagado?). Selecione-o novamente.");
+    }
+  }
+
+  async function run(file: File, fileHandle: FileSystemFileHandle | null = null) {
     setPhase("reading");
     setResult(null);
     setError(null);
     setProgress({ bytesRead: 0, total: file.size });
     setRemaining(null);
     setFile(file);
-    onFile?.(file);
+    setHandle(fileHandle);
+    onFile?.(file, fileHandle);
     const controller = new AbortController();
     abortRef.current = controller;
     const t0 = performance.now();
+    const onProgress = (p: Progress) => {
+      setProgress(p);
+      setRemaining(remainingLabel(p, performance.now() - t0));
+    };
+    // Vários processos (Web Workers) quando o arquivo é grande; o cancelar encerra todos.
+    const runner = file.size >= PARALLEL_MIN_BYTES ? createWorkerRunner() : null;
+    controller.signal.addEventListener("abort", () => runner?.close());
     try {
-      const res = await analyzeLogFile(
-        file,
-        (p) => {
-          setProgress(p);
-          setRemaining(remainingLabel(p, performance.now() - t0));
-        },
-        controller.signal,
-      );
+      let res: AnalysisResult;
+      try {
+        res = runner ? await analyzeLogFileParallel(file, runner, onProgress, controller.signal) : await analyzeLogFile(file, onProgress, controller.signal);
+      } catch (e) {
+        if ((e as Error).name === "AbortError" || !runner) throw e;
+        // Falha na divisão (ex.: navegador sem suporte a algum recurso): refaz na leitura contínua.
+        runner.close();
+        setProgress({ bytesRead: 0, total: file.size });
+        res = await analyzeLogFile(file, onProgress, controller.signal);
+      } finally {
+        runner?.close();
+      }
       setElapsed(performance.now() - t0);
       setResult(res);
       onResult?.(res);
@@ -132,7 +220,22 @@ export function LogAnalyzer({
 
   function pick(files: FileList | null) {
     const file = files?.[0];
-    if (file) void run(file);
+    if (file) accept(file, null);
+  }
+
+  /** Arquivo solto na área: no Chrome/Edge também traz o acesso para reabrir depois. */
+  function drop(e: React.DragEvent) {
+    const dropped = e.dataTransfer.files[0];
+    if (!dropped) return;
+    // Precisa ser pedido ainda dentro do evento de soltar (depois o navegador invalida o item).
+    const pending = (e.dataTransfer.items[0] as HandleItem | undefined)?.getAsFileSystemHandle?.();
+    if (!pending) {
+      accept(dropped, null);
+      return;
+    }
+    void pending
+      .then((h) => accept(dropped, h && h.kind === "file" ? (h as FileSystemFileHandle) : null))
+      .catch(() => accept(dropped, null));
   }
 
   // Com o log já analisado, a área grande de upload vira uma barra compacta (mais espaço para o resultado).
@@ -146,7 +249,11 @@ export function LogAnalyzer({
         type="file"
         accept=".log,.txt,text/plain"
         className="hidden"
-        onChange={(e) => pick(e.target.files)}
+        onChange={(e) => {
+          pick(e.target.files);
+          // Permite escolher o mesmo arquivo de novo (o navegador não dispara change para o mesmo valor).
+          e.target.value = "";
+        }}
       />
 
       {/* Dropzone (some depois da análise, dando lugar à barra compacta) */}
@@ -156,7 +263,7 @@ export function LogAnalyzer({
             {/* Arquivo local: o cartão inteiro é clicável e aceita soltar o arquivo. */}
             <button
               type="button"
-              onClick={() => inputRef.current?.click()}
+              onClick={() => void choose()}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragging(true);
@@ -165,7 +272,7 @@ export function LogAnalyzer({
               onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
-                pick(e.dataTransfer.files);
+                drop(e);
               }}
               className={cn(
                 "group flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-surface px-6 py-10 text-center transition-colors hover:border-accent/60 hover:bg-surface-2 focus-visible:border-accent focus-visible:outline-none",
@@ -306,11 +413,23 @@ export function LogAnalyzer({
             <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
             <span className="min-w-0 truncate font-medium" title={result.fileName}>{result.fileName}</span>
             <span className="text-xs text-muted">
-              {formatBytes(result.fileSize)} · {elapsed > 0 ? `analisado em ${(elapsed / 1000).toFixed(1)}s` : "análise anterior restaurada"}
+              {formatBytes(result.fileSize)} · {elapsed > 0 ? `analisado em ${formatDuration(elapsed)}` : "análise anterior restaurada"}
             </span>
+            {/* Restaurada sem o arquivo: reabrir (acesso salvo) ou selecionar o mesmo arquivo, sem analisar de novo. */}
+            {!file && (
+              <button
+                type="button"
+                onClick={() => void (handle ? reopen() : choose())}
+                title="Necessário para ver o contexto e abrir qualquer ocorrência. Não refaz a análise."
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
+              >
+                <FolderOpen className="size-3.5" aria-hidden />
+                {handle ? `Reabrir ${result.fileName}` : "Selecionar o arquivo analisado"}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => inputRef.current?.click()}
+              onClick={() => void choose()}
               className="ml-auto inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
             >
               <Upload className="size-3.5" aria-hidden />

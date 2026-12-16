@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ScanSearch, ScrollText, Settings2, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
-import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed } from "../persistence";
+import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed, type StoredAnalysis } from "../persistence";
+import { LoadingState } from "@/components/ui/loading-state";
 import { useLogChat } from "../chat/use-log-chat";
 import { correlate } from "../correlation";
 import type { EvidencePackage } from "../evidence";
@@ -33,19 +34,49 @@ function syncTab(t: Tab) {
  * Hub de análises do suporte: logs, configurações, diagnóstico (correlação + IA), assistente do log
  * e DevTools (solicitações e datasets do ambiente, renderizado no servidor e recebido como slot).
  */
-export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Tab; devtools?: ReactNode }) {
+export function SupportTabs({
+  initialTab = "logs",
+  devtools,
+  ownerId,
+}: {
+  initialTab?: Tab;
+  devtools?: ReactNode;
+  /** Usuário logado: a análise salva só é restaurada para quem a fez. */
+  ownerId: string;
+}) {
   const [tab, setTabState] = useState<Tab>(initialTab);
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
     syncTab(t);
   }, []);
-  // Estado inicial lazy: restaura a análise salva nesta aba (sessionStorage), se houver.
-  // Zerado ao limpar: senão os filhos, ao remontar, recebiam de novo a análise antiga como inicial.
-  const [restored, setRestored] = useState(() => loadAnalysis());
-  const [logResult, setLogResult] = useState<AnalysisResult | null>(restored?.logResult ?? null);
-  const [configs, setConfigs] = useState<ConfigAnalyzed[]>(restored?.configs ?? []);
-  // Muda ao limpar para remontar os filhos (que têm estado interno de upload/resultado).
+  // Análise salva (IndexedDB), restaurada ao abrir a tela. Zerada ao limpar: senão os filhos, ao
+  // remontar, recebiam de novo a análise antiga como inicial.
+  const [restored, setRestored] = useState<StoredAnalysis | null>(null);
+  // Enquanto não terminar de restaurar, não salva (senão o estado vazio inicial apagaria o salvo).
+  const [hydrated, setHydrated] = useState(false);
+  const [logResult, setLogResult] = useState<AnalysisResult | null>(null);
+  const [configs, setConfigs] = useState<ConfigAnalyzed[]>([]);
+  const [fileHandle, setFileHandle] = useState<FileSystemFileHandle | null>(null);
+  // Muda ao limpar/restaurar para remontar os filhos (que têm estado interno de upload/resultado).
   const [epoch, setEpoch] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void loadAnalysis(ownerId).then((saved) => {
+      if (!alive) return;
+      if (saved) {
+        setRestored(saved);
+        setLogResult(saved.logResult);
+        setConfigs(saved.configs);
+        setFileHandle(saved.fileHandle ?? null);
+        setEpoch((n) => n + 1);
+      }
+      setHydrated(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId]);
 
   const [chatOpen, setChatOpen] = useState(false);
   // Minimizado: o painel some, mas a conversa e o rascunho ficam (volta pelo botão flutuante).
@@ -75,16 +106,23 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
     return () => window.removeEventListener(SEARCH_EVENT, onSearch);
   }, [setTab]);
 
-  // Persiste a análise ao mudar, para não perder ao navegar para outra rota e voltar.
+  // Persiste a análise ao mudar, para não perder ao navegar, recarregar ou fechar a aba.
   useEffect(() => {
-    saveAnalysis(logResult, configs);
-  }, [logResult, configs]);
+    if (!hydrated) return;
+    void saveAnalysis(ownerId, { logResult, configs, fileHandle });
+  }, [hydrated, ownerId, logResult, configs, fileHandle]);
+
+  const onFile = useCallback((f: File | null, handle?: FileSystemFileHandle | null) => {
+    setLogFile(f);
+    if (handle !== undefined) setFileHandle(handle);
+  }, []);
 
   function clearAll() {
     setLogResult(null);
     setLogFile(null);
+    setFileHandle(null);
     setConfigs([]);
-    clearAnalysis();
+    void clearAnalysis();
     setRestored(null);
     chat.reset();
     setChatOpen(false);
@@ -152,7 +190,7 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
                 type="button"
                 onClick={clearAll}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-danger"
-                title="Descarta a análise atual desta aba"
+                title="Apaga a análise salva neste navegador"
               >
                 <Trash2 className="size-3.5" aria-hidden />
                 Limpar análise
@@ -165,7 +203,19 @@ export function SupportTabs({ initialTab = "logs", devtools }: { initialTab?: Ta
 
         {/* Mantém montado para não perder a análise já feita ao alternar. */}
         <div hidden={tab !== "logs"}>
-          <LogAnalyzer key={`log-${epoch}`} onResult={setLogResult} onFile={setLogFile} initialResult={restored?.logResult ?? null} focus={focus} search={search} />
+          {hydrated ? (
+            <LogAnalyzer
+              key={`log-${epoch}`}
+              onResult={setLogResult}
+              onFile={onFile}
+              initialResult={restored?.logResult ?? null}
+              initialHandle={restored?.fileHandle ?? null}
+              focus={focus}
+              search={search}
+            />
+          ) : (
+            <LoadingState label="Restaurando a análise anterior…" />
+          )}
         </div>
         <div hidden={tab !== "config"}>
           <ConfigValidator key={`cfg-${epoch}`} onResults={setConfigs} initialFiles={restored?.configs ?? []} />

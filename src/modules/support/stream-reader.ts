@@ -4,6 +4,7 @@ import { ChunkedLogParser, type LogEvent } from "./log-parser";
 import { createLogAggregator, type LogSummary } from "./log-analysis";
 import { createRetainer } from "./retention";
 import { createIssueAccumulator, type IssueFinding, type SlowOperation } from "./known-issues";
+import { createLineIndexer, type LineIndex } from "./line-index";
 
 export type AnalysisResult = {
   summary: LogSummary;
@@ -12,8 +13,17 @@ export type AnalysisResult = {
   slowOperations: SlowOperation[];
   fileName: string;
   fileSize: number;
+  /** Data de modificação do arquivo analisado (para conferir se o arquivo reaberto é o mesmo). */
+  fileLastModified?: number;
+  /** Posição de uma linha a cada 10 mil, para ler qualquer trecho sem percorrer o arquivo desde o início. */
+  lineIndex?: LineIndex;
   /** Eventos retidos com detalhe: primeiras e últimas ocorrências de cada padrão (ver retention.ts). */
   keptErrorEvents: LogEvent[];
+  /**
+   * Linha de TODAS as ocorrências de cada padrão (assinatura -> linhas). Com o arquivo e o lineIndex,
+   * qualquer ocorrência pode ser aberta, não só as retidas. Ausente em análises antigas.
+   */
+  occurrences?: Record<string, number[]>;
   /** True quando há padrões com mais ocorrências do que as retidas (o detalhe é uma amostra). */
   truncatedEvents: boolean;
 };
@@ -39,6 +49,7 @@ export async function analyzeLogFile(
   const aggregator = createLogAggregator();
   const retainer = createRetainer();
   const issueAccumulator = createIssueAccumulator();
+  const lineIndexer = createLineIndexer();
 
   const parser = new ChunkedLogParser(1, (e: LogEvent) => {
     aggregator.feed(e);
@@ -59,6 +70,7 @@ export async function analyzeLogFile(
       const { value, done } = await reader.read();
       if (done) break;
       bytesRead += value.byteLength;
+      lineIndexer.push(value);
       parser.push(decoder.decode(value, { stream: true }));
       // Cede o controle ao navegador (pintar o progresso, aceitar o "Cancelar") por tempo de trabalho,
       // não a cada bloco: o setTimeout tem espera mínima de ~4 ms no navegador (~15 ms no Windows), e
@@ -87,6 +99,9 @@ export async function analyzeLogFile(
     slowOperations,
     fileName: file.name,
     fileSize: file.size,
+    fileLastModified: file.lastModified,
+    lineIndex: lineIndexer.result(),
+    occurrences: aggregator.occurrences(),
     keptErrorEvents: retainer.events(),
     truncatedEvents: retainer.sampled(),
   };

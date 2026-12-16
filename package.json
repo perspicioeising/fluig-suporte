@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/build-log-worker.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/build-log-worker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "node --conditions=react-server --import tsx --test \"tests/**/*.test.ts\"",
     "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts",
-    "build:fluig-widget": "node scripts/build-fluig-widget.mjs"
+    "build:fluig-widget": "node scripts/build-fluig-widget.mjs",
+    "build:log-worker": "node scripts/build-log-worker.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

@@ -3,86 +3,132 @@
 import type { AnalysisResult } from "./stream-reader";
 import type { ParsedConfig } from "./config-parser";
 import type { ConfigIssue } from "./config-validation";
+import type { ErrorGroup } from "./log-analysis";
 
 /**
- * Persistência leve da análise de suporte no sessionStorage (dura enquanto a aba vive).
+ * Persistência da análise de suporte no navegador. O log BRUTO nunca é salvo nem enviado: só o
+ * resultado agregado (e, no Chrome/Edge, a permissão para reabrir o arquivo local).
  *
- * Por que sessionStorage e não banco/localStorage:
- *  - Dados de log são sensíveis: faz sentido sumirem ao fechar a aba, não ficarem no disco.
- *  - Zero custo de servidor; resolve o "saí da tela e perdi tudo" ao navegar entre rotas.
- *  - Histórico permanente (reabrir análises antigas) é outra feature (Supabase), à parte.
- *
- * O log BRUTO nunca é salvo — só o resultado agregado. Para caber no limite (~5 MB) do
- * sessionStorage, os stack traces dos erros retidos são truncados ao persistir (a busca por
- * mensagem continua funcionando; o stack trace completo se perde ao recarregar a página).
+ * - IndexedDB guarda a análise inteira, sem truncar stack traces (o sessionStorage limita a ~5 MB,
+ *   e a análise de um log de 14 GB tem ~70 MB). Fica até o "Limpar análise".
+ * - Cada análise guarda o id do usuário que a fez: outra conta no mesmo navegador não a vê (é
+ *   descartada ao abrir a tela).
+ * - O sessionStorage guarda só os padrões de erro mais frequentes, lidos de forma síncrona pela
+ *   busca Ctrl+K.
  */
-
 export type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[] };
 
-type PersistedState = {
-  version: 1;
+export type StoredAnalysis = {
   logResult: AnalysisResult | null;
   configs: ConfigAnalyzed[];
+  /** Acesso ao arquivo analisado (Chrome/Edge), para reabri-lo sem procurar de novo. */
+  fileHandle?: FileSystemFileHandle | null;
 };
 
-const KEY = "fluig.support.analysis.v1";
-const MAX_DETAIL_CHARS = 400; // trunca stack trace ao persistir para não estourar o storage
+type Record_ = StoredAnalysis & { version: 2; ownerId: string; savedAt: number };
 
-function shrink(result: AnalysisResult, maxDetail = MAX_DETAIL_CHARS): AnalysisResult {
-  return {
-    ...result,
-    keptErrorEvents: result.keptErrorEvents.map((e) =>
-      e.detail && e.detail.length > maxDetail
-        ? { ...e, detail: e.detail.slice(0, maxDetail) + "\n… (truncado ao salvar; recarregue o arquivo para o stack trace completo)" }
-        : e,
-    ),
-  };
+const DB_NAME = "hubble-analise";
+const STORE = "estado";
+const KEY = "atual";
+const LEGACY_KEY = "fluig.support.analysis.v1";
+const PALETTE_KEY = "fluig.support.groups.v1";
+const PALETTE_GROUPS = 40;
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 }
 
-/** Salva o estado atual. Silencioso em caso de falha (quota, modo privado). */
-export function saveAnalysis(logResult: AnalysisResult | null, configs: ConfigAnalyzed[]): void {
-  if (typeof window === "undefined") return;
-  // Nada a salvar: limpa para não reter lixo.
-  if (!logResult && configs.length === 0) {
-    clearAnalysis();
-    return;
+async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      const req = run(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
   }
-  // Tenta com stack traces de 400 caracteres; se estourar a cota, tenta com 120 e depois sem detalhe.
-  for (const maxDetail of [MAX_DETAIL_CHARS, 120, 0]) {
-    const state: PersistedState = {
-      version: 1,
-      logResult: logResult ? shrink(logResult, maxDetail) : null,
-      configs,
-    };
+}
+
+/** Padrões para a busca Ctrl+K (pequeno, síncrono). */
+function savePaletteGroups(groups: ErrorGroup[]) {
+  try {
+    if (groups.length === 0) sessionStorage.removeItem(PALETTE_KEY);
+    else sessionStorage.setItem(PALETTE_KEY, JSON.stringify(groups.slice(0, PALETTE_GROUPS)));
+  } catch {
+    /* sem storage: a paleta só não mostra os padrões */
+  }
+}
+
+export function loadPaletteGroups(): ErrorGroup[] {
+  if (typeof window === "undefined") return [];
+  try {
+    return JSON.parse(sessionStorage.getItem(PALETTE_KEY) ?? "[]") as ErrorGroup[];
+  } catch {
+    return [];
+  }
+}
+
+/** Salva o estado atual do usuário. Silencioso em caso de falha (cota, modo privado). */
+export async function saveAnalysis(ownerId: string, state: StoredAnalysis): Promise<void> {
+  if (typeof window === "undefined") return;
+  savePaletteGroups(state.logResult?.summary.errorGroups ?? []);
+  if (!state.logResult && state.configs.length === 0) return clearAnalysis();
+  const record: Record_ = { version: 2, ownerId, savedAt: Date.now(), ...state, fileHandle: state.fileHandle ?? null };
+  try {
+    await withStore("readwrite", (s) => s.put(record, KEY));
+  } catch {
+    // Handle não clonável neste navegador: salva sem ele.
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(state));
-      return;
+      await withStore("readwrite", (s) => s.put({ ...record, fileHandle: null }, KEY));
     } catch {
-      // quota excedida ou storage indisponível: tenta a próxima versão menor
+      /* sem IndexedDB: a análise vale só enquanto a tela estiver aberta */
     }
   }
 }
 
-/** Restaura o estado salvo nesta aba, ou null se não houver / estiver inválido. */
-export function loadAnalysis(): { logResult: AnalysisResult | null; configs: ConfigAnalyzed[] } | null {
+/** Análise salva por este usuário, ou null. A de outro usuário é apagada. */
+export async function loadAnalysis(ownerId: string): Promise<StoredAnalysis | null> {
   if (typeof window === "undefined") return null;
   try {
-    const raw = sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PersistedState;
-    if (parsed.version !== 1) return null;
-    return { logResult: parsed.logResult ?? null, configs: parsed.configs ?? [] };
+    sessionStorage.removeItem(LEGACY_KEY); // formato antigo (truncado); não é mais lido
+  } catch {
+    /* ignora */
+  }
+  try {
+    const record = (await withStore("readonly", (s) => s.get(KEY))) as Record_ | undefined;
+    if (!record || record.version !== 2) return null;
+    if (record.ownerId !== ownerId) {
+      await clearAnalysis();
+      return null;
+    }
+    savePaletteGroups(record.logResult?.summary.errorGroups ?? []);
+    return { logResult: record.logResult ?? null, configs: record.configs ?? [], fileHandle: record.fileHandle ?? null };
   } catch {
     return null;
   }
 }
 
-/** Remove o estado salvo (ex.: ao limpar a análise). */
-export function clearAnalysis(): void {
+/** Apaga a análise salva ("Limpar análise"). */
+export async function clearAnalysis(): Promise<void> {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(PALETTE_KEY);
+    sessionStorage.removeItem(LEGACY_KEY);
   } catch {
-    // ignora
+    /* ignora */
+  }
+  try {
+    await withStore("readwrite", (s) => s.delete(KEY));
+  } catch {
+    /* sem IndexedDB: nada salvo */
   }
 }

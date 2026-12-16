@@ -445,10 +445,18 @@ function finalizeFindings(findings: IssueFinding[]): IssueFinding[] {
  * cada evento com feed(); result() devolve os achados ordenados. Assim a detecção cobre
  * TODOS os erros do arquivo, não só os primeiros retidos para exibição.
  */
+type SlowStats = { maxSeconds: number; count: number; firstLine: number; totalSeconds: number; firstEpochMs: number; lastEpochMs: number };
+
+/** Estado do acumulador de um trecho do log, enviável entre processos (Web Worker). */
+export type IssuePartial = {
+  found: (Omit<IssueFinding, "issue"> & { id: string })[];
+  slow: [string, SlowStats][];
+};
+
 export function createIssueAccumulator() {
   const found = new Map<string, IssueFinding>();
   // Operações lentas (JSChronos), agregadas por nome: guardamos o maior tempo e a contagem.
-  const slow = new Map<string, { maxSeconds: number; count: number; firstLine: number; totalSeconds: number; firstEpochMs: number; lastEpochMs: number }>();
+  const slow = new Map<string, SlowStats>();
 
   function feedSlow(e: LogEvent) {
     if (!SLOW_HINT_RE.test(e.message)) return;
@@ -490,6 +498,40 @@ export function createIssueAccumulator() {
             lastEpochMs: e.epochMs,
             sample: detach(e.message.slice(0, 300)),
           });
+        }
+      }
+    },
+    /** Estado deste trecho do log (análise em paralelo). O problema vai só pelo id: o catálogo é o mesmo. */
+    partial(): IssuePartial {
+      return {
+        found: [...found.values()].map(({ issue, ...rest }) => ({ ...rest, id: issue.id })),
+        slow: [...slow.entries()],
+      };
+    },
+    /** Junta um trecho POSTERIOR a tudo o que já foi lido: primeira linha e amostra ficam do mais antigo. */
+    absorb(p: IssuePartial) {
+      for (const f of p.found) {
+        const hit = found.get(f.id);
+        if (hit) {
+          hit.count += f.count;
+          hit.firstEpochMs = Math.min(hit.firstEpochMs, f.firstEpochMs);
+          hit.lastEpochMs = Math.max(hit.lastEpochMs, f.lastEpochMs);
+        } else {
+          const issue = KNOWN_ISSUES.find((i) => i.id === f.id);
+          if (issue) found.set(f.id, { issue, count: f.count, firstLine: f.firstLine, firstEpochMs: f.firstEpochMs, lastEpochMs: f.lastEpochMs, sample: f.sample });
+        }
+      }
+      for (const [name, v] of p.slow) {
+        const hit = slow.get(name);
+        if (hit) {
+          hit.maxSeconds = Math.max(hit.maxSeconds, v.maxSeconds);
+          hit.count += v.count;
+          // Soma em outra ordem: pode diferir da leitura contínua só na última casa decimal (exibida arredondada).
+          hit.totalSeconds += v.totalSeconds;
+          hit.firstEpochMs = Math.min(hit.firstEpochMs, v.firstEpochMs);
+          hit.lastEpochMs = Math.max(hit.lastEpochMs, v.lastEpochMs);
+        } else {
+          slow.set(name, { ...v });
         }
       }
     },

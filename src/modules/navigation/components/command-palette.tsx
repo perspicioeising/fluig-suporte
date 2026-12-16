@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { BookOpen, Bug, CornerDownLeft, Moon, PanelLeft, Search, Sun, TextSearch, type LucideIcon } from "lucide-react";
-import { loadAnalysis } from "@/modules/support/persistence";
+import { loadPaletteGroups } from "@/modules/support/persistence";
 import { requestLogSearch } from "../log-search-bridge";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "../nav-items";
@@ -138,7 +138,7 @@ export function CommandPalette() {
   );
 
   function refreshLogGroups() {
-    const groups = loadAnalysis()?.logResult?.summary.errorGroups ?? [];
+    const groups = loadPaletteGroups();
     setLogGroups(
       groups.slice(0, 40).map((g) => ({
         signature: g.signature,

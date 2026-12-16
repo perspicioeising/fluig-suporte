@@ -18,6 +18,8 @@ export type LogEvent = {
   /** epoch ms (para ordenar e agrupar na timeline). */
   epochMs: number;
   level: LogLevel;
+  /** Nível como está no arquivo, quando não é um dos LOG_LEVELS (ex.: "SEVERE", tratado como ERROR). */
+  rawLevel?: string;
   category: string;
   thread: string;
   message: string;
@@ -33,9 +35,29 @@ export type LogEvent = {
 // linha. Com ".*", a linha inteira deixava de ser um evento e ia parar no detalhe do evento anterior.
 const HEAD = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s+([A-Z]+)\s+\[([^\]]*)\]\s+(?:\(([^)]*)\)\s+)?([\s\S]*)$/;
 
+/**
+ * Níveis do java.util.logging que aparecem no server.log (bibliotecas como PDFBox, CXF e JavaMail
+ * usam esse padrão). Antes caíam como INFO: um SEVERE não aparecia como erro, não formava padrão
+ * nem passava pela detecção de problemas conhecidos. O rótulo original fica em `rawLevel`.
+ */
+const LEVEL_ALIASES: Record<string, LogLevel> = {
+  SEVERE: "ERROR",
+  WARNING: "WARN",
+  CONFIG: "INFO",
+  FINE: "DEBUG",
+  FINER: "TRACE",
+  FINEST: "TRACE",
+};
+
 function toLevel(raw: string): LogLevel {
   const up = raw.toUpperCase();
-  return (LOG_LEVELS as readonly string[]).includes(up) ? (up as LogLevel) : "INFO";
+  if ((LOG_LEVELS as readonly string[]).includes(up)) return up as LogLevel;
+  return LEVEL_ALIASES[up] ?? "INFO";
+}
+
+/** Rótulo como está no arquivo, quando difere do nível usado na análise (ex.: SEVERE → ERROR). */
+function rawLevelOf(raw: string, level: LogLevel): { rawLevel?: string } {
+  return raw === level ? {} : { rawLevel: raw };
 }
 
 /** Converte os grupos de data em epoch ms (tratado como UTC: comparações relativas são o que importa). */
@@ -78,6 +100,18 @@ export function parseLog(text: string, startLine = 1): ParseResult {
  */
 const STDERR_CONTINUATION = /^\s*(?:at\s|Caused by:|\.\.\.\s*\d+\s+(?:more|common frames)|Suppressed:)/;
 
+/**
+ * A linha começa um evento novo, qualquer que seja a linha anterior? Vale para todo cabeçalho, menos
+ * o de uma linha de stack trace do [stderr] (que pode ser juntada ao erro anterior da mesma thread).
+ * Nessas fronteiras a análise em paralelo divide o arquivo: o parser começa do zero ali, como na
+ * leitura contínua.
+ */
+export function isEventBoundary(line: string): boolean {
+  const m = HEAD.exec(line);
+  if (!m) return false;
+  return !((m[9] ?? "") === "stderr" && STDERR_CONTINUATION.test(m[11] ?? ""));
+}
+
 export class ChunkedLogParser {
   private buffer = "";
   private current: LogEvent | null = null;
@@ -115,10 +149,12 @@ export class ChunkedLogParser {
     if (m) {
       this.flush();
       this.sawFirstEvent = true;
+      const level = toLevel(m[8]);
       this.current = {
         timestamp: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
         epochMs: epochOf(m[1], m[2], m[3], m[4], m[5], m[6], m[7]),
-        level: toLevel(m[8]),
+        level,
+        ...rawLevelOf(m[8], level),
         category: m[9] ?? "",
         thread: m[10] ?? "",
         message: m[11] ?? "",

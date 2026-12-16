@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ClipboardList, Copy, Layers, List, Rows3, Search, SearchX, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Layers, List, Rows3, Search, SearchX, X } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { signatureOf, type TimelineBucket } from "../../log-analysis";
 import type { LogEvent, LogLevel } from "../../log-parser";
 import type { AnalysisResult } from "../../stream-reader";
 import { formatLogTime } from "../../format";
-import { readLineRange, type LineContext } from "../../context-reader";
+import { readEventAt, readLineRange, type LineContext } from "../../context-reader";
+import type { LineIndex } from "../../line-index";
 import { LEVEL_STYLE } from "./log-styles";
 
 /** Pedido de foco vindo de fora (ex.: citação da IA): abre o evento da linha indicada. */
@@ -40,6 +41,10 @@ const ROW_H = 46;
 const LIST_H = 468;
 const MAX_FACETS = 8;
 const MAX_OCCURRENCES = 60;
+/** Ocorrências lidas do arquivo mantidas em memória durante a navegação. */
+const MAX_LOADED = 300;
+/** Linhas por página na lista de todas as ocorrências. */
+const OCCURRENCES_PAGE = 100;
 
 const LEVEL_RANK: Record<LogLevel, number> = { FATAL: 0, ERROR: 1, WARN: 2, INFO: 3, DEBUG: 4, TRACE: 5 };
 
@@ -168,7 +173,7 @@ function VolumeHistogram({
 /** Texto pronto para colar em um ticket: identificação, mensagem, stack trace (limitado) e contexto. */
 function buildTicketText(event: LogEvent, row: Row, fileName: string, context: LineContext | null): string {
   const L: string[] = [];
-  L.push(`**${event.level}** em \`${event.category || "—"}\` (linha ${event.line} de ${fileName})`);
+  L.push(`**${event.rawLevel ?? event.level}** em \`${event.category || "—"}\` (linha ${event.line} de ${fileName})`);
   L.push(`Horário: ${event.timestamp}${row.count > 1 ? ` · ${row.count.toLocaleString("pt-BR")} ocorrências deste padrão` : ""}`);
   L.push("", event.message);
   if (event.detail) {
@@ -189,6 +194,10 @@ function DetailPanel({
   event,
   file,
   fileName,
+  lineIndex,
+  allLines,
+  loadingLine,
+  loadError,
   onPick,
   onClose,
   onFilterCategory,
@@ -197,6 +206,11 @@ function DetailPanel({
   event: LogEvent;
   file: File | null;
   fileName: string;
+  lineIndex: LineIndex | null;
+  /** Linhas de todas as ocorrências deste padrão no arquivo (null em análises antigas). */
+  allLines: number[] | null;
+  loadingLine: number | null;
+  loadError: string | null;
   onPick: (line: number) => void;
   onClose: () => void;
   onFilterCategory: (c: string) => void;
@@ -208,7 +222,7 @@ function DetailPanel({
   async function copy(kind: "raw" | "ticket") {
     const text =
       kind === "raw"
-        ? `${event.timestamp} ${event.level} [${event.category}] ${event.message}${event.detail ? `\n${event.detail}` : ""}`
+        ? `${event.timestamp} ${event.rawLevel ?? event.level} [${event.category}] ${event.message}${event.detail ? `\n${event.detail}` : ""}`
         : buildTicketText(event, row, fileName, context);
     try {
       await navigator.clipboard.writeText(text);
@@ -225,7 +239,7 @@ function DetailPanel({
     try {
       const extra = event.detail ? event.detail.split("\n").length : 0;
       const from = Math.max(1, event.line - CONTEXT_BEFORE);
-      setContext(await readLineRange(file, from, event.line + extra + CONTEXT_AFTER));
+      setContext(await readLineRange(file, from, event.line + extra + CONTEXT_AFTER, undefined, lineIndex));
       setCtxState("idle");
     } catch {
       setCtxState("error");
@@ -234,12 +248,23 @@ function DetailPanel({
   const eventEnd = event.line + (event.detail ? event.detail.split("\n").length : 0);
 
   const others = row.events.slice(0, MAX_OCCURRENCES);
+  // Posição desta ocorrência entre todas do padrão, e a página da lista que a contém.
+  const pos = allLines ? indexOfLine(allLines, event.line) : -1;
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(pos / OCCURRENCES_PAGE)));
+  const pages = allLines ? Math.ceil(allLines.length / OCCURRENCES_PAGE) : 0;
+  const pageLines = allLines ? allLines.slice(page * OCCURRENCES_PAGE, (page + 1) * OCCURRENCES_PAGE) : [];
+  const retainedLines = new Set(row.events.map((e) => e.line));
 
   return (
     <aside aria-label="Detalhe do evento" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-2/60 p-3 animate-slide-in-right">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className={cn("font-mono font-semibold", LEVEL_STYLE[event.level])}>{event.level}</span>
+          <span
+            className={cn("font-mono font-semibold", LEVEL_STYLE[event.level])}
+            title={event.rawLevel ? `No arquivo: ${event.rawLevel} (tratado como ${event.level})` : undefined}
+          >
+            {event.rawLevel ?? event.level}
+          </span>
           <span className="text-muted">{formatLogTime(event.epochMs)}</span>
           <span className="text-muted">· linha {event.line}</span>
         </div>
@@ -329,8 +354,80 @@ function DetailPanel({
       </div>
 
       {ctxState === "error" && <p className="text-xs text-danger">Não foi possível ler o arquivo. Selecione-o novamente.</p>}
-      {!file && !context && <p className="text-[11px] text-muted">Para ver as linhas ao redor, selecione o arquivo novamente (a análise foi restaurada sem ele).</p>}
-      {others.length > 1 && (
+      {!file && !context && (
+        <p className="text-[11px] text-muted">
+          Para ver as linhas ao redor{allLines && allLines.length > 1 ? " e abrir qualquer ocorrência" : ""}, selecione o arquivo novamente (a análise foi restaurada sem ele).
+        </p>
+      )}
+      {loadError && <p role="alert" className="text-xs text-danger">{loadError}</p>}
+
+      {/* Todas as ocorrências do padrão (não só a amostra retida): lidas do arquivo ao abrir. */}
+      {allLines && allLines.length > 1 && pos >= 0 && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted">
+              Ocorrência <span className="tabular-nums text-foreground">{(pos + 1).toLocaleString("pt-BR")}</span> de{" "}
+              <span className="tabular-nums">{allLines.length.toLocaleString("pt-BR")}</span>
+            </p>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => onPick(allLines[pos - 1])}
+                disabled={pos === 0 || loadingLine !== null || (!file && !retainedLines.has(allLines[pos - 1]))}
+                className="inline-flex h-7 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs hover:bg-border/70 disabled:pointer-events-none disabled:opacity-40"
+              >
+                <ChevronLeft className="size-3.5" aria-hidden />
+                Anterior
+              </button>
+              <button
+                type="button"
+                onClick={() => onPick(allLines[pos + 1])}
+                disabled={pos === allLines.length - 1 || loadingLine !== null || (!file && !retainedLines.has(allLines[pos + 1]))}
+                className="inline-flex h-7 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs hover:bg-border/70 disabled:pointer-events-none disabled:opacity-40"
+              >
+                Próxima
+                <ChevronRight className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          </div>
+          <ul className="max-h-40 space-y-0.5 overflow-auto text-xs" aria-label="Todas as ocorrências deste padrão">
+            {pageLines.map((l) => {
+              const available = !!file || retainedLines.has(l);
+              return (
+                <li key={l}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(l)}
+                    disabled={!available || loadingLine !== null}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded px-2 py-1 text-left transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-50",
+                      l === event.line && "bg-surface font-medium",
+                    )}
+                  >
+                    <span className="tabular-nums text-muted">linha {l.toLocaleString("pt-BR")}</span>
+                    {loadingLine === l && <span className="text-muted">lendo…</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {pages > 1 && (
+            <div className="flex items-center justify-between text-xs text-muted">
+              <button type="button" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="hover:text-foreground disabled:opacity-40">
+                ← {OCCURRENCES_PAGE} anteriores
+              </button>
+              <span className="tabular-nums">
+                página {page + 1} de {pages.toLocaleString("pt-BR")}
+              </span>
+              <button type="button" onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1} className="hover:text-foreground disabled:opacity-40">
+                próximas {OCCURRENCES_PAGE} →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!allLines && others.length > 1 && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted">Outras ocorrências retidas ({row.events.length})</p>
           <ul className="max-h-32 space-y-0.5 overflow-auto text-xs">
@@ -386,6 +483,11 @@ export function EventsExplorer({
   const [range, setRange] = useState<Range>(null);
   const [grouped, setGrouped] = useState(true);
   const [sel, setSel] = useState<{ key: string; line: number } | null>(null);
+  // Ocorrências fora da amostra retida, lidas do arquivo sob demanda (linha -> evento).
+  const [loaded, setLoaded] = useState<Map<number, LogEvent>>(() => new Map());
+  const [loadingLine, setLoadingLine] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const lineIndex = file && file.size === result.fileSize ? (result.lineIndex ?? null) : null;
   const [scrollTop, setScrollTop] = useState(0);
   const [scrollTo, setScrollTo] = useState<{ index: number; nonce: number } | null>(null);
   const [seenNonce, setSeenNonce] = useState(0);
@@ -553,8 +655,40 @@ export function EventsExplorer({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const selectedRow = sel ? (rows.find((r) => r.key === sel.key) ?? rowFromLine(sel.line, byLine)) : null;
-  const selectedEvent = sel ? byLine.get(sel.line) : undefined;
+  const selectedEvent = sel ? (byLine.get(sel.line) ?? loaded.get(sel.line)) : undefined;
+  const selectedRow = sel
+    ? (rows.find((r) => r.key === sel.key) ?? rowFromLine(sel.line, byLine) ?? (selectedEvent ? toRow(selectedEvent) : null))
+    : null;
+
+  /** Abre a ocorrência da linha: da amostra retida, ou lida do arquivo pelo índice. */
+  async function openOccurrence(key: string, line: number) {
+    setLoadError(null);
+    if (byLine.has(line) || loaded.has(line)) {
+      setSel({ key, line });
+      return;
+    }
+    if (!file) return;
+    setLoadingLine(line);
+    try {
+      const event = await readEventAt(file, line, lineIndex);
+      if (!event) {
+        setLoadError(`A linha ${line.toLocaleString("pt-BR")} não começa um evento: o arquivo aberto parece diferente do analisado.`);
+        return;
+      }
+      setLoaded((prev) => {
+        const next = new Map(prev);
+        // Teto simples para não acumular sem limite numa navegação longa.
+        if (next.size >= MAX_LOADED) next.delete(next.keys().next().value as number);
+        next.set(line, event);
+        return next;
+      });
+      setSel({ key, line });
+    } catch {
+      setLoadError("Não foi possível ler o arquivo. Selecione-o novamente.");
+    } finally {
+      setLoadingLine(null);
+    }
+  }
 
   function move(delta: number) {
     if (rows.length === 0) return;
@@ -772,7 +906,12 @@ export function EventsExplorer({
             event={selectedEvent}
             file={file}
             fileName={result.fileName}
-            onPick={(line) => sel && setSel({ key: sel.key, line })}
+            // O índice só vale para o mesmo arquivo: outro arquivo com o mesmo nome teria outras posições.
+            lineIndex={lineIndex}
+            allLines={result.occurrences?.[signatureOf(selectedEvent)] ?? null}
+            loadingLine={loadingLine}
+            loadError={loadError}
+            onPick={(line) => sel && void openOccurrence(sel.key, line)}
             onClose={() => setSel(null)}
             onFilterCategory={(c) => setCategory(c)}
           />
@@ -785,6 +924,22 @@ export function EventsExplorer({
 /** Reconstrói uma linha mínima quando o evento aberto saiu da lista por causa de um filtro novo. */
 function rowFromLine(line: number, byLine: Map<number, LogEvent>): Row | null {
   const e = byLine.get(line);
-  if (!e) return null;
+  return e ? toRow(e) : null;
+}
+
+function toRow(e: LogEvent): Row {
   return { key: `l${e.line}`, level: e.level, epochMs: e.epochMs, line: e.line, category: e.category, message: e.message, count: 1, events: [e] };
+}
+
+/** Posição da linha na lista ordenada (busca binária); -1 se não estiver. */
+function indexOfLine(lines: number[], line: number): number {
+  let lo = 0;
+  let hi = lines.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid] === line) return mid;
+    if (lines[mid] < line) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
 }

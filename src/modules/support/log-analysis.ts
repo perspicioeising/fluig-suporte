@@ -155,9 +155,46 @@ const CAUSE_WINDOW_MS = 10 * 60_000;
 const isWarnOrWorse = (level: LogLevel) => level === "ERROR" || level === "FATAL" || level === "WARN";
 
 /**
- * Detecção de reinícios em fluxo: recebe os eventos na ordem do arquivo, um a um, e guarda só
- * números (marcos de tempo e os erros que podem explicar uma falha de subida). Usada na leitura
- * de arquivos de qualquer tamanho e, sobre uma lista, por analyzeAvailability.
+ * O que um evento significa para a disponibilidade. Só eventos com algum sinal viram marco; os
+ * demais não mudam o estado da detecção. Por isso a análise em paralelo pode extrair os marcos de
+ * cada pedaço do arquivo e processá-los depois, em ordem, com o mesmo resultado da leitura contínua.
+ */
+export type AvailabilityMarker = {
+  epochMs: number;
+  line: number;
+  oom: boolean;
+  fatal: boolean;
+  shutdown: boolean;
+  cause: Restart["startupFailureCause"];
+  up: Restart["via"] | null;
+};
+
+export function availabilityMarker(e: LogEvent): AvailabilityMarker | null {
+  const oom = OOM_RE.test(e.message);
+  const fatal = e.level === "FATAL";
+  const shutdown = SHUTDOWN_RE.test(e.message);
+  let cause: Restart["startupFailureCause"] = null;
+  if (isWarnOrWorse(e.level)) {
+    const hay = e.detail ? `${e.message}\n${e.detail}` : e.message;
+    for (const c of STARTUP_CAUSE_RES) {
+      if (c.re.test(hay)) {
+        cause = c.cause;
+        break;
+      }
+    }
+  }
+  const up: AvailabilityMarker["up"] = UP_AND_RUNNING_RE.test(e.message)
+    ? "fluig-bootstrap"
+    : WILDFLY_STARTED_RE.test(e.message)
+      ? "wildfly-started"
+      : null;
+  if (!oom && !fatal && !shutdown && !cause && !up) return null;
+  return { epochMs: e.epochMs, line: e.line, oom, fatal, shutdown, cause, up };
+}
+
+/**
+ * Detecção de reinícios em fluxo: recebe os eventos (ou os marcos) na ordem do arquivo e guarda só
+ * números. Usada na leitura de arquivos de qualquer tamanho e, sobre uma lista, por analyzeAvailability.
  */
 export function createAvailabilityTracker() {
   // Momentos-chave em ordem cronológica.
@@ -173,59 +210,57 @@ export function createAvailabilityTracker() {
   const causeEpochs: number[] = [];
   const causes: NonNullable<Restart["startupFailureCause"]>[] = [];
 
+  function feedMarker(e: AvailabilityMarker) {
+    // sinais de crash que podem explicar um reinício logo em seguida
+    if (e.oom) lastOomMs = e.epochMs;
+    if (e.fatal) lastFatalMs = e.epochMs;
+    if (e.shutdown) {
+      lastShutdownMs = e.epochMs;
+      lastShutdownIdx = restarts.length;
+    }
+    if (e.cause) {
+      causeEpochs.push(e.epochMs);
+      causes.push(e.cause);
+    }
+
+    // Conta reinícios pelo marco de CONCLUSÃO da subida ("up and running" / WildFly started):
+    // é quando o serviço volta a atender. O BootStrap/starting só marca o começo e aparece em
+    // todo boot (inclusive o primeiro, normal), então não é usado como gatilho de reinício.
+    if (!e.up) return;
+
+    // Agrupa marcos próximos do MESMO ciclo (ex.: "started in" seguido de "up and running") num reinício só.
+    if (lastRestartMs !== null && e.epochMs - lastRestartMs < 2 * 60_000) return;
+
+    const crashSignal: Restart["precededByCrashSignal"] =
+      lastOomMs !== null && e.epochMs - lastOomMs < 5 * 60_000
+        ? "oom"
+        : lastFatalMs !== null && e.epochMs - lastFatalMs < 5 * 60_000
+          ? "fatal"
+          : null;
+
+    const precededByShutdown = lastShutdownMs !== null && e.epochMs - lastShutdownMs < 10 * 60_000;
+    const downtimeMs = precededByShutdown && lastShutdownMs !== null ? e.epochMs - lastShutdownMs : null;
+
+    restarts.push({
+      epochMs: e.epochMs,
+      line: e.line,
+      via: e.up,
+      precededByShutdown,
+      precededByCrashSignal: crashSignal,
+      downtimeMs,
+      startupFailureCause: null, // preenchido em result()
+    });
+    lastRestartMs = e.epochMs;
+    // consome o shutdown já associado
+    if (lastShutdownIdx >= 0) lastShutdownMs = null;
+  }
+
   return {
     feed(e: LogEvent) {
-      // sinais de crash que podem explicar um reinício logo em seguida
-      if (OOM_RE.test(e.message)) lastOomMs = e.epochMs;
-      if (e.level === "FATAL") lastFatalMs = e.epochMs;
-      if (SHUTDOWN_RE.test(e.message)) {
-        lastShutdownMs = e.epochMs;
-        lastShutdownIdx = restarts.length;
-      }
-
-      if (isWarnOrWorse(e.level)) {
-        const hay = e.detail ? `${e.message}\n${e.detail}` : e.message;
-        for (const { cause, re } of STARTUP_CAUSE_RES) {
-          if (re.test(hay)) {
-            causeEpochs.push(e.epochMs);
-            causes.push(cause!);
-            break;
-          }
-        }
-      }
-
-      // Conta reinícios pelo marco de CONCLUSÃO da subida ("up and running" / WildFly started):
-      // é quando o serviço volta a atender. O BootStrap/starting só marca o começo e aparece em
-      // todo boot (inclusive o primeiro, normal), então não é usado como gatilho de reinício.
-      const fluigUp = UP_AND_RUNNING_RE.test(e.message);
-      if (!fluigUp && !WILDFLY_STARTED_RE.test(e.message)) return;
-
-      // Agrupa marcos próximos do MESMO ciclo (ex.: "started in" seguido de "up and running") num reinício só.
-      if (lastRestartMs !== null && e.epochMs - lastRestartMs < 2 * 60_000) return;
-
-      const crashSignal: Restart["precededByCrashSignal"] =
-        lastOomMs !== null && e.epochMs - lastOomMs < 5 * 60_000
-          ? "oom"
-          : lastFatalMs !== null && e.epochMs - lastFatalMs < 5 * 60_000
-            ? "fatal"
-            : null;
-
-      const precededByShutdown = lastShutdownMs !== null && e.epochMs - lastShutdownMs < 10 * 60_000;
-      const downtimeMs = precededByShutdown && lastShutdownMs !== null ? e.epochMs - lastShutdownMs : null;
-
-      restarts.push({
-        epochMs: e.epochMs,
-        line: e.line,
-        via: fluigUp ? "fluig-bootstrap" : "wildfly-started",
-        precededByShutdown,
-        precededByCrashSignal: crashSignal,
-        downtimeMs,
-        startupFailureCause: null, // preenchido em result()
-      });
-      lastRestartMs = e.epochMs;
-      // consome o shutdown já associado
-      if (lastShutdownIdx >= 0) lastShutdownMs = null;
+      const marker = availabilityMarker(e);
+      if (marker) feedMarker(marker);
     },
+    feedMarker,
 
     result(): AvailabilityAnalysis {
       // Causa de falha na subida: o primeiro erro conhecido (na ordem do arquivo) dentro de 10 min
@@ -298,11 +333,30 @@ function regroup<T>(map: Map<number, T>, bucketMs: number, merge: (into: T, from
   return out;
 }
 
+/** Estado de um trecho do log, enviável entre processos (Web Worker) e combinável com absorb(). */
+export type LogPartial = {
+  total: number;
+  counts: Record<LogLevel, number>;
+  first: number | null;
+  last: number | null;
+  bucketMs: number;
+  timeline: [number, number, number, number][];
+  /** Padrões na ordem da primeira ocorrência (a ordem desempata a classificação). */
+  groups: ErrorGroup[];
+  perGroup: [string, [number, number][]][];
+  occurrences: [string, number[]][];
+  env: [string, string][];
+  markers: AvailabilityMarker[];
+};
+
 /**
  * Resumo do log em fluxo: alimente cada evento com feed() na ordem do arquivo e chame result() no
  * fim. A memória depende do número de padrões de erro e de janelas da timeline, não do tamanho do
  * arquivo: um log de 14 GB usa praticamente o mesmo que um de 200 MB. Os textos guardados são
  * copiados (detach) para não prender na memória o bloco do arquivo de onde vieram.
+ *
+ * Na análise em paralelo, cada pedaço do arquivo tem o seu agregador; partial() exporta o estado e
+ * absorb() junta os pedaços NA ORDEM DO ARQUIVO, chegando ao mesmo resultado da leitura contínua.
  */
 export function createLogAggregator() {
   const counts = Object.fromEntries(LOG_LEVELS.map((l) => [l, 0])) as Record<LogLevel, number>;
@@ -311,11 +365,40 @@ export function createLogAggregator() {
   let last: number | null = null;
   const groups = new Map<string, ErrorGroup>();
   const env = new Map<string, string>();
-  const availability = createAvailabilityTracker();
+  // Marcos de disponibilidade na ordem do arquivo (processados em result()).
+  const markers: AvailabilityMarker[] = [];
+  // Linha de cada ocorrência de cada padrão (todas, não uma amostra): ~4 bytes por erro/aviso.
+  const occurrences = new Map<string, number[]>();
   // Contagens na janela mais fina compatível com o período lido até agora.
   let bucketMs = BUCKET_STEPS[0];
   let timeline = new Map<number, BucketCounts>();
   const perGroup = new Map<string, Map<number, number>>();
+
+  function addTimeline(start: number, t: number, errors: number, warns: number) {
+    let b = timeline.get(start);
+    if (!b) {
+      b = { total: 0, errors: 0, warns: 0 };
+      timeline.set(start, b);
+    }
+    b.total += t;
+    b.errors += errors;
+    b.warns += warns;
+  }
+
+  function addPerGroup(sig: string, start: number, n: number) {
+    let per = perGroup.get(sig);
+    if (!per) {
+      per = new Map();
+      perGroup.set(sig, per);
+    }
+    per.set(start, (per.get(start) ?? 0) + n);
+  }
+
+  /** Garante a janela da timeline para o período lido até agora (e no mínimo `atLeast`). */
+  function ensureBucket(atLeast: number) {
+    const wanted = Math.max(atLeast, first !== null && last !== null ? chooseBucket(last - first) : BUCKET_STEPS[0]);
+    if (wanted > bucketMs) widenGroupBuckets(wanted);
+  }
 
   return {
     feed(e: LogEvent) {
@@ -323,18 +406,10 @@ export function createLogAggregator() {
       counts[e.level]++;
       if (first === null || e.epochMs < first) first = e.epochMs;
       if (last === null || e.epochMs > last) last = e.epochMs;
-      const wanted = chooseBucket(last - first);
-      if (wanted > bucketMs) widenGroupBuckets(wanted);
+      ensureBucket(bucketMs);
 
       const start = Math.floor(e.epochMs / bucketMs) * bucketMs;
-      let b = timeline.get(start);
-      if (!b) {
-        b = { total: 0, errors: 0, warns: 0 };
-        timeline.set(start, b);
-      }
-      b.total++;
-      if (e.level === "ERROR" || e.level === "FATAL") b.errors++;
-      else if (e.level === "WARN") b.warns++;
+      addTimeline(start, 1, e.level === "ERROR" || e.level === "FATAL" ? 1 : 0, e.level === "WARN" ? 1 : 0);
 
       if (isWarnOrWorse(e.level)) {
         const sig = signatureOf(e);
@@ -358,12 +433,13 @@ export function createLogAggregator() {
           };
           groups.set(group.signature, group);
         }
-        let per = perGroup.get(group.signature);
-        if (!per) {
-          per = new Map();
-          perGroup.set(group.signature, per);
+        let lines = occurrences.get(group.signature);
+        if (!lines) {
+          lines = [];
+          occurrences.set(group.signature, lines);
         }
-        per.set(start, (per.get(start) ?? 0) + 1);
+        lines.push(e.line);
+        addPerGroup(group.signature, start, 1);
       }
 
       if (e.category.includes("BootStrap")) {
@@ -375,7 +451,58 @@ export function createLogAggregator() {
         }
       }
 
-      availability.feed(e);
+      const marker = availabilityMarker(e);
+      if (marker) markers.push(marker);
+    },
+
+    /** Estado deste trecho, para juntar com outros (análise em paralelo). */
+    partial(): LogPartial {
+      return {
+        total,
+        counts: { ...counts },
+        first,
+        last,
+        bucketMs,
+        timeline: [...timeline].map(([s, c]) => [s, c.total, c.errors, c.warns]),
+        groups: [...groups.values()],
+        perGroup: [...perGroup].map(([sig, m]) => [sig, [...m]]),
+        occurrences: [...occurrences],
+        env: [...env],
+        markers,
+      };
+    },
+
+    /** Junta um trecho POSTERIOR a tudo o que já foi lido (os trechos entram na ordem do arquivo). */
+    absorb(p: LogPartial) {
+      total += p.total;
+      for (const l of LOG_LEVELS) counts[l] += p.counts[l];
+      if (p.first !== null && (first === null || p.first < first)) first = p.first;
+      if (p.last !== null && (last === null || p.last > last)) last = p.last;
+      ensureBucket(p.bucketMs);
+      for (const [s, t, er, w] of p.timeline) addTimeline(Math.floor(s / bucketMs) * bucketMs, t, er, w);
+      for (const g of p.groups) {
+        const existing = groups.get(g.signature);
+        if (existing) {
+          existing.count += g.count;
+          existing.firstEpochMs = Math.min(existing.firstEpochMs, g.firstEpochMs);
+          existing.lastEpochMs = Math.max(existing.lastEpochMs, g.lastEpochMs);
+        } else {
+          groups.set(g.signature, { ...g });
+        }
+      }
+      for (const [sig, entries] of p.perGroup) for (const [s, n] of entries) addPerGroup(sig, Math.floor(s / bucketMs) * bucketMs, n);
+      for (const [sig, lines] of p.occurrences) {
+        const list = occurrences.get(sig);
+        if (!list) occurrences.set(sig, lines.slice());
+        else for (const l of lines) list.push(l);
+      }
+      for (const [k, v] of p.env) if (!env.has(k)) env.set(k, v);
+      for (const m of p.markers) markers.push(m);
+    },
+
+    /** Linhas de todas as ocorrências de cada padrão (assinatura -> linhas em ordem crescente). */
+    occurrences(): Record<string, number[]> {
+      return Object.fromEntries(occurrences);
     },
 
     result(): LogSummary {
@@ -406,9 +533,12 @@ export function createLogAggregator() {
         }
       }
 
+      const availability = createAvailabilityTracker();
+      for (const m of markers) availability.feedMarker(m);
+
       return {
         totalEvents: total,
-        counts,
+        counts: { ...counts },
         firstEpochMs: first,
         lastEpochMs: last,
         environment: ENV_KEYS.filter(([key]) => env.has(key)).map(([key, label]) => ({ key, label, value: env.get(key)! })),
