@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Activity, CloudDownload, FolderOpen, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { analyzeLogFileParallel, PARALLEL_MIN_BYTES } from "../parallel-analysis";
 import { fetchLogCitations } from "../log-citations-client";
+import { removeStoredLogs, storeDownloadedLog } from "../log-file-store";
 import { createWorkerRunner } from "../worker-runner";
 import { formatBytes } from "../format";
 import { LogResults, type SearchRequest } from "./log-results";
@@ -94,6 +95,28 @@ export function LogAnalyzer({
   const [download, setDownload] = useState<DownloadProgress | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Análise restaurada com acesso já liberado ao arquivo (cópia do log baixado do ambiente, ou
+  // arquivo local quando o navegador manteve a permissão): anexa sozinho, sem pedir nada ao usuário.
+  useEffect(() => {
+    if (!initialHandle || !initialResult) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const h = initialHandle as PermissionHandle;
+        if (h.queryPermission && (await h.queryPermission({ mode: "read" })) !== "granted") return;
+        const reopened = await initialHandle.getFile();
+        if (!alive || !isSameFile(reopened, initialResult)) return;
+        setFile(reopened);
+        onFile?.(reopened, initialHandle);
+      } catch {
+        /* cópia apagada pelo navegador ou arquivo movido: fica o botão para reabrir/selecionar */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [initialHandle, initialResult, onFile]);
+
   /**
    * Arquivo escolhido: se for o mesmo da análise na tela (nome, tamanho e data), só o anexa (para ver
    * contexto e abrir ocorrências) sem analisar de novo; senão, analisa.
@@ -141,11 +164,14 @@ export function LogAnalyzer({
       }
       accept(reopened, handle);
     } catch {
-      setError("Não foi possível reabrir o arquivo (movido ou apagado?). Selecione-o novamente.");
+      setError("Não foi possível reabrir o arquivo (movido ou apagado?). Selecione-o novamente ou baixe o log do ambiente de novo.");
     }
   }
 
-  async function run(file: File, fileHandle: FileSystemFileHandle | null = null) {
+  /** `stored`: o arquivo é a cópia local do log baixado (não apaga a cópia ao analisar). */
+  async function run(file: File, fileHandle: FileSystemFileHandle | null = null, stored = false) {
+    // Outro arquivo em análise: a cópia do log baixado antes deixa de servir.
+    if (!stored) void removeStoredLogs();
     setPhase("reading");
     setResult(null);
     setError(null);
@@ -221,8 +247,11 @@ export function LogAnalyzer({
       return;
     }
     abortRef.current = null;
+    // Cópia local: ao voltar à tela, o contexto das ocorrências continua disponível sem baixar de novo.
+    const saved = await storeDownloadedLog(file);
     setDownload(null);
-    await run(file);
+    if (saved) await run(saved.file, saved.handle, true);
+    else await run(file);
   }
 
   function pick(files: FileList | null) {

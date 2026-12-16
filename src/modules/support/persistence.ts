@@ -4,10 +4,12 @@ import type { AnalysisResult } from "./stream-reader";
 import type { ParsedConfig } from "./config-parser";
 import type { ConfigIssue } from "./config-validation";
 import type { ErrorGroup } from "./log-analysis";
+import { removeStoredLogs } from "./log-file-store";
 
 /**
- * Persistência da análise de suporte no navegador. O log BRUTO nunca é salvo nem enviado: só o
- * resultado agregado (e, no Chrome/Edge, a permissão para reabrir o arquivo local).
+ * Persistência da análise de suporte no navegador. O log BRUTO nunca é enviado. Aqui fica o
+ * resultado agregado e, no Chrome/Edge, a permissão para reabrir o arquivo local. O log baixado do
+ * ambiente tem uma cópia local à parte (log-file-store.ts), apagada junto com a análise.
  *
  * - IndexedDB guarda a análise inteira, sem truncar stack traces (o sessionStorage limita a ~5 MB,
  *   e a análise de um log de 14 GB tem ~70 MB). Fica até o "Limpar análise".
@@ -131,4 +133,6 @@ export async function clearAnalysis(): Promise<void> {
   } catch {
     /* sem IndexedDB: nada salvo */
   }
+  // Cópia local do log baixado do ambiente (log-file-store.ts) sai junto com a análise.
+  await removeStoredLogs();
 }
