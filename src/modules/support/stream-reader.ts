@@ -5,6 +5,7 @@ import { createLogAggregator, type LogSummary } from "./log-analysis";
 import { createRetainer } from "./retention";
 import { createIssueAccumulator, type IssueFinding, type SlowOperation } from "./known-issues";
 import { createLineIndexer, type LineIndex } from "./line-index";
+import { createInfoCitationMatcher, type CitedInfoGroup } from "./log-citations";
 
 export type AnalysisResult = {
   summary: LogSummary;
@@ -26,7 +27,15 @@ export type AnalysisResult = {
   occurrences?: Record<string, number[]>;
   /** True quando há padrões com mais ocorrências do que as retidas (o detalhe é uma amostra). */
   truncatedEvents: boolean;
+  /**
+   * Linhas INFO que repetem uma mensagem citada na documentação oficial (log-citations.ts).
+   * Ausente em análises antigas ou quando o índice de citações não pôde ser carregado.
+   */
+  citedInfo?: CitedInfoGroup[];
 };
+
+/** Opções da análise: `citationNorms` são as mensagens citadas na documentação (para as linhas INFO). */
+export type AnalysisOptions = { citationNorms?: string[] };
 
 export type Progress = { bytesRead: number; total: number };
 
@@ -45,8 +54,10 @@ export async function analyzeLogFile(
   file: File,
   onProgress?: (p: Progress) => void,
   signal?: AbortSignal,
+  options: AnalysisOptions = {},
 ): Promise<AnalysisResult> {
   const aggregator = createLogAggregator();
+  const cited = options.citationNorms?.length ? createInfoCitationMatcher(options.citationNorms) : null;
   const retainer = createRetainer();
   const issueAccumulator = createIssueAccumulator();
   const lineIndexer = createLineIndexer();
@@ -56,6 +67,8 @@ export async function analyzeLogFile(
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issueAccumulator.feed(e);
       retainer.feed(e);
+    } else if (cited && e.level === "INFO") {
+      cited.feed(e);
     }
   });
 
@@ -104,5 +117,6 @@ export async function analyzeLogFile(
     occurrences: aggregator.occurrences(),
     keptErrorEvents: retainer.events(),
     truncatedEvents: retainer.sampled(),
+    ...(cited ? { citedInfo: cited.result() } : {}),
   };
 }

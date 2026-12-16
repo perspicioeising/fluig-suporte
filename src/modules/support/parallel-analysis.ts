@@ -2,10 +2,11 @@ import { createIssueAccumulator } from "./known-issues";
 import type { LineIndex } from "./line-index";
 import { LINE_INDEX_STEP } from "./line-index";
 import { createLogAggregator } from "./log-analysis";
+import { createInfoCitationMatcher } from "./log-citations";
 import type { LogEvent } from "./log-parser";
 import { analyzeSegment, countNewlines, fetchEvents, findBoundary, type SegmentResult, type SegmentTask } from "./parallel-tasks";
 import { selectRetained } from "./retention";
-import { analyzeLogFile, type AnalysisResult, type Progress } from "./stream-reader";
+import { analyzeLogFile, type AnalysisOptions, type AnalysisResult, type Progress } from "./stream-reader";
 
 /** Quem executa as tarefas: um conjunto de Web Workers no navegador, ou direto (testes). */
 export type TaskRunner = {
@@ -77,11 +78,13 @@ export async function analyzeLogFileParallel(
   runner: TaskRunner,
   onProgress?: (p: Progress) => void,
   signal?: AbortSignal,
-  options: { minBytes?: number; segments?: number } = {},
+  options: { minBytes?: number; segments?: number } & AnalysisOptions = {},
 ): Promise<AnalysisResult> {
   const minBytes = options.minBytes ?? PARALLEL_MIN_BYTES;
-  if (runner.size < 2 && options.segments === undefined) return analyzeLogFile(file, onProgress, signal);
-  if (file.size < minBytes) return analyzeLogFile(file, onProgress, signal);
+  const analysisOptions: AnalysisOptions = { citationNorms: options.citationNorms };
+  if (runner.size < 2 && options.segments === undefined) return analyzeLogFile(file, onProgress, signal, analysisOptions);
+  if (file.size < minBytes) return analyzeLogFile(file, onProgress, signal, analysisOptions);
+  const citationNorms = options.citationNorms?.length ? options.citationNorms : undefined;
 
   const check = () => {
     if (signal?.aborted) throw new DOMException("Análise cancelada.", "AbortError");
@@ -98,7 +101,7 @@ export async function analyzeLogFileParallel(
   check();
   let line = 1;
   const tasks: SegmentTask[] = plan.map((s, i) => {
-    const task = { ...s, startLine: line, first: i === 0 };
+    const task: SegmentTask = { ...s, startLine: line, first: i === 0, ...(citationNorms ? { citationNorms } : {}) };
     if (i < counts.length) line += counts[i];
     return task;
   });
@@ -122,10 +125,12 @@ export async function analyzeLogFileParallel(
 
   const aggregator = createLogAggregator();
   const issues = createIssueAccumulator();
+  const cited = citationNorms ? createInfoCitationMatcher(citationNorms) : null;
   const offsets: number[] = [];
   for (const p of parts) {
     aggregator.absorb(p.agg);
     issues.absorb(p.issues);
+    if (cited && p.cited) cited.absorb(p.cited);
     offsets.push(...p.index);
   }
   const lineIndex: LineIndex = { step: LINE_INDEX_STEP, offsets };
@@ -152,5 +157,6 @@ export async function analyzeLogFileParallel(
     occurrences: aggregator.occurrences(),
     keptErrorEvents: fetched.flat(),
     truncatedEvents: retained.sampled,
+    ...(cited ? { citedInfo: cited.result() } : {}),
   };
 }

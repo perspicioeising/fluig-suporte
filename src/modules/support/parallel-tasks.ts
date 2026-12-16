@@ -7,6 +7,7 @@ import { readEventAt } from "./context-reader";
 import { createIssueAccumulator, type IssuePartial } from "./known-issues";
 import { createLineIndexer, type LineIndex } from "./line-index";
 import { createLogAggregator, signatureOf, type LogPartial } from "./log-analysis";
+import { createInfoCitationMatcher, type CitedInfoPartial } from "./log-citations";
 import { ChunkedLogParser, isEventBoundary, type LogEvent } from "./log-parser";
 import { createRetentionCandidates, type RetentionPartial } from "./retention";
 
@@ -17,6 +18,8 @@ export type SegmentTask = {
   startLine: number;
   /** Primeiro trecho do arquivo (só nele um BOM inicial é descartado, como na leitura contínua). */
   first: boolean;
+  /** Mensagens citadas na documentação oficial, para contar as linhas INFO iguais (opcional). */
+  citationNorms?: string[];
 };
 
 export type SegmentResult = {
@@ -25,6 +28,8 @@ export type SegmentResult = {
   retention: RetentionPartial;
   /** Posições do índice de linhas que caem neste trecho. */
   index: number[];
+  /** Linhas INFO que casaram com citações (só quando a tarefa trouxe citationNorms). */
+  cited?: CitedInfoPartial;
 };
 
 type OnBytes = (bytes: number) => void;
@@ -64,11 +69,14 @@ export async function analyzeSegment(file: File, task: SegmentTask, onBytes?: On
   const issues = createIssueAccumulator();
   const candidates = createRetentionCandidates();
   const indexer = createLineIndexer(undefined, task.start, task.startLine);
+  const cited = task.citationNorms?.length ? createInfoCitationMatcher(task.citationNorms) : null;
   const parser = new ChunkedLogParser(task.startLine, (e: LogEvent) => {
     aggregator.feed(e);
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issues.feed(e);
       candidates.feed(e, signatureOf(e));
+    } else if (cited && e.level === "INFO") {
+      cited.feed(e);
     }
   });
   const decoder = new TextDecoder("utf-8", { ignoreBOM: !task.first });
@@ -85,7 +93,13 @@ export async function analyzeSegment(file: File, task: SegmentTask, onBytes?: On
   );
   parser.push(decoder.decode());
   parser.finish();
-  return { agg: aggregator.partial(), issues: issues.partial(), retention: candidates.partial(), index: indexer.result().offsets };
+  return {
+    agg: aggregator.partial(),
+    issues: issues.partial(),
+    retention: candidates.partial(),
+    index: indexer.result().offsets,
+    ...(cited ? { cited: cited.partial() } : {}),
+  };
 }
 
 /** Lê do arquivo os eventos das linhas pedidas (a amostra escolhida), iguais aos da leitura contínua. */

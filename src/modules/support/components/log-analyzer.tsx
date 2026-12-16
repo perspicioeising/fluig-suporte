@@ -6,6 +6,7 @@ import { Activity, CloudDownload, FolderOpen, ListTree, LoaderCircle, ScrollText
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { analyzeLogFileParallel, PARALLEL_MIN_BYTES } from "../parallel-analysis";
+import { fetchLogCitations } from "../log-citations-client";
 import { createWorkerRunner } from "../worker-runner";
 import { formatBytes } from "../format";
 import { LogResults, type SearchRequest } from "./log-results";
@@ -164,15 +165,21 @@ export function LogAnalyzer({
     const runner = file.size >= PARALLEL_MIN_BYTES ? createWorkerRunner() : null;
     controller.signal.addEventListener("abort", () => runner?.close());
     try {
+      // Mensagens citadas na documentação oficial: contam as linhas INFO iguais durante a leitura.
+      // Sem o índice (falha ou demora), a análise segue normalmente, só sem essa contagem.
+      const citationNorms = (await fetchLogCitations()).filter((c) => c.infoOk).map((c) => c.norm);
+      const options = { citationNorms };
       let res: AnalysisResult;
       try {
-        res = runner ? await analyzeLogFileParallel(file, runner, onProgress, controller.signal) : await analyzeLogFile(file, onProgress, controller.signal);
+        res = runner
+          ? await analyzeLogFileParallel(file, runner, onProgress, controller.signal, options)
+          : await analyzeLogFile(file, onProgress, controller.signal, options);
       } catch (e) {
         if ((e as Error).name === "AbortError" || !runner) throw e;
         // Falha na divisão (ex.: navegador sem suporte a algum recurso): refaz na leitura contínua.
         runner.close();
         setProgress({ bytesRead: 0, total: file.size });
-        res = await analyzeLogFile(file, onProgress, controller.signal);
+        res = await analyzeLogFile(file, onProgress, controller.signal, options);
       } finally {
         runner?.close();
       }

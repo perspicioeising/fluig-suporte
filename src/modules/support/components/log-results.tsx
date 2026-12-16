@@ -12,6 +12,8 @@ import type { LogLevel } from "../log-parser";
 import { SLOW_SOLUTION_ID } from "../solutions-types";
 import { formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
+import { useLogCitations } from "../log-citations-client";
+import { CitedMessagesCard } from "./log/cited-messages-card";
 import { AvailabilityCard } from "./log/availability-card";
 import { CollapsibleGroup, ExpandAllToggle } from "@/components/ui/collapsible-panel";
 import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/events-explorer";
@@ -97,6 +99,7 @@ export function LogResults({
     issueIds: findings.map((f) => f.issue.id),
     hasSlow: result.slowOperations.length > 0,
   });
+  const citations = useLogCitations();
 
   const [tab, setTab] = useState<Tab>("geral");
   const [seenNonce, setSeenNonce] = useState(0);
@@ -168,6 +171,15 @@ export function LogResults({
           <CollapsibleGroup key={expand.nonce} open={expand.open}>
             <AvailabilityCard result={result} />
             <FindingsCard findings={findings} solutions={solutions} />
+            <CitedMessagesCard
+              groups={summary.errorGroups}
+              citedInfo={result.citedInfo}
+              citations={citations}
+              onOpen={(term, level) => {
+                setPreset((p) => ({ mode: level === "WARN" ? "avisos" : "erros", term, nonce: (p?.nonce ?? 0) + 1 }));
+                setTab("explorador");
+              }}
+            />
             <UnclassifiedCard
               groups={summary.errorGroups}
               onOpen={(term) => {
