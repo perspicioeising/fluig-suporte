@@ -23,6 +23,9 @@ const DIR = "documentos";
 const OUT = path.join(DIR, "tdn-varredura-console.js");
 
 const known = new Set();
+/** Títulos conhecidos: a lista alfabética do TDN não traz o pageId, então também comparamos pelo título. */
+const titles = new Set();
+const cleanTitle = (t) => t.replace(/\s*-\s*TOTVS Fluig\s*-\s*TDN\s*$/i, "").replace(/\s*\(introdução\)\s*$/i, "").trim();
 if (fs.existsSync(DIR)) {
   for (const f of fs.readdirSync(DIR)) {
     const byName = /\[(\d+)\]\.html$/i.exec(f);
@@ -31,6 +34,8 @@ if (fs.existsSync(DIR)) {
       const head = fs.readFileSync(path.join(DIR, f), "utf8").slice(0, 200_000);
       const id = /name="ajs-page-id" content="(\d+)"/.exec(head)?.[1];
       if (id) known.add(id);
+      const title = /<title>([^<]*)<\/title>/i.exec(head)?.[1];
+      if (title) titles.add(cleanTitle(title.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")));
     }
   }
 }
@@ -50,11 +55,12 @@ if (url && key) {
     if (!data || data.length < 1000) break;
   }
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("kb_documents").select("url").ilike("url", "%tdn.totvs.com%pageId=%").range(from, from + 999);
+    const { data, error } = await db.from("kb_documents").select("url,title").ilike("url", "%tdn.totvs.com%").range(from, from + 999);
     if (error) throw new Error(`Falha ao ler kb_documents: ${error.message}`);
     for (const d of data ?? []) {
       const m = /pageId=(\d+)/.exec(d.url);
       if (m) known.add(m[1]);
+      if (d.title) titles.add(cleanTitle(d.title));
     }
     if (!data || data.length < 1000) break;
   }
@@ -63,7 +69,9 @@ if (url && key) {
 }
 
 const template = fs.readFileSync(new URL("./tdn-varredura-console.template.js", import.meta.url), "utf8");
-const script = template.replace("/*__CONHECIDAS__*/[]", JSON.stringify([...known].sort()));
+const script = template
+  .replace("/*__CONHECIDAS__*/[]", JSON.stringify([...known].sort()))
+  .replace("/*__TITULOS__*/[]", JSON.stringify([...titles].filter(Boolean).sort()));
 fs.mkdirSync(DIR, { recursive: true });
 fs.writeFileSync(OUT, script);
-console.log(`${known.size} páginas conhecidas (${fromFiles} em ${DIR}/). Script gerado em ${OUT}.`);
+console.log(`${known.size} páginas conhecidas (${fromFiles} em ${DIR}/), ${titles.size} títulos. Script gerado em ${OUT}.`);

@@ -1,26 +1,54 @@
 /*
  * Varredura do TDN: páginas que ainda não estão na base do Hubble.
- * Gerado por scripts/tdn-varredura.mjs (não editar a lista de conhecidas à mão).
- * Cole no console do navegador numa aba aberta em https://tdn.totvs.com/display/public/fluig
+ * Gerado por scripts/tdn-varredura.mjs (não editar as listas de conhecidas à mão).
+ * Cole no console do navegador numa aba aberta na página inicial do espaço:
+ *   https://tdn.totvs.com/display/public/fluig
+ *
+ * Usa só páginas HTML que o navegador já abre (a API REST do TDN responde 403):
+ *   1. a árvore de páginas da barra lateral, a partir da página inicial (traz o pageId);
+ *   2. a lista alfabética do espaço (pega também páginas fora da árvore; compara pelo título).
  */
 (async () => {
   // ---------------------------------------------------------------- configuração
   /** "listar": só gera o CSV das páginas novas. "baixar": baixa o HTML das novas num .zip. */
   const MODO = "listar";
-  /** Espaços do TDN a varrer. */
-  const ESPACOS = ["fluig"];
-  /** No modo "baixar": só estes pageIds (vazio = todas as novas). Útil depois de revisar o CSV. */
-  const SOMENTE_IDS = [];
+  /** No modo "baixar": só estes pageIds ou títulos exatos (vazio = todas as novas). */
+  const SOMENTE = [];
   /** No modo "baixar": no máximo N páginas por execução (0 = sem limite). */
   const LIMITE = 0;
   /** Pausa entre requisições (ms): devagar de propósito, para não sobrecarregar o TDN. */
   const PAUSA_MS = 400;
+  /** Estratégias de listagem (desligue uma se ela falhar ou demorar). */
+  const USAR_ARVORE = true;
+  const USAR_LISTA_ALFABETICA = true;
 
   const CONHECIDAS = new Set(/*__CONHECIDAS__*/[]);
+  const norm = (t) =>
+    String(t ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const TITULOS = new Set(/*__TITULOS__*/[].map(norm));
 
   // ---------------------------------------------------------------- utilitários
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const log = (...a) => console.log("%c[varredura TDN]", "color:#00a2e8;font-weight:bold", ...a);
+  const parser = new DOMParser();
+
+  const space = document.querySelector('meta[name="ajs-space-key"]')?.content || "fluig";
+  const homeId = document.querySelector('meta[name="ajs-page-id"]')?.content;
+  if (!homeId) throw new Error("Abra uma página do TDN (ex.: https://tdn.totvs.com/display/public/fluig) antes de rodar o script.");
+
+  /** HTML de uma página do TDN; recusa desafio/erro em vez de tratar como conteúdo. */
+  async function getHtml(url) {
+    const res = await fetch(url, { credentials: "include" });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status} em ${url}`);
+    if (/cf-challenge|challenge-platform|Just a moment/i.test(text.slice(0, 5000))) throw new Error(`O TDN pediu verificação em ${url}`);
+    return text;
+  }
 
   function download(name, blob) {
     const a = document.createElement("a");
@@ -36,6 +64,7 @@
 
   const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const fileName = (title, id) => `${title.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 150)} [${id}].html`;
+  const absolute = (href) => new URL(href, location.origin).href;
 
   /** ZIP sem compressão (formato "stored"), suficiente para juntar os HTML num único download. */
   const CRC = (() => {
@@ -93,51 +122,116 @@
     return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
   }
 
-  // ---------------------------------------------------------------- 1. listar o espaço
-  async function listSpace(space) {
-    const pages = [];
-    // Avança pelo que de fato veio: o TDN pode devolver menos de 100 por chamada.
-    for (let start = 0; ; ) {
-      const res = await fetch(`/rest/api/content?spaceKey=${encodeURIComponent(space)}&type=page&status=current&limit=100&start=${start}&expand=ancestors`, {
-        credentials: "include",
-        headers: { Accept: "application/json" },
-      });
-      if (!res.ok) throw new Error(`A API do TDN respondeu ${res.status} ao listar o espaço ${space}. Recarregue a página do TDN e tente de novo.`);
-      const json = await res.json();
-      for (const p of json.results ?? []) {
-        pages.push({
-          id: String(p.id),
-          title: p.title,
-          url: `${location.origin}${p._links?.webui ?? `/pages/viewpage.action?pageId=${p.id}`}`,
-          path: (p.ancestors ?? []).map((a) => a.title).join(" > "),
-          space,
-        });
-      }
-      log(`${space}: ${pages.length} páginas listadas…`);
-      const got = (json.results ?? []).length;
-      if (!json._links?.next || got === 0) break;
-      start += got;
-      await sleep(PAUSA_MS);
+  // ---------------------------------------------------------------- páginas encontradas
+  /** Chave: pageId quando conhecido; senão o título normalizado. */
+  const found = new Map();
+  function add(page) {
+    const byTitle = [...found.values()].find((p) => norm(p.title) === norm(page.title));
+    const existing = (page.id && found.get(page.id)) || byTitle;
+    if (existing) {
+      existing.id ||= page.id;
+      existing.path ||= page.path;
+      existing.via = existing.via.includes(page.via) ? existing.via : `${existing.via}+${page.via}`;
+      if (page.id && !found.has(page.id)) found.set(page.id, existing);
+      return;
     }
-    return pages;
+    found.set(page.id || `t:${norm(page.title)}`, page);
   }
 
-  const all = [];
-  for (const space of ESPACOS) all.push(...(await listSpace(space)));
-  const novas = all.filter((p) => !CONHECIDAS.has(p.id));
-  log(`${all.length} páginas no TDN, ${CONHECIDAS.size} já conhecidas, ${novas.length} novas.`);
-  console.table(novas.slice(0, 50).map((p) => ({ id: p.id, titulo: p.title, caminho: p.path })));
+  // ---------------------------------------------------------------- 1. árvore de páginas
+  async function walkTree() {
+    let requests = 0;
+    const queue = [{ id: homeId, path: "" }];
+    const visited = new Set();
+    add({ id: homeId, title: document.title.replace(/\s*-\s*TOTVS Fluig\s*-\s*TDN\s*$/i, ""), url: location.href, path: "", via: "árvore" });
+    while (queue.length > 0) {
+      const { id, path } = queue.shift();
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const url = `/plugins/pagetree/naturalchildren.action?decorator=none&excerpt=false&sort=position&reverse=false&disableLinks=false&expandCurrent=false&hasRoot=false&pageId=${id}&treeId=0&startDepth=0&mobile=false`;
+      const doc = parser.parseFromString(await getHtml(url), "text/html");
+      requests++;
+      for (const span of doc.querySelectorAll('span[id^="childrenspan"]')) {
+        const childId = /^childrenspan(\d+)-/.exec(span.id)?.[1];
+        const a = span.querySelector("a[href]");
+        if (!childId || !a) continue;
+        const title = a.textContent.trim();
+        const parentTitle = found.get(id)?.title ?? "";
+        const childPath = [path, parentTitle].filter(Boolean).join(" > ");
+        add({ id: childId, title, url: absolute(a.getAttribute("href")), path: childPath, via: "árvore" });
+        // Só desce quando o nó tem filhos (o TDN mostra o botão de expandir).
+        if (doc.getElementById(`plusminus${childId}-0`)) queue.push({ id: childId, path: childPath });
+      }
+      if (requests % 20 === 0) log(`árvore: ${requests} consultas, ${found.size} páginas…`);
+      await sleep(PAUSA_MS);
+    }
+    log(`árvore: ${requests} consultas, ${found.size} páginas.`);
+  }
+
+  // ---------------------------------------------------------------- 2. lista alfabética
+  async function walkAlphabetical() {
+    const before = found.size;
+    const spaceLink = new RegExp(`/display/(?:public/)?${space}/[^?#]+`, "i");
+    const seenUrls = new Set();
+    let url = `/pages/listpages-alphaview.action?key=${encodeURIComponent(space)}`;
+    for (let page = 0; url && page < 1000; page++) {
+      const doc = parser.parseFromString(await getHtml(url), "text/html");
+      const scope = doc.querySelector("#content, #main-content, main") ?? doc.body;
+      let fresh = 0;
+      for (const a of scope.querySelectorAll("a[href]")) {
+        const href = a.getAttribute("href") ?? "";
+        if (a.closest("#breadcrumbs, .breadcrumbs, .pagination, .aui-nav-pagination, #navigation, nav")) continue;
+        const byId = /viewpage\.action\?pageId=(\d+)/.exec(href)?.[1];
+        if (!byId && !spaceLink.test(href)) continue;
+        const abs = absolute(href);
+        if (seenUrls.has(abs)) continue;
+        seenUrls.add(abs);
+        const title = a.textContent.trim();
+        if (!title) continue;
+        fresh++;
+        add({ id: byId ?? "", title, url: abs, path: "", via: "lista" });
+      }
+      // Próxima página da lista (link "Próxima"/"Next"); sem link ou sem nada novo, acabou.
+      const next = [...doc.querySelectorAll("a[href]")].find((a) => /^(pr[oó]xim|next|»|›)/i.test(a.textContent.trim()) || /\bnext\b/i.test(a.className));
+      url = fresh > 0 && next ? next.getAttribute("href") : null;
+      if ((page + 1) % 10 === 0) log(`lista alfabética: ${page + 1} páginas da lista lidas…`);
+      await sleep(PAUSA_MS);
+    }
+    log(`lista alfabética: ${found.size - before} páginas que a árvore não trouxe.`);
+  }
+
+  if (USAR_ARVORE) {
+    try {
+      await walkTree();
+    } catch (e) {
+      log(`árvore de páginas falhou (${e.message}). Seguindo com a lista alfabética.`);
+    }
+  }
+  if (USAR_LISTA_ALFABETICA) {
+    try {
+      await walkAlphabetical();
+    } catch (e) {
+      log(`lista alfabética falhou (${e.message}).`);
+    }
+  }
+  if (found.size <= 1) throw new Error("Nenhuma estratégia conseguiu listar o espaço. Copie as mensagens acima para análise.");
+
+  const all = [...new Set(found.values())];
+  const isKnown = (p) => (p.id && CONHECIDAS.has(p.id)) || TITULOS.has(norm(p.title));
+  const novas = all.filter((p) => !isKnown(p));
+  log(`${all.length} páginas encontradas, ${all.length - novas.length} já conhecidas, ${novas.length} novas.`);
+  console.table(novas.slice(0, 50).map((p) => ({ id: p.id || "(sem id)", titulo: p.title, caminho: p.path, via: p.via })));
 
   if (MODO === "listar") {
-    const csv = ["pageId;titulo;caminho;url", ...novas.map((p) => [p.id, p.title, p.path, p.url].map(csvCell).join(";"))].join("\r\n");
+    const csv = ["pageId;titulo;caminho;url;origem", ...novas.map((p) => [p.id, p.title, p.path, p.url, p.via].map(csvCell).join(";"))].join("\r\n");
     download("tdn-paginas-novas.csv", new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-    log('CSV baixado. Para baixar o HTML, troque MODO para "baixar" (opcional: preencha SOMENTE_IDS) e rode de novo.');
+    log('CSV baixado. Para baixar o HTML, troque MODO para "baixar" (opcional: preencha SOMENTE) e rode de novo.');
     return;
   }
 
-  // ---------------------------------------------------------------- 2. baixar o HTML das novas
-  const wanted = new Set(SOMENTE_IDS.map(String));
-  let fila = novas.filter((p) => wanted.size === 0 || wanted.has(p.id));
+  // ---------------------------------------------------------------- 3. baixar o HTML das novas
+  const wanted = new Set(SOMENTE.map((s) => String(s)));
+  let fila = novas.filter((p) => wanted.size === 0 || wanted.has(p.id) || wanted.has(p.title));
   if (LIMITE > 0) fila = fila.slice(0, LIMITE);
   const files = [];
   const falhas = [];
@@ -145,18 +239,20 @@
   const enc = new TextEncoder();
   for (const [i, p] of fila.entries()) {
     try {
-      const res = await fetch(`/pages/viewpage.action?pageId=${p.id}`, { credentials: "include" });
-      const html = await res.text();
-      // Só aceita a página de verdade (com o id e o conteúdo); desafio ou erro não é salvo.
-      if (!res.ok || !html.includes(`name="ajs-page-id" content="${p.id}"`) || !html.includes('id="main-content"')) {
-        throw new Error(`HTTP ${res.status}: a resposta não é a página do TDN`);
+      const html = await getHtml(p.id ? `/pages/viewpage.action?pageId=${p.id}` : p.url);
+      const id = /name="ajs-page-id" content="(\d+)"/.exec(html)?.[1];
+      // Só aceita a página de verdade (com o id e o conteúdo).
+      if (!id || !html.includes('id="main-content"')) throw new Error("a resposta não é uma página do TDN");
+      if (CONHECIDAS.has(id)) {
+        log(`"${p.title}" já está na base (pageId ${id}); ignorada.`);
+      } else {
+        files.push({ name: fileName(p.title, id), data: enc.encode(html) });
       }
-      files.push({ name: fileName(p.title, p.id), data: enc.encode(html) });
       seguidas = 0;
     } catch (e) {
       falhas.push({ id: p.id, titulo: p.title, erro: String(e.message ?? e) });
       if (++seguidas >= 3) {
-        log("3 falhas seguidas: o TDN provavelmente pediu verificação. Parando. Recarregue a página do TDN e rode de novo com SOMENTE_IDS das que faltaram.");
+        log("3 falhas seguidas: o TDN provavelmente pediu verificação. Parando. Recarregue a página do TDN e rode de novo com SOMENTE das que faltaram.");
         break;
       }
     }
