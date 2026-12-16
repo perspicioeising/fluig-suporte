@@ -12,8 +12,11 @@
   // ---------------------------------------------------------------- configuração
   /** "listar": só gera o CSV das páginas novas. "baixar": baixa o HTML das novas num .zip. */
   const MODO = "listar";
-  /** No modo "baixar": só estes pageIds ou títulos exatos (vazio = todas as novas). */
-  const SOMENTE = [];
+  /**
+   * No modo "baixar": só estes pageIds ou títulos exatos (vazio = todas as novas).
+   * Preenchido pelo gerador com --csv (filtro de versão); pode ser editado à mão.
+   */
+  const SOMENTE = /*__SOMENTE__*/[];
   /** No modo "baixar": no máximo N páginas por execução (0 = sem limite). */
   const LIMITE = 0;
   /** Pausa entre requisições (ms): devagar de propósito, para não sobrecarregar o TDN. */

@@ -11,6 +11,10 @@
  *      MODO "baixar": baixa tdn-paginas-novas.zip com o HTML das páginas novas.
  *   3. Extraia o zip em documentos/ e rode: npm run ingest -- --source=tdn
  *
+ * Filtro por versão: com --csv=<tdn-paginas-novas.csv> [--de=1.6] [--ate=2.0], o modo "baixar" fica
+ * restrito às páginas sem versão no título ou com versão no intervalo (as demais vão para
+ * documentos/tdn-paginas-excluidas-por-versao.csv, para conferência).
+ *
  * O TDN bloqueia acesso automatizado (Cloudflare): este script não acessa o TDN daqui e o script
  * de console não tenta contornar nada; ele roda no navegador do usuário, devagar, e para se o TDN
  * responder com desafio.
@@ -68,10 +72,65 @@ if (url && key) {
   console.warn("Sem NEXT_PUBLIC_SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY: usando só os arquivos de documentos/.");
 }
 
+/* ---------------- filtro por versão (opcional): --csv=<tdn-paginas-novas.csv> --de=1.6 --ate=2.0 ---------------- */
+const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const csvPath = arg("csv");
+let somente = [];
+if (csvPath) {
+  const minor = (v) => v.split(".").slice(0, 2).map(Number);
+  const cmp = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const de = minor(arg("de") ?? "1.6");
+  const ate = minor(arg("ate") ?? "2.0");
+  const parse = (line) => {
+    const cells = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (quoted) {
+        if (c === '"' && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else if (c === '"') quoted = false;
+        else cur += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ";") {
+        cells.push(cur);
+        cur = "";
+      } else cur += c;
+    }
+    cells.push(cur);
+    return cells;
+  };
+  const rows = fs.readFileSync(csvPath, "utf8").replace(/^\ufeff/, "").split(/\r?\n/).slice(1).filter(Boolean).map(parse);
+  const keep = [];
+  const drop = [];
+  for (const row of rows) {
+    const [id, title] = row;
+    // Versões citadas no título (1.6, 1.6.4, 2.0...). Sem versão: vale para qualquer uma, fica.
+    // Números de outras tecnologias ("TLS 1.2", "jQuery 1.9", "OAuth 2.0") não são versão do Fluig.
+    const OTHER = /(?:TLS|SSL|HTTPS?|Java|JDK|JRE|OAuth|SAML|jQuery|Bootstrap|Angular|BIRT|Lucene|Solr|MySQL|Oracle|SQL Server|Postgre\w*|Windows|Android|iOS|ECM|ESB|Identity|LMS|Struts|Log4j|Rhino|Chart\.js|FLUIG\.chart|Style Guide)\s*v?\s*$/i;
+    const versions = [...title.matchAll(/(?<![\d.])([12])\.(\d{1,2})(?:\.\d{1,3})?(?![\d.]*\d)/g)]
+      .filter((m) => !OTHER.test(title.slice(Math.max(0, m.index - 20), m.index)))
+      .map((m) => [Number(m[1]), Number(m[2])]);
+    const inRange = versions.length === 0 || versions.some((v) => cmp(v, de) >= 0 && cmp(v, ate) <= 0);
+    (inRange ? keep : drop).push(row);
+    if (inRange) somente.push(id || title);
+  }
+  const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const dropPath = path.join(DIR, "tdn-paginas-excluidas-por-versao.csv");
+  fs.writeFileSync(dropPath, "\ufeff" + ["pageId;titulo;caminho;url;origem", ...drop.map((r) => r.map(csvCell).join(";"))].join("\r\n"));
+  console.log(`Filtro de versão ${de.join(".")} a ${ate.join(".")}: ${keep.length} páginas ficam, ${drop.length} saem (lista em ${dropPath}).`);
+  somente = [...new Set(somente)];
+}
+
 const template = fs.readFileSync(new URL("./tdn-varredura-console.template.js", import.meta.url), "utf8");
 const script = template
   .replace("/*__CONHECIDAS__*/[]", JSON.stringify([...known].sort()))
-  .replace("/*__TITULOS__*/[]", JSON.stringify([...titles].filter(Boolean).sort()));
+  .replace("/*__TITULOS__*/[]", JSON.stringify([...titles].filter(Boolean).sort()))
+  .replace("/*__SOMENTE__*/[]", JSON.stringify(somente));
 fs.mkdirSync(DIR, { recursive: true });
 fs.writeFileSync(OUT, script);
-console.log(`${known.size} páginas conhecidas (${fromFiles} em ${DIR}/), ${titles.size} títulos. Script gerado em ${OUT}.`);
+console.log(
+  `${known.size} páginas conhecidas (${fromFiles} em ${DIR}/), ${titles.size} títulos${somente.length ? `, SOMENTE com ${somente.length} páginas` : ""}. Script gerado em ${OUT}.`,
+);
