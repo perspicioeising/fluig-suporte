@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, KeyRound, LifeBuoy, LogOut, Moon, Server, Sun, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 
-const LINKS: { href: "/ambientes" | "/clientes" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
+const LINKS: { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
   { href: "/clientes", label: "Membros", hint: "Quem acessa e com qual papel", icon: Users },
+  { href: "/conta", label: "Alterar senha", hint: "Troque a senha de acesso", icon: KeyRound },
   { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
 ];
 

@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { describeChangePasswordError } from "@/modules/auth/errors";
+import { PASSWORD_HINT, passwordProblem } from "@/modules/auth/schemas";
 
 const field = "h-11 w-full rounded-lg bg-surface px-3 text-sm ring-1 ring-border transition placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none";
 
@@ -38,12 +41,16 @@ export function SetPasswordForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (password.length < 10) return setError("Use pelo menos 10 caracteres.");
+    const problem = passwordProblem(password);
+    if (problem) return setError(problem);
     if (password !== confirm) return setError("As senhas não conferem.");
     setSaving(true);
     const { error: err } = await createClient().auth.updateUser({ password });
     setSaving(false);
-    if (err) return setError(/weak|pwned|leaked/i.test(err.message) ? "Essa senha é fraca ou já apareceu em vazamentos. Escolha outra." : "Não foi possível salvar a senha. Tente de novo.");
+    if (err) {
+      console.error("[auth] definição de senha recusada", { code: err.code, status: err.status });
+      return setError(describeChangePasswordError(err));
+    }
     router.replace("/dashboard");
     router.refresh();
   }
@@ -57,15 +64,25 @@ export function SetPasswordForm() {
   }
   if (ready === "invalid") {
     return (
-      <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-        O link expirou ou já foi usado. Peça um novo convite ao responsável pelo cliente, ou entre pela tela de login.
-      </p>
+      <div className="space-y-3">
+        <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+          O link expirou ou já foi usado.
+        </p>
+        <p className="text-sm text-muted">
+          Para redefinir a senha,{" "}
+          <Link href="/esqueci-senha" className="text-accent hover:underline">
+            peça um novo link
+          </Link>
+          . Se você foi convidado, peça um novo convite ao responsável pelo cliente.
+        </p>
+      </div>
     );
   }
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-3">
       <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nova senha" aria-label="Nova senha" className={field} />
       <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repita a senha" aria-label="Repita a senha" className={field} />
+      <p className="text-xs text-muted">{PASSWORD_HINT}</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button type="submit" disabled={saving} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60">
         {saving ? "Salvando..." : "Salvar senha e entrar"}

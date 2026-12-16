@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./env";
 
 // /definir-senha: o link do convite chega com a sessão no fragmento da URL, aplicada pela própria página.
-const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/definir-senha"];
+// /esqueci-senha: pedido do link de redefinição, feito por quem não consegue entrar.
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/definir-senha", "/esqueci-senha"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some(

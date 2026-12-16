@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useActionState, useState, type ComponentType } from "react";
-import { ArrowRight, Eye, EyeOff, LoaderCircle, Lock, Mail, User } from "lucide-react";
+import { ArrowRight, CircleCheck, Eye, EyeOff, LoaderCircle, Lock, Mail, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { login, signup } from "../actions";
+import { PASSWORD_HINT } from "../schemas";
 
 type Mode = "login" | "signup";
 
@@ -54,14 +55,27 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <PasswordField
           autoComplete={isSignup ? "new-password" : "current-password"}
           errors={state?.errors?.password}
-          hint={isSignup ? "Mínimo de 8 caracteres, com letras e números." : undefined}
+          hint={isSignup ? PASSWORD_HINT : undefined}
+          action={
+            isSignup ? undefined : (
+              <Link href="/esqueci-senha" className="text-sm text-accent hover:underline">
+                Esqueci minha senha
+              </Link>
+            )
+          }
         />
 
-        {state?.message && (
-          <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
-            {state.message}
-          </p>
-        )}
+        {state?.message &&
+          (state.ok ? (
+            <p role="status" className="flex items-start gap-2 rounded-xl bg-success/10 px-3.5 py-2.5 text-sm">
+              <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+              {state.message}
+            </p>
+          ) : (
+            <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
+              {state.message}
+            </p>
+          ))}
 
         <button
           type="submit"
@@ -79,7 +93,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   );
 }
 
-function Field({
+export function Field({
   id,
   label,
   icon: Icon,
@@ -110,6 +124,8 @@ function Field({
           type={type}
           autoComplete={autoComplete}
           placeholder={placeholder}
+          // E-mail: o celular não deve pôr a 1ª letra em maiúscula nem "corrigir" o endereço.
+          {...(type === "email" ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false, inputMode: "email" as const } : {})}
           aria-invalid={errors ? true : undefined}
           aria-describedby={errors ? errorId : undefined}
           className={inputClass}
@@ -124,14 +140,28 @@ function Field({
   );
 }
 
-function PasswordField({ autoComplete, errors, hint }: { autoComplete: string; errors?: string[]; hint?: string }) {
+function PasswordField({
+  autoComplete,
+  errors,
+  hint,
+  action,
+}: {
+  autoComplete: string;
+  errors?: string[];
+  hint?: string;
+  /** Atalho ao lado do rótulo (ex.: "Esqueci minha senha"). */
+  action?: React.ReactNode;
+}) {
   const [visible, setVisible] = useState(false);
   const describedBy = [errors ? "password-error" : null, hint ? "password-hint" : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className="space-y-1.5">
-      <label htmlFor="password" className="text-sm font-medium">
-        Senha
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="password" className="text-sm font-medium">
+          Senha
+        </label>
+        {action}
+      </div>
       <div className="relative">
         <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
