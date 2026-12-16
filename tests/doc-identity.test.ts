@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isPerPageSource, planDocumentMatch, planStaleSources, urlFragment } from "../scripts/ingest/lib/doc-identity";
-import { platformSectionIds } from "../scripts/ingest/central-help";
+import { includedSectionIds, platformSectionIds } from "../scripts/ingest/central-help";
 
 const OLD = "https://centraldeatendimento.totvs.com/hc/pt-br/articles/123-Fluig-Titulo-antigo";
 const NEW = "https://centraldeatendimento.totvs.com/hc/pt-br/articles/123-Fluig-Titulo-novo";
@@ -59,16 +59,21 @@ test("doc-identity: --remove-stale libera a remoção acima de 20%, mas nunca co
   assert.equal(planStaleSources(stored, [], true).remove.length, 0);
 });
 
-test("central: só a seção TOTVS Fluig Plataforma e as subseções", () => {
+test("central: Plataforma, Identity, ESB e ECM com as subseções; iPaaS fica de fora", () => {
   const sections = [
     { id: 1, name: "TOTVS Fluig Plataforma", parent_section_id: null },
     { id: 2, name: "Processos", parent_section_id: 1 },
     { id: 3, name: "Sub de processos", parent_section_id: 2 },
     { id: 4, name: "TOTVS Fluig - Identity", parent_section_id: null },
     { id: 5, name: "Usuários", parent_section_id: 4 },
+    { id: 6, name: "TOTVS ESB", parent_section_id: null },
+    { id: 7, name: "TOTVS ECM", parent_section_id: null },
+    { id: 8, name: "TOTVS iPaaS", parent_section_id: null },
+    { id: 9, name: "Integrações", parent_section_id: 8 },
   ];
   assert.deepEqual([...platformSectionIds(sections)].sort(), [1, 2, 3]);
   assert.equal(platformSectionIds(sections, "Inexistente").size, 0);
+  assert.deepEqual([...includedSectionIds(sections)].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
 });
 
 test("doc-identity: listagem vazia ou incompleta não remove nada", () => {

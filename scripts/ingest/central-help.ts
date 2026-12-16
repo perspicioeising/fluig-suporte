@@ -16,10 +16,12 @@ import { squash } from "./lib/signature";
 
 /**
  * Categoria "TOTVS Fluig" do Help Center (reorganizado em out/2026: ids e URLs dos artigos mudaram).
- * Dentro dela, só a seção "TOTVS Fluig Plataforma" e as subseções (Identity, iPaaS, ESB e ECM ficam de fora).
+ * Dentro dela, as seções abaixo e todas as subseções. A Plataforma é obrigatória; as demais entram
+ * quando existirem. O iPaaS fica de fora (produto separado, sem relação com o server.log do Fluig).
  */
 const FLUIG_CATEGORY_ID = "56477174164755";
 const PLATFORM_SECTION_NAME = "TOTVS Fluig Plataforma";
+export const INCLUDED_SECTION_NAMES = [PLATFORM_SECTION_NAME, "TOTVS Fluig - Identity", "TOTVS ESB", "TOTVS ECM"];
 const BASE = "https://centraldeatendimento.totvs.com/api/v2/help_center/pt-br";
 const PER_PAGE = 100;
 const MAX_PAGES = 50; // teto de segurança (até 5000 artigos)
@@ -70,6 +72,13 @@ export function platformSectionIds(sections: Section[], rootName = PLATFORM_SECT
   return ids;
 }
 
+/** Ids de todas as seções incluídas (e subseções). */
+export function includedSectionIds(sections: Section[], names: string[] = INCLUDED_SECTION_NAMES): Set<number> {
+  const ids = new Set<number>();
+  for (const name of names) for (const id of platformSectionIds(sections, name)) ids.add(id);
+  return ids;
+}
+
 async function fetchArticles(limit?: number): Promise<ZendeskArticle[]> {
   const sections: Section[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -80,8 +89,11 @@ async function fetchArticles(limit?: number): Promise<ZendeskArticle[]> {
     sections.push(...(data.sections ?? []));
     if (!data.next_page) break;
   }
-  const allowed = platformSectionIds(sections);
-  if (allowed.size === 0) throw new Error(`Seção "${PLATFORM_SECTION_NAME}" não encontrada na Central: a estrutura mudou de novo.`);
+  if (platformSectionIds(sections).size === 0) throw new Error(`Seção "${PLATFORM_SECTION_NAME}" não encontrada na Central: a estrutura mudou de novo.`);
+  const allowed = includedSectionIds(sections);
+  for (const name of INCLUDED_SECTION_NAMES) {
+    if (platformSectionIds(sections, name).size === 0) console.warn(`  (aviso) Seção "${name}" não encontrada na Central; seguindo sem ela.`);
+  }
 
   const all: ZendeskArticle[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
