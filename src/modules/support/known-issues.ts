@@ -168,7 +168,9 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     id: "custom-event-error",
     title: "Erro em evento customizado do cliente",
     severity: "media",
-    pattern: /ERRO AO EXECUTAR SCRIPT|Executando evento :.*(?:NOK|Exception)|ScriptingLog.*(?:Erro|Exception)/i,
+    // "Erro ao executar (o) evento X do processo": mesma falha registrada pelo WorkflowEngine/WorkflowBO
+    // quando o evento customizado de processo lança exceção (ex.: beforeTaskSave com IndexOutOfBounds).
+    pattern: /ERRO AO EXECUTAR SCRIPT|Executando evento :.*(?:NOK|Exception)|ScriptingLog.*(?:Erro|Exception)|Erro ao executar (?:o )?evento (?:\w+ )?do processo/i,
     hint: "Um evento/customização do cliente lançou erro. Verifique o evento e a linha citada no log (o Fluig costuma indicar o número da linha do script).",
     kbQuery: "desenvolvimento de eventos",
     checks: [
@@ -330,6 +332,61 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "media",
     pattern: /UnsatisfiedLinkError|jmscapi\.dll|side-by-side|configuração lado a lado/i,
     hint: "Uma biblioteca nativa não carregou (ex.: assinatura digital). No Windows, instale o Microsoft Visual C++ Redistributable; verifique antivírus/backup varrendo as pastas do Fluig.",
+  },
+  {
+    id: "process-manager-unresolved",
+    title: "Gestor do processo não resolvido pelo mecanismo de atribuição",
+    severity: "media",
+    // ProcessManagerBean: o gestor do processo é definido por um mecanismo de atribuição (ex.: Papel)
+    // nas propriedades do processo; a mensagem diz que o Fluig não conseguiu determinar quem é.
+    pattern: /N[ãa]o foi poss[íi]vel determinar o gestor do mecanismo|N[ãa]o foi poss[íi]vel resolver de forma [áa]gil os gestores dos processos/i,
+    hint: "O gestor do processo é configurado nas propriedades do processo por um mecanismo de atribuição (por exemplo, Papel). O Fluig não conseguiu determinar o gestor por esse mecanismo e passou a resolvê-lo pela forma lenta.",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56867186535059-Fluig-Plataforma-BPM-Como-ser-o-gestor-do-processo",
+    kbQuery: "como ser o gestor do processo",
+    checks: [
+      "Em Processos > Configurar Processos > Propriedades > Gestor, veja qual mecanismo de atribuição e qual papel (ou usuário) estão configurados.",
+      "Confira se o papel configurado como gestor existe e tem usuários ativos.",
+      "Veja no log quais processos geram a mensagem (a linha seguinte costuma trazer o mecanismo) e revise o gestor de cada um.",
+    ],
+  },
+  {
+    id: "assignment-no-common-users",
+    title: "Nenhum usuário em comum nos mecanismos de atribuição da tarefa",
+    severity: "media",
+    pattern: /N[ãa]o existem colaboradores em comum para os mecanismos de atribui[çc][ãa]o/i,
+    hint: "O usuário a quem a tarefa foi atribuída não está no mecanismo de atribuição da atividade (Dicionário de Logs oficial do TOTVS Fluig).",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56893737551763-Fluig-Plataforma-BPM-O-que-significa-a-mensagem-Usu%C3%A1rio-XXXXXX-n%C3%A3o-est%C3%A1-apto-a-receber-a-tarefa-atividades-de-processos",
+    kbQuery: "não está apto a receber a tarefa",
+    checks: [
+      "Identifique no log a solicitação e o usuário executor citados na mensagem.",
+      "Nas propriedades da atividade atual, confira o mecanismo de atribuição e se o usuário de destino faz parte dele.",
+    ],
+  },
+  {
+    id: "ldap-invalid-credentials",
+    title: "Login via LDAP/Active Directory recusado (credenciais inválidas, erro 52e)",
+    severity: "media",
+    pattern: /LDAP: error code 49|AcceptSecurityContext error, data 52e|Password Incorrect\/Password Required/i,
+    hint: "O Active Directory recusou a combinação de usuário e senha (erro 52e, equivalente ao código 49 do LDAP). A causa documentada são dados incorretos na parametrização do LDAP (domain.xml até a 1.8, standalone.xml a partir da 2.0).",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891348513555-Fluig-Plataforma-CON-Erro-52e-no-login-com-protocolo-LDAP",
+    kbQuery: "erro 52e no login com protocolo LDAP",
+    checks: [
+      "Veja se a falha é de um usuário (senha errada) ou de todos (parametrização do LDAP).",
+      "Revise a configuração do LDAP no domain.xml (1.6 a 1.8) ou standalone.xml (2.0 em diante) conforme a documentação de autenticação via LDAP.",
+    ],
+  },
+  {
+    id: "invalid-security-token",
+    title: "Login recusado: \"Invalid security token provided\"",
+    severity: "alta",
+    pattern: /Invalid security token provided/i,
+    hint: "A documentação oficial relaciona o erro à configuração do login-module FoundationJwtLoginModule na tag <authentication> (domain.xml até a 1.8, standalone.xml a partir da 2.0).",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891336999315-Fluig-Plataforma-CON-Mensagem-Invalid-security-token-provided-ao-tentar-efetuar-login",
+    kbQuery: "invalid security token provided",
+    checks: [
+      "Abra o domain.xml (1.6 a 1.8) ou o standalone.xml (2.0 em diante) e localize a tag <authentication>.",
+      "Confira se existe o login-module com.totvs.foundation.auth.FoundationJwtLoginModule acima do login-module principal.",
+    ],
   },
 ];
 
