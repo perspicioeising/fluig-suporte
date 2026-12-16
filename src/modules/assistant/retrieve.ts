@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { expandQuestionTerms } from "./glossary";
 import { semanticSearch, type KbHit } from "./lynn";
+import { expandRows, MAX_CONTENT_CHARS, type SiblingChunk } from "./expand-sources";
 import { mergeSources, stripKbHeader } from "./merge-sources";
 import type { Source } from "./types";
 
@@ -9,20 +10,7 @@ export type RetrievedSource = Source & { content: string };
 
 const MAX_SOURCES = 10;
 const MAX_BOOSTED = 4;
-const MAX_CONTENT_CHARS = 4000;
-/**
- * Quantos chunks adjacentes (antes e depois) buscar para cada doc recuperado.
- * Só para artigos de docs (não catálogo), e só se o chunk não foi recuperado já.
- * Mantém o total de chars abaixo de MAX_CONTENT_CHARS por fonte.
- */
-const ADJACENT_WINDOW = 4;
-/**
- * Limite de chars para incluir o artigo inteiro quando ele é pequeno.
- * Artigos de referência (Dimensionamento, Portas, Matriz) têm ~8–12 k chars de texto útil.
- * Quando o total de todos os chunks do documento cabe nesse limite, substituímos os chunks
- * avulsos por uma única fonte com o artigo completo.
- */
-const FULL_DOC_CHAR_LIMIT = 12_000;
+// Limites por fonte e expansão com trechos vizinhos: ver expand-sources.ts.
 
 /** Identificadores citados na pergunta: getFooBar, ECMFooService, Service.metodo. */
 const IDENTIFIER =
@@ -39,6 +27,8 @@ type Row = {
   title: string | null;
   /** Resultado da busca semântica: o título vem do documento, não da 1ª linha do trecho. */
   semantic?: boolean;
+  /** Limite de caracteres desta fonte (a principal recebe mais; ver expand-sources.ts). */
+  maxChars?: number;
 };
 
 function sourceFrom(row: Row, index: number): RetrievedSource {
@@ -54,7 +44,7 @@ function sourceFrom(row: Row, index: number): RetrievedSource {
       ? firstLine || (row.title ?? "Catálogo")
       : [row.title, headings.at(-1)].filter(Boolean).join(" › ") || "Documentação";
 
-  const content = row.content.slice(0, MAX_CONTENT_CHARS);
+  const content = row.content.slice(0, row.maxChars ?? MAX_CONTENT_CHARS);
   return {
     index,
     title: title.slice(0, 160),
@@ -275,112 +265,33 @@ export async function retrieveSources(
 }
 
 /**
- * Para cada fonte de docs (não catálogo) que veio da busca, expande o conteúdo com os
- * chunks do mesmo documento de duas formas:
- *
- * 1. Documento pequeno (total ≤ FULL_DOC_CHAR_LIMIT): substitui o chunk avulso pelo
- *    artigo inteiro. Resolve artigos de referência como "Modelo de dimensionamento" e
- *    "Portas e endereços", onde a busca acha a introdução mas a tabela está em outro chunk.
- *
- * 2. Documento grande: inclui os chunks adjacentes (±ADJACENT_WINDOW) dentro de
- *    MAX_CONTENT_CHARS. Comportamento anterior, com janela maior.
- *
- * Entradas do catálogo (catalog_entry_id não nulo) e resultados semânticos sem chunk_index
- * são ignorados: eles já chegam completos por outras rotas.
+ * Busca todos os trechos dos documentos citados e monta o texto de cada fonte com os vizinhos
+ * (regras e limites em expand-sources.ts: a fonte principal pode levar o artigo inteiro).
+ * Entradas do catálogo e resultados semânticos sem chunk_index ficam como vieram.
  */
 async function expandAdjacent(
   supabase: SupabaseClient,
   ordered: Row[],
   knownRows: Map<string, Row>,
 ): Promise<Row[]> {
-  type AdjRow = {
-    id: string;
-    document_id: string;
-    chunk_index: number;
-    content: string;
-    metadata: Record<string, unknown> | null;
-    catalog_entry_id: string | null;
-    kb_documents: { url: string; title: string | null } | null;
-  };
-
-  const targets: { row: Row; docId: string }[] = [];
-  for (const row of ordered) {
-    if (row.catalog_entry_id) continue;
-    if (!row.document_id || row.chunk_index == null) continue;
-    targets.push({ row, docId: row.document_id });
-  }
-  if (targets.length === 0) return ordered;
-
-  const docIds = [...new Set(targets.map((t) => t.docId))];
-
+  const docIds = [
+    ...new Set(ordered.filter((r) => !r.catalog_entry_id && r.document_id).map((r) => r.document_id!)),
+  ];
+  if (docIds.length === 0) return ordered;
   // Query separada por documento para garantir que nenhum seja cortado por um limit global.
-  const byDoc = new Map<string, AdjRow[]>();
+  const byDoc = new Map<string, SiblingChunk[]>();
   for (const docId of docIds) {
     const { data } = await supabase
       .from("kb_chunks")
-      .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
+      .select("id, chunk_index, content")
       .eq("document_id", docId)
       .order("chunk_index")
       .limit(100);
-    const list: AdjRow[] = [];
-    for (const r of (data ?? []) as unknown as AdjRow[]) {
-      if (r.kb_documents) list.push(r);
-    }
+    const list = (data ?? []) as SiblingChunk[];
     if (list.length > 0) byDoc.set(docId, list);
   }
-
-  // Documentos cujo total cabe no limite → entregues inteiros numa fonte só.
-  const fullDocIds = new Set<string>();
-  for (const [docId, chunks] of byDoc) {
-    const total = chunks.reduce((n, c) => n + c.content.length, 0);
-    console.info(`[expandAdjacent] doc ${docId}: ${chunks.length} chunks, ${total} chars, full=${total <= FULL_DOC_CHAR_LIMIT}`);
-    if (total <= FULL_DOC_CHAR_LIMIT) fullDocIds.add(docId);
-  }
-
-  const seenFullDoc = new Set<string>();
-
-  return ordered.flatMap((row) => {
-    if (row.catalog_entry_id || !row.document_id || row.chunk_index == null) return [row];
-
-    const docId = row.document_id;
-    const siblings = byDoc.get(docId) ?? [];
-
-    // Documento pequeno: artigo inteiro em ordem.
-    if (fullDocIds.has(docId)) {
-      if (seenFullDoc.has(docId)) return [];
-      seenFullDoc.add(docId);
-      const full = [...siblings]
-        .sort((a, b) => a.chunk_index - b.chunk_index)
-        .map((s) => s.content)
-        .join("\n\n---\n\n")
-        .slice(0, MAX_CONTENT_CHARS);
-      return [{ ...row, content: full }];
-    }
-
-    // Documento grande: janela de adjacentes ±ADJACENT_WINDOW.
-    const lo = row.chunk_index - ADJACENT_WINDOW;
-    const hi = row.chunk_index + ADJACENT_WINDOW;
-    const adjacent = siblings
-      .filter((s) => s.chunk_index >= lo && s.chunk_index <= hi && s.id !== row.id && !knownRows.has(s.id))
-      .sort((a, b) => a.chunk_index - b.chunk_index);
-
-    if (adjacent.length === 0) return [row];
-
-    const before = adjacent.filter((s) => s.chunk_index < (row.chunk_index as number));
-    const after = adjacent.filter((s) => s.chunk_index > (row.chunk_index as number));
-    let combined = row.content;
-    for (const s of [...before.reverse(), ...after]) {
-      const sep = "\n\n---\n\n";
-      const addition = s.chunk_index < (row.chunk_index as number)
-        ? sep + s.content + "\n\n" + combined
-        : combined + sep + s.content;
-      if (addition.length > MAX_CONTENT_CHARS) break;
-      combined = addition;
-    }
-    return [{ ...row, content: combined }];
-  });
+  return expandRows(ordered, byDoc, new Set(knownRows.keys()));
 }
-
 /**
  * Converte os resultados do LYNN em trechos da base local: o documento (URL oficial, título e
  * vínculo com o catálogo) vem do Supabase; o texto é o trecho que o LYNN achou relevante.
@@ -410,6 +321,8 @@ async function semanticToRows(supabase: SupabaseClient, hits: KbHit[]): Promise<
       return [
         {
           id: `lynn:${hit.documentId}:${i}`,
+          // Sem chunk_index: expand-sources localiza o trecho no documento pelo texto.
+          document_id: hit.documentId,
           content,
           metadata: first?.metadata ?? null,
           catalog_entry_id: first?.catalog_entry_id ?? null,
