@@ -4,6 +4,7 @@
  * causa sem evidência. As URLs são da Central de Atendimento TOTVS (fontes oficiais).
  */
 
+import { detach } from "./detach";
 import type { LogEvent } from "./log-parser";
 
 export type Severity = "alta" | "media" | "baixa";
@@ -337,6 +338,12 @@ export const KNOWN_ISSUES: KnownIssue[] = [
  * catálogo porque a severidade depende do tempo (N) — extraímos o maior tempo observado.
  */
 const SLOW_RE = /(\S+)\s+executou por\s+(\d+(?:[.,]\d+)?)\s*(milissegundos?|ms|segundos?|minutos?|horas?)/i;
+/**
+ * Filtro barato antes do SLOW_RE. O "(\S+)" no início faz o motor tentar cada posição de palavras
+ * longas sem espaço (URLs do Solr com 11 mil caracteres custavam ~130 ms cada e dominavam a análise).
+ * Toda mensagem que o SLOW_RE aceita contém "executou<espaços>por", então o resultado é o mesmo.
+ */
+const SLOW_HINT_RE = /executou\s+por/i;
 
 /** Converte o tempo do JSChronos (que pode vir em segundos, minutos ou horas) para segundos. */
 function toSeconds(value: number, unit: string): number {
@@ -444,6 +451,7 @@ export function createIssueAccumulator() {
   const slow = new Map<string, { maxSeconds: number; count: number; firstLine: number; totalSeconds: number; firstEpochMs: number; lastEpochMs: number }>();
 
   function feedSlow(e: LogEvent) {
+    if (!SLOW_HINT_RE.test(e.message)) return;
     const m = SLOW_RE.exec(e.message);
     if (!m) return;
     const name = m[1];
@@ -457,7 +465,7 @@ export function createIssueAccumulator() {
       hit.firstEpochMs = Math.min(hit.firstEpochMs, e.epochMs);
       hit.lastEpochMs = Math.max(hit.lastEpochMs, e.epochMs);
     } else {
-      slow.set(name, { maxSeconds: seconds, count: 1, firstLine: e.line, totalSeconds: seconds, firstEpochMs: e.epochMs, lastEpochMs: e.epochMs });
+      slow.set(detach(name), { maxSeconds: seconds, count: 1, firstLine: e.line, totalSeconds: seconds, firstEpochMs: e.epochMs, lastEpochMs: e.epochMs });
     }
   }
 
@@ -480,7 +488,7 @@ export function createIssueAccumulator() {
             firstLine: e.line,
             firstEpochMs: e.epochMs,
             lastEpochMs: e.epochMs,
-            sample: e.message.slice(0, 300),
+            sample: detach(e.message.slice(0, 300)),
           });
         }
       }

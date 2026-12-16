@@ -13,6 +13,19 @@ import { downloadServerLog, type DownloadProgress } from "../server-log-client";
 
 type Phase = "idle" | "downloading" | "reading" | "done" | "error";
 
+/**
+ * Tempo restante pela velocidade média até agora. Só aparece depois de alguns segundos e de 2% lidos:
+ * antes disso a estimativa oscila demais. O ritmo varia ao longo do log (trechos com muitos stack
+ * traces são mais lentos), então o texto é "cerca de".
+ */
+function remainingLabel(progress: Progress, elapsedMs: number): string | null {
+  if (!progress.total || elapsedMs < 3_000 || progress.bytesRead < progress.total * 0.02) return null;
+  const leftMs = ((progress.total - progress.bytesRead) * elapsedMs) / progress.bytesRead;
+  if (leftMs < 60_000) return "Menos de 1 minuto restante";
+  const min = Math.round(leftMs / 60_000);
+  return `Cerca de ${min} ${min === 1 ? "minuto" : "minutos"} restante${min === 1 ? "" : "s"}`;
+}
+
 const WHAT_YOU_GET = [
   { icon: TriangleAlert, title: "Problemas conhecidos", text: "Erros recorrentes, com causa provável e referência oficial." },
   { icon: Activity, title: "Disponibilidade e reinícios", text: "Quando o servidor subiu e reiniciou." },
@@ -46,6 +59,7 @@ export function LogAnalyzer({
   const [result, setResult] = useState<AnalysisResult | null>(initialResult);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [remaining, setRemaining] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -59,13 +73,21 @@ export function LogAnalyzer({
     setResult(null);
     setError(null);
     setProgress({ bytesRead: 0, total: file.size });
+    setRemaining(null);
     setFile(file);
     onFile?.(file);
     const controller = new AbortController();
     abortRef.current = controller;
     const t0 = performance.now();
     try {
-      const res = await analyzeLogFile(file, (p) => setProgress(p), controller.signal);
+      const res = await analyzeLogFile(
+        file,
+        (p) => {
+          setProgress(p);
+          setRemaining(remainingLabel(p, performance.now() - t0));
+        },
+        controller.signal,
+      );
       setElapsed(performance.now() - t0);
       setResult(res);
       onResult?.(res);
@@ -265,7 +287,10 @@ export function LogAnalyzer({
           <div className="h-2 overflow-hidden rounded-full bg-surface-2">
             <div className="h-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
           </div>
-          <p className="text-right text-xs text-muted tabular-nums">{pct}%</p>
+          <p className="flex justify-between gap-3 text-xs text-muted tabular-nums">
+            <span>{remaining ?? "Calculando o tempo restante…"}</span>
+            <span>{pct}%</span>
+          </p>
         </div>
       )}
 

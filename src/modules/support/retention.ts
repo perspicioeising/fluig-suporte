@@ -1,5 +1,18 @@
+import { detach } from "./detach";
 import { signatureOf } from "./log-analysis";
 import type { LogEvent } from "./log-parser";
+
+/** Cópia do evento com textos independentes do bloco lido (ver detach.ts). */
+function keep(e: LogEvent): LogEvent {
+  return {
+    ...e,
+    timestamp: detach(e.timestamp),
+    category: detach(e.category),
+    thread: detach(e.thread),
+    message: detach(e.message),
+    detail: detach(e.detail),
+  };
+}
 
 /**
  * Seleciona quais eventos de erro/aviso guardar com o detalhe completo (stack trace), sem guardar
@@ -36,7 +49,7 @@ export function createRetainer(): Retainer {
       let entry = entries.get(sig);
       if (!entry) {
         entry = { first: [], last: [], seen: 0 };
-        entries.set(sig, entry);
+        entries.set(detach(sig), entry);
       }
       entry.seen++;
 
@@ -45,12 +58,12 @@ export function createRetainer(): Retainer {
 
       // Sempre guarda ao menos uma ocorrência por padrão (até o teto absoluto).
       if (entry.first.length === 0 && retained < HARD_CAP_TOTAL) {
-        entry.first.push(event);
+        entry.first.push(keep(event));
         retained++;
         return;
       }
       if (!overCap && entry.first.length < firstLimit) {
-        entry.first.push(event);
+        entry.first.push(keep(event));
         retained++;
         return;
       }
@@ -58,16 +71,16 @@ export function createRetainer(): Retainer {
       sampled = true;
       if (entry.last.length < LAST_PER_PATTERN) {
         if (!overCap) {
-          entry.last.push(event);
+          entry.last.push(keep(event));
           retained++;
         } else if (entry.last.length > 0) {
           entry.last.shift();
-          entry.last.push(event);
+          entry.last.push(keep(event));
         }
         return;
       }
       entry.last.shift();
-      entry.last.push(event);
+      entry.last.push(keep(event));
     },
     events() {
       const all: LogEvent[] = [];

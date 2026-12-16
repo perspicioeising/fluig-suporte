@@ -1,7 +1,7 @@
 "use client";
 
 import { ChunkedLogParser, type LogEvent } from "./log-parser";
-import { analyzeEvents, type LogSummary } from "./log-analysis";
+import { createLogAggregator, type LogSummary } from "./log-analysis";
 import { createRetainer } from "./retention";
 import { createIssueAccumulator, type IssueFinding, type SlowOperation } from "./known-issues";
 
@@ -20,9 +20,15 @@ export type AnalysisResult = {
 
 export type Progress = { bytesRead: number; total: number };
 
+/** Intervalo máximo de trabalho contínuo antes de devolver o controle à tela (ms). */
+const YIELD_EVERY_MS = 50;
+
 
 /**
- * Lê um arquivo de log em pedaços (sem carregar os 5 GB na memória) e produz a análise.
+ * Lê um arquivo de log em pedaços e produz a análise, sem guardar os eventos: cada evento passa
+ * pelos acumuladores (contagens, timeline, padrões, reinícios, problemas conhecidos) e é descartado.
+ * A memória fica estável com o tamanho do arquivo (testado com 14 GB). Todos os eventos são
+ * analisados; só o detalhe exibido no explorador é uma amostra por padrão (ver retention.ts).
  * O arquivo NUNCA sai do navegador; só o resultado agregado pode ser salvo depois.
  */
 export async function analyzeLogFile(
@@ -30,24 +36,22 @@ export async function analyzeLogFile(
   onProgress?: (p: Progress) => void,
   signal?: AbortSignal,
 ): Promise<AnalysisResult> {
-  const events: LogEvent[] = [];
+  const aggregator = createLogAggregator();
   const retainer = createRetainer();
   const issueAccumulator = createIssueAccumulator();
 
-  // Para a timeline e contagens, precisamos de TODOS os eventos agregados — mas não guardamos
-  // o texto de todos: guardamos campos leves. Erros/avisos ficam com detalhe para exibição,
-  // e a detecção de problemas roda sobre TODOS os erros (é só regex), não só os retidos.
-  const parser = new ChunkedLogParser(1, (e) => {
+  const parser = new ChunkedLogParser(1, (e: LogEvent) => {
+    aggregator.feed(e);
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issueAccumulator.feed(e);
       retainer.feed(e);
     }
-    events.push({ ...e, detail: "" }); // leve: só para contagem/timeline/env/assinatura
   });
 
   const decoder = new TextDecoder("utf-8");
   const reader = file.stream().getReader();
   let bytesRead = 0;
+  let lastYield = performance.now();
 
   try {
     for (;;) {
@@ -56,18 +60,24 @@ export async function analyzeLogFile(
       if (done) break;
       bytesRead += value.byteLength;
       parser.push(decoder.decode(value, { stream: true }));
-      onProgress?.({ bytesRead, total: file.size });
-      // cede o controle para o navegador não travar
-      await new Promise((r) => setTimeout(r, 0));
+      // Cede o controle ao navegador (pintar o progresso, aceitar o "Cancelar") por tempo de trabalho,
+      // não a cada bloco: o setTimeout tem espera mínima de ~4 ms no navegador (~15 ms no Windows), e
+      // um log de 14 GB tem ~220 mil blocos de 64 KB, o que somava de 15 a 50 minutos só de espera.
+      if (performance.now() - lastYield >= YIELD_EVERY_MS) {
+        onProgress?.({ bytesRead, total: file.size });
+        await new Promise((r) => setTimeout(r, 0));
+        lastYield = performance.now();
+      }
     }
+    // Último caractere multibyte que tenha ficado pela metade no fim do arquivo.
+    parser.push(decoder.decode());
   } finally {
     reader.releaseLock();
   }
   parser.finish();
+  onProgress?.({ bytesRead, total: file.size });
 
-  // A detecção de problemas usa os eventos de erro retidos (com detalhe/stack trace).
-  // Para env/timeline/contagem, usa todos (leves).
-  const summary = analyzeEvents(events);
+  const summary = aggregator.result();
   const findings = issueAccumulator.result();
   const slowOperations = issueAccumulator.slowOperations();
 

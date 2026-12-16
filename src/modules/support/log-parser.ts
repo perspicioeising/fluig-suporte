@@ -28,7 +28,10 @@ export type LogEvent = {
 };
 
 // 2026-07-09 08:12:19,659 INFO  [cat] (thread) msg   (ms com , ou .)
-const HEAD = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s+([A-Z]+)\s+\[([^\]]*)\]\s+(?:\(([^)]*)\)\s+)?(.*)$/;
+// A mensagem usa [\s\S]* e não .*: o "." do JavaScript não aceita \r, U+2028 nem U+2029, e o Fluig
+// grava caminhos como "C:\Users\rodrigo" com o "\r" virando um retorno de carro real no meio da
+// linha. Com ".*", a linha inteira deixava de ser um evento e ia parar no detalhe do evento anterior.
+const HEAD = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s+([A-Z]+)\s+\[([^\]]*)\]\s+(?:\(([^)]*)\)\s+)?([\s\S]*)$/;
 
 function toLevel(raw: string): LogLevel {
   const up = raw.toUpperCase();
