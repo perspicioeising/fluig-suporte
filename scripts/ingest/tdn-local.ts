@@ -295,7 +295,11 @@ export function ingestTdnLocal(dir: string): ParseResult {
     // Qualquer outra página do TDN é ingerida como documentação genérica, sem cadastro manual:
     // slug/nome/URL vêm do próprio HTML. Assim dá para baixar o TDN em massa e importar direto.
     const canonical = $('link[rel="canonical"]').attr("href") ?? `https://tdn.totvs.com/pages/viewpage.action?pageId=${pageId}`;
-    const genericTitle = squash($("title").text()).replace(/\s*-\s*TOTVS Fluig\s*-\s*TDN$/i, "") || `TDN ${pageId}`;
+    // Título sem o sufixo " - <espaço> - TDN" (TOTVS Fluig, TF...), lido do próprio HTML.
+    const spaceName = $('meta[name="ajs-space-name"]').attr("content")?.trim() || "TOTVS Fluig";
+    const suffix = new RegExp(`\\s*-\\s*${spaceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*-\\s*TDN$`, "i");
+    const cleanTitle = (t: string) => squash(t).replace(suffix, "").replace(/\s*-\s*TDN$/i, "");
+    const genericTitle = cleanTitle($("title").text()) || `TDN ${pageId}`;
     const config: PageConfig =
       PAGES[pageId] ?? {
         kind: "docs",
@@ -303,7 +307,7 @@ export function ingestTdnLocal(dir: string): ParseResult {
       };
 
     const pageUrl = $('link[rel="canonical"]').attr("href") ?? config.source.url;
-    const pageTitle = squash($("title").text()).replace(/\s*-\s*TOTVS Fluig\s*-\s*TDN$/i, "");
+    const pageTitle = cleanTitle($("title").text());
     sources.push({ ...config.source, url: config.source.url });
 
     if (config.kind === "soap") {
