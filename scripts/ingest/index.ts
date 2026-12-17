@@ -13,7 +13,7 @@
 import { appendFileSync } from "node:fs";
 import { ingestCentralHelp } from "./central-help";
 import { FLUIG_SKILLS_SOURCE, ingestFluigSkills } from "./fluig-skills";
-import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource, removeStaleCentralArticles } from "./lib/db";
+import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource, refreshLexemeStats, removeStaleCentralArticles } from "./lib/db";
 import type { ParseResult } from "./lib/types";
 import { HELP_SOURCE, ingestHelp } from "./help";
 import { ingestRestNew, REST_NEW_SOURCE_SLUG } from "./rest-new";
@@ -95,6 +95,8 @@ async function main() {
   const db = dryRun ? null : getAdminClient();
   if (dryRun) console.log("Modo dry-run: nada será gravado.\n");
 
+  // Trechos gravados nesta execução: a estatística de palavras da busca precisa ser refeita.
+  let wroteChunks = false;
   for (const job of selected) {
     console.log(`\n== ${job.label}`);
     const { entries, warnings, sources = [], documents = [] } = await job.run();
@@ -117,6 +119,8 @@ async function main() {
           entries,
           documents.map((d) => d.url),
         );
+        // O catálogo também grava trechos (um por entrada) na base da busca.
+        wroteChunks = true;
         report(
           `Gravado [${job.key}]: ${stats.entries} entradas, ${stats.parameters} parâmetros, ` +
             `${stats.documents} documentos, ${stats.chunks} trechos; ${stats.removedEntries} obsoletas removidas.`,
@@ -127,6 +131,7 @@ async function main() {
 
       if (documents.length > 0) {
         const stats = await persistDocuments(db, documents);
+        wroteChunks = true;
         const changes = [
           stats.urlsChanged ? `${stats.urlsChanged} com URL nova` : "",
           stats.duplicatesRemoved ? `${stats.duplicatesRemoved} duplicatas removidas` : "",
@@ -147,6 +152,15 @@ async function main() {
       for (const w of warnings.slice(0, 25)) console.log(`  - ${w}`);
       if (warnings.length > 25) console.log(`  ... e mais ${warnings.length - 25}`);
     }
+  }
+
+  if (db && wroteChunks) {
+    const words = await refreshLexemeStats(db);
+    report(
+      words === null
+        ? "Estatística de palavras da busca não atualizada (aplique a migration 0020)."
+        : `Estatística de palavras da busca atualizada: ${words} palavras.`,
+    );
   }
 }
 

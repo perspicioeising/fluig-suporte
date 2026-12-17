@@ -357,3 +357,15 @@ export async function persistSource(
     chunks: chunkCount,
   };
 }
+
+/**
+ * Recalcula em quantos trechos aparece cada palavra (migration 0020). A busca da base usa isso
+ * para ignorar palavras quase onipresentes ("fluig", "plataforma") e pesar as raras. Sem a
+ * migration, devolve null e a importação segue (a busca usa todas as palavras).
+ */
+export async function refreshLexemeStats(db: SupabaseClient): Promise<number | null> {
+  const { data, error } = await db.rpc("refresh_kb_lexeme_stats");
+  if (error) return null;
+  return typeof data === "number" ? data : null;
+}
+
