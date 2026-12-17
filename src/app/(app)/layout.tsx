@@ -71,7 +71,10 @@ async function AuthenticatedContent({ children }: { children: React.ReactNode })
 
   return (
     <EnvironmentProvider options={options} selectedId={selection.selectedId} recent={selection.recent}>
-      <AppHeader email={user.email ?? ""} />
+      <AppHeader
+        email={user.email ?? ""}
+        fullName={typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null}
+      />
       {/* @container/main: as páginas usam container queries (@2xl/main:, @5xl/main: ...), então o layout
           responde à largura real disponível — que muda ao recolher/expandir a sidebar — e não à da tela. */}
       <main id="conteudo" tabIndex={-1} className="@container/main flex-1 px-4 py-5 outline-none md:px-6 md:py-6">

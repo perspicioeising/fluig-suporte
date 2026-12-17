@@ -3,20 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, KeyRound, LifeBuoy, LogOut, Moon, Server, Sun, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
+import { displayName, initialsOf } from "@/modules/profile/display";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 
 const LINKS: { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
   { href: "/clientes", label: "Membros", hint: "Quem acessa e com qual papel", icon: Users },
-  { href: "/conta", label: "Alterar senha", hint: "Troque a senha de acesso", icon: KeyRound },
+  { href: "/conta", label: "Perfil", hint: "Nome, e-mail e senha", icon: UserRound },
   { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
 ];
 
 /** Avatar com menu: conta, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
-export function UserMenu({ email }: { email: string }) {
+export function UserMenu({ email, fullName = null }: { email: string; fullName?: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -28,8 +29,8 @@ export function UserMenu({ email }: { email: string }) {
   useEffect(() => {
     applyThemeAttribute(theme);
   }, [theme]);
-  const initial = email.trim().charAt(0).toUpperCase() || "?";
-  const name = email.split("@")[0] ?? email;
+  const name = displayName(fullName, email);
+  const initial = initialsOf(name);
 
   useEffect(() => {
     if (!open) return;

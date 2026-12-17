@@ -6,7 +6,7 @@ import {
   FileSearch,
   FlaskConical,
   History,
-  KeyRound,
+  UserRound,
   LayoutDashboard,
   LifeBuoy,
   Send,
@@ -114,9 +114,9 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/conta",
     accountMenu: true,
-    label: "Minha conta",
-    description: "Alterar a senha de acesso.",
-    icon: KeyRound,
+    label: "Perfil",
+    description: "Seu nome, e-mail de acesso e troca de senha.",
+    icon: UserRound,
   },
   {
     href: "/ajuda",

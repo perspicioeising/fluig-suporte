@@ -47,13 +47,16 @@ export const LoginSchema = z.object({
   password: z.string().min(1, { error: "Informe a senha." }),
 });
 
+/** Nome do usuário (cadastro e Perfil). */
+export const NameSchema = z
+  .string()
+  .trim()
+  .min(2, { error: "Informe seu nome." })
+  // O nome vira "<nome> - workspace" no cadastro e o banco limita o workspace a 120 caracteres.
+  .max(80, { error: "Use até 80 caracteres no nome." });
+
 export const SignupSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, { error: "Informe seu nome." })
-    // O nome vira "<nome> - workspace" no cadastro e o banco limita o workspace a 120 caracteres.
-    .max(80, { error: "Use até 80 caracteres no nome." }),
+  name: NameSchema,
   email: EmailSchema,
   password: PasswordSchema,
 });
