@@ -2,72 +2,168 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Building2, LogIn, Search, UserPlus } from "lucide-react";
+import {
+  Building2,
+  Check,
+  LoaderCircle,
+  LogIn,
+  Plus,
+  Search,
+  Server,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { countLabel } from "@/lib/plural";
+import { initialsOf } from "@/modules/profile/display";
 import { addMember, createWorkspace, joinAsAdmin, removeMember, updateMemberRole } from "../actions";
-import type { MemberRole, MemberRow, WorkspaceSummary } from "../queries";
+import { ROLE_HINT, ROLE_LABEL, ROLE_ORDER, ROLE_PLURAL, canRemoveMember, sortMembers, splitClients, type MemberRole } from "../members-view";
+import type { MemberRow, WorkspaceSummary } from "../queries";
 
-const ROLE_LABEL: Record<MemberRole, string> = { owner: "Owner", admin: "Admin", member: "Membro", viewer: "Leitor" };
-const ROLE_HINT: Record<MemberRole, string> = {
-  owner: "tudo, inclusive conceder owner",
-  admin: "gerencia ambientes, credenciais e membros",
-  member: "usa as ferramentas",
-  viewer: "só consulta",
-};
-const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none";
-const primary = "inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60";
+const field =
+  "h-10 rounded-lg bg-surface px-3 text-sm ring-1 ring-border transition placeholder:text-muted hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none";
+const primary =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60";
+const secondary =
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const ROLE_STYLE: Record<MemberRole, string> = {
+  owner: "bg-primary/12 text-primary ring-primary/25",
+  admin: "bg-accent/12 text-accent ring-accent/25",
+  member: "bg-surface-2 text-foreground ring-border",
+  viewer: "bg-surface-2 text-muted ring-border",
+};
 
 function Message({ state }: { state: { ok?: boolean; message?: string } | undefined }) {
   if (!state?.message) return null;
-  return <p role="status" className={cn("text-xs", state.ok ? "text-success" : "text-danger")}>{state.message}</p>;
+  return (
+    <p role="status" className={cn("flex items-center gap-1.5 text-xs", state.ok ? "text-success" : "text-danger")}>
+      {state.ok && <Check className="size-3.5" aria-hidden />}
+      {state.message}
+    </p>
+  );
 }
 
-function CreateWorkspace() {
+function RolePill({ role }: { role: MemberRole }) {
+  return <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1", ROLE_STYLE[role])}>{ROLE_LABEL[role]}</span>;
+}
+
+function Avatar({ label, square = false, className }: { label: string; square?: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid shrink-0 place-items-center bg-linear-to-br from-primary/85 to-accent/85 font-semibold text-primary-foreground",
+        square ? "rounded-lg" : "rounded-full",
+        className,
+      )}
+    >
+      {initialsOf(label)}
+    </span>
+  );
+}
+
+function Stat({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs ring-1 ring-border/60">
+      <Icon className="size-3.5 text-accent" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** Novo cliente (só admin TOTVS): fica recolhido atrás de um botão na lista de clientes. */
+function CreateWorkspace({ onClose }: { onClose: () => void }) {
   const [state, action, pending] = useActionState(createWorkspace, undefined);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.ok) ref.current?.reset();
   }, [state]);
   return (
-    <form ref={ref} action={action} className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3 shadow-sm">
-      <Building2 className="size-4 text-accent" aria-hidden />
-      <input name="name" placeholder="Nome do novo cliente (empresa)" aria-label="Nome do novo cliente" className={cn(field, "min-w-56 flex-1")} />
-      <button type="submit" disabled={pending} className={primary}>{pending ? "Criando..." : "Criar cliente"}</button>
-      <div className="w-full"><Message state={state} /></div>
-    </form>
-  );
-}
-
-function InviteForm({ workspaceId, canGrantOwner }: { workspaceId: string; canGrantOwner: boolean }) {
-  const [state, action, pending] = useActionState(addMember, undefined);
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state?.ok) ref.current?.reset();
-  }, [state]);
-  return (
-    <form ref={ref} action={action} className="space-y-2 rounded-lg bg-surface-2/60 p-3">
-      <input type="hidden" name="workspaceId" value={workspaceId} />
-      <div className="flex flex-wrap gap-2">
-        <input name="email" type="email" required placeholder="email@empresa.com.br" aria-label="E-mail" className={cn(field, "min-w-56 flex-1")} />
-        <select name="role" defaultValue="member" aria-label="Papel" className={field}>
-          {(Object.keys(ROLE_LABEL) as MemberRole[])
-            .filter((r) => r !== "owner" || canGrantOwner)
-            .map((r) => (
-              <option key={r} value={r}>{ROLE_LABEL[r]} · {ROLE_HINT[r]}</option>
-            ))}
-        </select>
+    <form ref={ref} action={action} className="space-y-2 rounded-xl bg-surface p-3 shadow-sm ring-1 ring-accent/30">
+      <label htmlFor="new-client" className="text-xs font-medium">
+        Nome do novo cliente (empresa)
+      </label>
+      <div className="flex gap-2">
+        <input id="new-client" name="name" autoFocus placeholder="Ex.: Empresa S.A." className={cn(field, "min-w-0 flex-1")} />
         <button type="submit" disabled={pending} className={primary}>
-          <UserPlus className="size-4" aria-hidden />
-          {pending ? "Enviando..." : "Adicionar"}
+          {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+          Criar
+        </button>
+        <button type="button" onClick={onClose} aria-label="Cancelar" className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2">
+          <X className="size-4" aria-hidden />
         </button>
       </div>
-      <p className="text-[11px] text-muted">Quem ainda não tem conta recebe um convite por e-mail e define a senha no primeiro acesso.</p>
+      <p className="text-[11px] text-muted">Depois de criar, convide o responsável pelo cliente como owner.</p>
       <Message state={state} />
     </form>
   );
 }
 
+/** Convite por e-mail com a escolha do papel em cartões (cada um diz o que o papel pode fazer). */
+function InvitePanel({ workspaceId, canGrantOwner, onClose }: { workspaceId: string; canGrantOwner: boolean; onClose: () => void }) {
+  const [state, action, pending] = useActionState(addMember, undefined);
+  const ref = useRef<HTMLFormElement>(null);
+  const [role, setRole] = useState<MemberRole>("member");
+  useEffect(() => {
+    if (state?.ok) ref.current?.reset();
+  }, [state]);
+  const roles = ROLE_ORDER.filter((r) => r !== "owner" || canGrantOwner);
+  return (
+    <form ref={ref} action={action} className="space-y-4 rounded-xl bg-surface-2/50 p-4 ring-1 ring-border/60">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">Convidar pessoa</p>
+          <p className="text-xs text-muted">Quem ainda não tem conta recebe um convite por e-mail e define a senha no primeiro acesso.</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar convite" className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-foreground">
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor="invite-email" className="text-xs font-medium">
+          E-mail
+        </label>
+        <input id="invite-email" name="email" type="email" required autoFocus placeholder="nome@empresa.com.br" className={cn(field, "w-full")} />
+      </div>
+      <fieldset className="space-y-1.5">
+        <legend className="text-xs font-medium">Papel</legend>
+        <div className="grid gap-2 @2xl/main:grid-cols-2">
+          {roles.map((r) => (
+            <label
+              key={r}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-lg bg-surface p-2.5 ring-1 transition-colors",
+                role === r ? "ring-2 ring-accent" : "ring-border hover:ring-muted/40",
+              )}
+            >
+              <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} className="mt-0.5 accent-[var(--color-accent)]" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{ROLE_LABEL[r]}</span>
+                <span className="block text-xs text-muted">{ROLE_HINT[r]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={primary}>
+          {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
+          {pending ? "Enviando..." : "Enviar convite"}
+        </button>
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** Papel do membro: troca na hora, com indicação de salvando e salvo. */
 function MemberRoleSelect({ workspaceId, member, canGrantOwner }: { workspaceId: string; member: MemberRow; canGrantOwner: boolean }) {
   const [state, action, pending] = useActionState(updateMemberRole, undefined);
   const locked = member.role === "owner" && !canGrantOwner;
@@ -80,17 +176,82 @@ function MemberRoleSelect({ workspaceId, member, canGrantOwner }: { workspaceId:
         defaultValue={member.role}
         disabled={pending || locked}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        aria-label={`Papel de ${member.email ?? "membro"}`}
-        className={cn(field, "py-1 text-xs")}
+        aria-label={`Papel de ${member.name ?? member.email ?? "membro"}`}
+        title={locked ? "Só o owner do cliente ou um admin TOTVS mexe no papel de owner" : ROLE_HINT[member.role]}
+        className="h-8 cursor-pointer rounded-lg bg-surface px-2 text-xs ring-1 ring-border transition hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none disabled:cursor-default disabled:opacity-70"
       >
-        {(Object.keys(ROLE_LABEL) as MemberRole[])
-          .filter((r) => r !== "owner" || canGrantOwner || member.role === "owner")
-          .map((r) => (
-            <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-          ))}
+        {ROLE_ORDER.filter((r) => r !== "owner" || canGrantOwner || member.role === "owner").map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABEL[r]}
+          </option>
+        ))}
       </select>
+      <span className="w-4" aria-live="polite">
+        {pending ? (
+          <LoaderCircle className="size-3.5 animate-spin text-muted motion-reduce:animate-none" aria-label="Salvando" />
+        ) : state?.ok ? (
+          <Check className="size-3.5 text-success" aria-label="Salvo" />
+        ) : null}
+      </span>
       {state?.message && !state.ok && <span className="text-[11px] text-danger">{state.message}</span>}
     </form>
+  );
+}
+
+/** Remover pede confirmação na própria linha (antes removia no primeiro clique). */
+function RemoveMember({ workspaceId, member, isMe }: { workspaceId: string; member: MemberRow; isMe: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const who = isMe ? "você mesmo" : (member.name ?? member.email ?? "este membro");
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        aria-label={`Remover ${who}`}
+        title="Remover do cliente"
+        className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <form action={removeMember} className="flex items-center gap-1.5">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="userId" value={member.userId} />
+      <span className="hidden text-xs text-muted @3xl/main:inline">Remover {isMe ? "você" : "?"}</span>
+      <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-lg px-2 text-xs text-muted hover:bg-surface-2">
+        Cancelar
+      </button>
+      <button type="submit" autoFocus className="h-8 rounded-lg bg-danger px-2.5 text-xs font-medium text-white hover:opacity-90">
+        Remover
+      </button>
+    </form>
+  );
+}
+
+function ClientRow({ client, selected }: { client: WorkspaceSummary; selected: boolean }) {
+  return (
+    <li>
+      <Link
+        href={`/clientes?ws=${client.id}`}
+        scroll={false}
+        aria-current={selected ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface-2",
+          selected && "bg-accent/10 ring-1 ring-accent/30 hover:bg-accent/10",
+        )}
+      >
+        <Avatar label={client.name.replace(/\s+-\s+workspace$/i, "")} square className="size-8 text-[11px]" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{client.name}</span>
+          <span className="block truncate text-[11px] text-muted">
+            {countLabel(client.environments, "ambiente", "ambientes")} · {countLabel(client.members, "membro", "membros")}
+          </span>
+        </span>
+        {client.myRole && <RolePill role={client.myRole} />}
+      </Link>
+    </li>
   );
 }
 
@@ -104,130 +265,213 @@ export function WorkspacesManager({
   selectedId,
   members,
   platformRole,
+  currentUserId = null,
 }: {
   workspaces: WorkspaceSummary[];
   selectedId: string | null;
   members: MemberRow[];
   platformRole: "analyst" | "admin" | null;
+  /** Para marcar "você" na lista de membros. */
+  currentUserId?: string | null;
 }) {
   const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  // Cliente com só uma pessoa: o convite já abre (o próximo passo natural é chamar alguém).
+  const [inviting, setInviting] = useState(members.length <= 1);
+  // Outro cliente escolhido: o convite volta ao padrão dele (padrão "ajustar estado durante a renderização").
+  const [seenClient, setSeenClient] = useState(selectedId);
+  if (seenClient !== selectedId) {
+    setSeenClient(selectedId);
+    setInviting(members.length <= 1);
+  }
   const shown = useMemo(() => {
     const words = norm(query).split(/\s+/).filter(Boolean);
     return workspaces.filter((w) => words.every((x) => norm(w.name).includes(x)));
   }, [workspaces, query]);
+  const { mine, others } = useMemo(() => splitClients(shown), [shown]);
   const selected = workspaces.find((w) => w.id === selectedId) ?? null;
+  const sorted = useMemo(() => sortMembers(members), [members]);
   // Usuário de um cliente só: sem a lista de clientes, vai direto aos membros.
   const singleClient = workspaces.length === 1 && !platformRole;
   const canGrantOwner = platformRole === "admin" || selected?.myRole === "owner";
+  const ownerCount = members.filter((m) => m.role === "owner").length;
+  const roleCounts = ROLE_ORDER.map((r) => [r, members.filter((m) => m.role === r).length] as const).filter(([, n]) => n > 0);
 
   return (
     <div className="space-y-4">
       {platformRole && (
-        <p className="rounded-lg bg-accent/8 px-3 py-2 text-xs">
-          Você é <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: vê todos os clientes em modo leitura.
-          Alterações nos ambientes de um cliente exigem entrar nele como admin (fica registrado na auditoria do cliente).
+        <p className="flex items-start gap-2 rounded-xl bg-accent/8 px-3.5 py-2.5 text-xs">
+          <ShieldCheck className="mt-px size-4 shrink-0 text-accent" aria-hidden />
+          <span>
+            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os clientes em modo leitura.
+            Para alterar ambientes de um cliente, entre nele como admin (fica registrado na auditoria do cliente).
+          </span>
         </p>
       )}
-      {platformRole === "admin" && <CreateWorkspace />}
 
-      <div className={cn("grid gap-4", !singleClient && "@4xl/main:grid-cols-[22rem_1fr]")}>
-        <section className={cn("space-y-2", singleClient && "hidden")}>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Buscar entre ${workspaces.length} cliente(s)…`}
-              aria-label="Buscar cliente"
-              className={cn(field, "h-9 w-full pl-9")}
-            />
-          </div>
-          <ul className="max-h-[32rem] space-y-1 overflow-y-auto rounded-xl bg-surface p-1.5 shadow-sm">
-            {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Nenhum cliente.</li>}
-            {shown.map((w) => (
-              <li key={w.id}>
-                <Link
-                  href={`/clientes?ws=${w.id}`}
-                  scroll={false}
-                  aria-current={w.id === selectedId ? "page" : undefined}
-                  className={cn("block rounded-lg px-3 py-2 transition-colors hover:bg-surface-2", w.id === selectedId && "bg-surface-2")}
-                >
-                  <span className="block truncate text-sm font-medium">{w.name}</span>
-                  <span className="block text-[11px] text-muted">
-                    {w.environments} ambiente(s) · {w.members} membro(s){w.myRole ? ` · você: ${ROLE_LABEL[w.myRole]}` : ""}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className={cn("grid items-start gap-4", !singleClient && "@4xl/main:grid-cols-[20rem_1fr]")}>
+        {!singleClient && (
+          <aside className="space-y-2 @4xl/main:sticky @4xl/main:top-20">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-semibold">
+                Clientes <span className="font-normal text-muted">{workspaces.length.toLocaleString("pt-BR")}</span>
+              </h2>
+              {platformRole === "admin" && !creating && (
+                <button type="button" onClick={() => setCreating(true)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-accent hover:bg-accent/10">
+                  <Plus className="size-3.5" aria-hidden />
+                  Novo cliente
+                </button>
+              )}
+            </div>
+            {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar cliente…"
+                aria-label="Buscar cliente"
+                className={cn(field, "h-9 w-full pl-9")}
+              />
+            </div>
+            <div className="max-h-[calc(100dvh-14rem)] space-y-3 overflow-y-auto rounded-xl bg-surface p-1.5 shadow-sm">
+              {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">Nenhum cliente com esse nome.</p>}
+              {platformRole && mine.length > 0 && others.length > 0 ? (
+                <>
+                  <ClientGroup title="Você participa" clients={mine} selectedId={selectedId} />
+                  <ClientGroup title="Demais clientes" clients={others} selectedId={selectedId} />
+                </>
+              ) : (
+                <ul className="space-y-0.5">
+                  {shown.map((w) => (
+                    <ClientRow key={w.id} client={w} selected={w.id === selectedId} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
+        )}
 
-        <section className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
+        <section className="overflow-hidden rounded-2xl bg-surface shadow-sm">
           {!selected ? (
-            <p className="text-sm text-muted">Escolha um cliente para ver quem tem acesso.</p>
+            <div className="p-10 text-center">
+              <Building2 className="mx-auto size-8 text-muted" aria-hidden />
+              <p className="mt-3 text-sm text-muted">Escolha um cliente para ver quem tem acesso.</p>
+            </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-semibold tracking-tight">{selected.name}</h2>
-                  <p className="text-xs text-muted">{selected.environments} ambiente(s) · {selected.members} membro(s)</p>
+              <div className="flex flex-wrap items-center gap-4 bg-linear-to-br from-primary/10 via-transparent to-accent/8 p-5">
+                <Avatar label={selected.name.replace(/\s+-\s+workspace$/i, "")} square className="size-12 text-base" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <h2 className="truncate text-lg font-semibold tracking-tight" title={selected.name}>
+                    {selected.name}
+                  </h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Stat icon={Server}>{countLabel(selected.environments, "ambiente", "ambientes")}</Stat>
+                    <Stat icon={Users}>{countLabel(selected.members, "membro", "membros")}</Stat>
+                    {selected.myRole && <Stat icon={ShieldCheck}>Você: {ROLE_LABEL[selected.myRole]}</Stat>}
+                  </div>
                 </div>
-                {platformRole && !selected.myRole && (
-                  <form action={joinAsAdmin}>
-                    <input type="hidden" name="workspaceId" value={selected.id} />
-                    <button type="submit" className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50" title="Fica registrado na auditoria do cliente">
-                      <LogIn className="size-3.5" aria-hidden />
-                      Entrar como admin
+                <div className="flex flex-wrap gap-2">
+                  {platformRole && !selected.myRole && (
+                    <form action={joinAsAdmin}>
+                      <input type="hidden" name="workspaceId" value={selected.id} />
+                      <button type="submit" className={secondary} title="Fica registrado na auditoria do cliente">
+                        <LogIn className="size-4" aria-hidden />
+                        Entrar como admin
+                      </button>
+                    </form>
+                  )}
+                  {selected.canManage && !inviting && (
+                    <button type="button" onClick={() => setInviting(true)} className={cn(primary, "h-9")}>
+                      <UserPlus className="size-4" aria-hidden />
+                      Convidar pessoa
                     </button>
-                  </form>
-                )}
+                  )}
+                </div>
               </div>
 
-              {selected.canManage && <InviteForm workspaceId={selected.id} canGrantOwner={canGrantOwner} />}
+              <div className="space-y-4 p-5">
+                {selected.canManage && inviting && <InvitePanel workspaceId={selected.id} canGrantOwner={canGrantOwner} onClose={() => setInviting(false)} />}
 
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted">
-                    <th className="py-2 pr-4 font-medium">Pessoa</th>
-                    <th className="py-2 pr-4 font-medium">Papel</th>
-                    <th className="py-2 pr-4 font-medium">Desde</th>
-                    <th className="py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((m) => (
-                    <tr key={m.userId} className="border-t border-border/60">
-                      <td className="py-2 pr-4">
-                        <span className="block">{m.name ?? m.email ?? "—"}</span>
-                        {m.name && <span className="block text-[11px] text-muted">{m.email}</span>}
-                      </td>
-                      <td className="py-2 pr-4">
-                        {selected.canManage ? <MemberRoleSelect workspaceId={selected.id} member={m} canGrantOwner={canGrantOwner} /> : ROLE_LABEL[m.role]}
-                      </td>
-                      <td className="py-2 pr-4 text-xs text-muted">{new Date(m.since).toLocaleDateString("pt-BR")}</td>
-                      <td className="py-2 text-right">
-                        {selected.canManage && (m.role !== "owner" || (canGrantOwner && members.filter((x) => x.role === "owner").length > 1)) && (
-                          <form action={removeMember}>
-                            <input type="hidden" name="workspaceId" value={selected.id} />
-                            <input type="hidden" name="userId" value={m.userId} />
-                            <button type="submit" className="text-xs text-danger hover:underline">Remover</button>
-                          </form>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {members.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-6 text-center text-sm text-muted">Ninguém ainda. Convide o responsável pelo cliente como owner.</td>
-                    </tr>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Quem tem acesso</h3>
+                  {roleCounts.length > 0 && (
+                    <p className="text-xs text-muted">{roleCounts.map(([r, n]) => `${n} ${n === 1 ? ROLE_LABEL[r].toLowerCase() : ROLE_PLURAL[r]}`).join(" · ")}</p>
                   )}
-                </tbody>
-              </table>
+                </div>
+
+                {sorted.length === 0 ? (
+                  <p className="rounded-xl bg-surface-2/50 py-8 text-center text-sm text-muted">Ninguém ainda. Convide o responsável pelo cliente como owner.</p>
+                ) : (
+                  <ul className="divide-y divide-border/60 rounded-xl ring-1 ring-border/60">
+                    {sorted.map((m) => {
+                      const isMe = m.userId === currentUserId;
+                      const label = m.name ?? m.email ?? "—";
+                      return (
+                        <li key={m.userId} className={cn("flex flex-wrap items-center gap-3 px-3.5 py-2.5", isMe && "bg-accent/5")}>
+                          <Avatar label={label} className="size-9 text-xs" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              <span className="truncate text-sm font-medium" title={label}>
+                                {label}
+                              </span>
+                              {isMe && <span className="rounded bg-accent/15 px-1.5 text-[10px] font-semibold tracking-wide text-accent uppercase">você</span>}
+                            </span>
+                            <span className="block truncate text-xs text-muted">
+                              {m.name && m.email ? `${m.email} · ` : ""}desde {new Date(m.since).toLocaleDateString("pt-BR")}
+                            </span>
+                          </span>
+                          {selected.canManage ? (
+                            <MemberRoleSelect workspaceId={selected.id} member={m} canGrantOwner={canGrantOwner} />
+                          ) : (
+                            <RolePill role={m.role} />
+                          )}
+                          <span className="flex w-8 justify-end">
+                            {selected.canManage && canRemoveMember(m, ownerCount, canGrantOwner) && (
+                              <RemoveMember workspaceId={selected.id} member={m} isMe={isMe} />
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                <details className="group rounded-xl bg-surface-2/40 px-3.5 py-2.5 text-sm">
+                  <summary className="cursor-pointer text-xs font-medium text-muted select-none group-open:text-foreground">O que cada papel pode fazer</summary>
+                  <dl className="mt-2 grid gap-2 @2xl/main:grid-cols-2">
+                    {ROLE_ORDER.map((r) => (
+                      <div key={r} className="flex items-start gap-2">
+                        <dt>
+                          <RolePill role={r} />
+                        </dt>
+                        <dd className="text-xs text-muted">{ROLE_HINT[r]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              </div>
             </>
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function ClientGroup({ title, clients, selectedId }: { title: string; clients: WorkspaceSummary[]; selectedId: string | null }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="px-2.5 pt-1 pb-0.5 text-[11px] font-medium tracking-wide text-muted uppercase">
+        {title} <span className="font-normal normal-case">({clients.length})</span>
+      </p>
+      <ul className="space-y-0.5">
+        {clients.map((w) => (
+          <ClientRow key={w.id} client={w} selected={w.id === selectedId} />
+        ))}
+      </ul>
     </div>
   );
 }
