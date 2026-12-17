@@ -30,7 +30,18 @@ function ago(iso: string, now: number): string {
  * Fluig). Resumo em números e uma lista enxuta, do pior para o melhor; cada linha leva ao
  * Monitoramento do ambiente. Sem busca nem filtro.
  */
-export function EnvironmentsHealth({ environments, overview, now }: { environments: Env[]; overview: EnvironmentOverview[]; now: number }) {
+export function EnvironmentsHealth({
+  environments,
+  overview,
+  now,
+  embedded = false,
+}: {
+  environments: Env[];
+  overview: EnvironmentOverview[];
+  now: number;
+  /** Dentro de outro painel (Início): sem título nem resumo próprios, só a lista. */
+  embedded?: boolean;
+}) {
   const byId = new Map(overview.map((o) => [o.environmentId, o]));
   const rows: Row[] = environments
     .map((env) => ({ env, o: byId.get(env.id) ?? null }))
@@ -53,8 +64,8 @@ export function EnvironmentsHealth({ environments, overview, now }: { environmen
   ];
 
   return (
-    <section aria-labelledby="saude-ambientes" className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <section aria-labelledby={embedded ? undefined : "saude-ambientes"} aria-label={embedded ? "Situação atual dos ambientes" : undefined} className="space-y-5">
+      <header className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-1", embedded && "hidden")}>
         <div>
           <h2 id="saude-ambientes" className="text-lg font-semibold tracking-tight">Saúde dos ambientes</h2>
           <p className="text-sm text-muted">
@@ -75,7 +86,7 @@ export function EnvironmentsHealth({ environments, overview, now }: { environmen
       ) : (
         <>
           {/* Resumo: um número por situação, sem cartões coloridos. */}
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border/50 shadow-sm @2xl/main:grid-cols-4">
+          <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border/50 shadow-sm @2xl/main:grid-cols-4", embedded && "hidden")}>
             {stats.map((s) => (
               <div key={s.key} className="bg-surface px-5 py-4">
                 <dt className="flex items-center gap-2 text-xs text-muted">
@@ -87,7 +98,7 @@ export function EnvironmentsHealth({ environments, overview, now }: { environmen
             ))}
           </dl>
 
-          <div className="overflow-hidden rounded-xl bg-surface shadow-sm">
+          <div className={cn("overflow-hidden rounded-xl bg-surface", embedded ? "-mx-5 -mb-5 rounded-none rounded-b-2xl border-t border-border/50" : "shadow-sm")}>
             {/* Cabeçalho das colunas (telas largas). */}
             <div
               aria-hidden

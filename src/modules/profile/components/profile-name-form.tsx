@@ -13,7 +13,7 @@ export function ProfileNameForm({ fullName, email }: { fullName: string | null; 
   const nameError = state?.errors?.name;
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} className="flex flex-1 flex-col gap-4" noValidate>
       <div className="space-y-1.5">
         <label htmlFor="profile-name" className="text-sm font-medium">
           Nome
@@ -73,7 +73,7 @@ export function ProfileNameForm({ fullName, email }: { fullName: string | null; 
       <button
         type="submit"
         disabled={pending || !changed}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+        className="mt-auto inline-flex h-11 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
       >
         {pending && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
         {pending ? "Salvando..." : "Salvar nome"}

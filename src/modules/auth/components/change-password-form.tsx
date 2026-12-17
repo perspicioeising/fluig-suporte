@@ -17,7 +17,7 @@ export function ChangePasswordForm() {
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="space-y-4" noValidate>
+    <form ref={formRef} action={action} className="flex flex-1 flex-col gap-4" noValidate>
       <PasswordInput id="current-password" name="currentPassword" label="Senha atual" autoComplete="current-password" errors={state?.errors?.currentPassword} />
       <PasswordInput id="new-password" name="newPassword" label="Nova senha" autoComplete="new-password" hint={PASSWORD_HINT} errors={state?.errors?.newPassword} />
       <PasswordInput id="confirm-password" name="confirm" label="Repita a nova senha" autoComplete="new-password" errors={state?.errors?.confirm} />
@@ -37,7 +37,7 @@ export function ChangePasswordForm() {
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+        className="mt-auto inline-flex h-11 items-center justify-center gap-2 self-start rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
       >
         {pending && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
         {pending ? "Salvando..." : "Alterar senha"}

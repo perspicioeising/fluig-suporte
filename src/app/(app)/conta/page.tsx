@@ -83,7 +83,7 @@ async function ProfileContent() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 @4xl/main:grid-cols-2">
+      <div className="grid gap-5 @4xl/main:grid-cols-2">
         <Card icon={UserRound} title="Dados pessoais" description="Como você aparece no Hubble.">
           <ProfileNameForm fullName={profile.fullName} email={profile.email} />
         </Card>
@@ -120,8 +120,8 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-5 rounded-2xl bg-surface p-6 shadow-sm">
-      <div className="flex items-start gap-3">
+    <div className="flex h-full flex-col gap-5 rounded-2xl bg-surface p-6 shadow-sm">
+      <div className="flex min-h-12 items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">
           <Icon className="size-4.5" aria-hidden />
         </span>
@@ -130,7 +130,8 @@ function Card({
           <p className="text-sm text-muted">{description}</p>
         </div>
       </div>
-      {children}
+      {/* O formulário ocupa o resto do cartão: com os cartões lado a lado, os botões ficam alinhados embaixo. */}
+      <div className="flex flex-1 flex-col">{children}</div>
     </div>
   );
 }
