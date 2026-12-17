@@ -168,8 +168,11 @@ export function LogAnalyzer({
     }
   }
 
-  /** `stored`: o arquivo é a cópia local do log baixado (não apaga a cópia ao analisar). */
-  async function run(file: File, fileHandle: FileSystemFileHandle | null = null, stored = false) {
+  /**
+   * `stored`: o arquivo é a cópia local do log baixado (não apaga a cópia ao analisar).
+   * Devolve false quando a leitura falhou (não conta cancelamento).
+   */
+  async function run(file: File, fileHandle: FileSystemFileHandle | null = null, stored = false): Promise<boolean> {
     // Outro arquivo em análise: a cópia do log baixado antes deixa de servir.
     if (!stored) void removeStoredLogs();
     setPhase("reading");
@@ -213,13 +216,18 @@ export function LogAnalyzer({
       setResult(res);
       onResult?.(res);
       setPhase("done");
+      return true;
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         setPhase("idle");
-      } else {
-        setError("Não foi possível ler o arquivo. Verifique se é um server.log de texto.");
-        setPhase("error");
+        return true;
       }
+      // O motivo real fica no console e, resumido, na mensagem (para diagnosticar sem adivinhar).
+      console.error("[analise-log] falha ao ler o arquivo:", e);
+      const detail = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : String(e).slice(0, 160);
+      setError(`Não foi possível ler o arquivo. Verifique se é um server.log de texto. (Detalhe: ${detail})`);
+      setPhase("error");
+      return false;
     } finally {
       abortRef.current = null;
     }
@@ -250,8 +258,10 @@ export function LogAnalyzer({
     // Cópia local: ao voltar à tela, o contexto das ocorrências continua disponível sem baixar de novo.
     const saved = await storeDownloadedLog(file);
     setDownload(null);
-    if (saved) await run(saved.file, saved.handle, true);
-    else await run(file);
+    // A cópia local é só conveniência: se a leitura dela falhar, descarta e analisa o arquivo em memória.
+    if (saved && (await run(saved.file, saved.handle, true))) return;
+    if (saved) console.warn("[analise-log] cópia local do log falhou; analisando o arquivo em memória.");
+    await run(file);
   }
 
   function pick(files: FileList | null) {
