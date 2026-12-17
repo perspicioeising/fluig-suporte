@@ -1,13 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, CircleCheck, KeyRound, Lock, PencilLine, Plus, Power, Search, Server, ServerCog, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  CircleCheck,
+  KeyRound,
+  Lock,
+  PencilLine,
+  Plus,
+  Power,
+  Search,
+  Server,
+  ServerCog,
+  TriangleAlert,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { countLabel } from "@/lib/plural";
 import { initialsOf } from "@/modules/profile/display";
 import { setEnvironmentActive } from "../actions";
-import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
+import {
+  AUTH_LABELS,
+  AUTH_TYPES,
+  type AuthType,
+  type EnvironmentSummary,
+} from "../constants";
 import {
   EMPTY_FILTERS,
   countEnvironments,
@@ -17,8 +42,15 @@ import {
   type EnvironmentFilters,
   type StatusFilter,
 } from "../environments-view";
+import { ExpandAllToggle } from "@/components/ui/collapsible-panel";
 import { useEnvironment } from "./environment-context";
-import { CreateEnvironmentForm, CredentialsForm, DeleteEnvironment, EnvironmentEditForm, PortalAccessForm } from "./environment-forms";
+import {
+  CreateEnvironmentForm,
+  CredentialsForm,
+  DeleteEnvironment,
+  EnvironmentEditForm,
+  PortalAccessForm,
+} from "./environment-forms";
 
 const hostOf = (url: string) => {
   try {
@@ -28,9 +60,18 @@ const hostOf = (url: string) => {
   }
 };
 
-type DrawerState = { kind: "novo" } | { kind: "editar"; id: string; tab: "dados" | "credenciais" } | null;
+type DrawerState =
+  | { kind: "novo" }
+  | { kind: "editar"; id: string; tab: "dados" | "credenciais" }
+  | null;
 
-const SHORT_AUTH: Record<AuthType, string> = { none: "Nenhuma", basic: "Basic", bearer: "Bearer", header: "Header", oauth1: "OAuth 1.0a" };
+const SHORT_AUTH: Record<AuthType, string> = {
+  none: "Nenhuma",
+  basic: "Basic",
+  bearer: "Bearer",
+  header: "Header",
+  oauth1: "OAuth 1.0a",
+};
 
 const selectClass =
   "h-10 cursor-pointer rounded-lg bg-surface px-3 text-sm shadow-sm ring-1 ring-border/60 transition hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none";
@@ -39,7 +80,17 @@ const selectClass =
  * Chave liga/desliga da situação do ambiente, direto na lista. Atualiza na hora (otimista) e volta
  * ao valor anterior se o servidor recusar. O clique não abre o painel de edição da linha.
  */
-function ActiveToggle({ id, name, active, onError }: { id: string; name: string; active: boolean; onError: (m: string | null) => void }) {
+function ActiveToggle({
+  id,
+  name,
+  active,
+  onError,
+}: {
+  id: string;
+  name: string;
+  active: boolean;
+  onError: (m: string | null) => void;
+}) {
   const router = useRouter();
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const [pending, start] = useTransition();
@@ -57,7 +108,9 @@ function ActiveToggle({ id, name, active, onError }: { id: string; name: string;
       role="switch"
       aria-checked={on}
       aria-label={`${on ? "Desativar" : "Ativar"} o ambiente ${name}`}
-      title={on ? "Ativo: clique para desativar" : "Inativo: clique para ativar"}
+      title={
+        on ? "Ativo: clique para desativar" : "Inativo: clique para ativar"
+      }
       disabled={pending}
       onClick={(ev) => {
         ev.stopPropagation();
@@ -68,7 +121,10 @@ function ActiveToggle({ id, name, active, onError }: { id: string; name: string;
           const res = await setEnvironmentActive(id, next);
           if (!res?.ok) {
             setOptimistic(null);
-            onError(res?.message ?? "Não foi possível alterar a situação do ambiente.");
+            onError(
+              res?.message ??
+                "Não foi possível alterar a situação do ambiente.",
+            );
             return;
           }
           router.refresh();
@@ -76,9 +132,22 @@ function ActiveToggle({ id, name, active, onError }: { id: string; name: string;
       }}
       className="inline-flex items-center gap-2 rounded-full py-0.5 pr-0.5 pl-2 text-xs transition-colors hover:bg-surface-2 disabled:opacity-60"
     >
-      <span className={on ? "text-success" : "text-muted"}>{on ? "Ativo" : "Inativo"}</span>
-      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-success" : "bg-muted/40")} aria-hidden>
-        <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", on ? "left-[1.125rem]" : "left-0.5")} />
+      <span className={on ? "text-success" : "text-muted"}>
+        {on ? "Ativo" : "Inativo"}
+      </span>
+      <span
+        className={cn(
+          "relative h-5 w-9 rounded-full transition-colors",
+          on ? "bg-success" : "bg-muted/40",
+        )}
+        aria-hidden
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]",
+            on ? "left-[1.125rem]" : "left-0.5",
+          )}
+        />
       </span>
     </button>
   );
@@ -102,7 +171,11 @@ function SummaryCard({
   active: boolean;
   onClick: () => void;
 }) {
-  const toneText = { accent: "text-accent", success: "text-success", warning: "text-warning" }[tone];
+  const toneText = {
+    accent: "text-accent",
+    success: "text-success",
+    warning: "text-warning",
+  }[tone];
   const highlight = value > 0 && tone === "warning";
   return (
     <button
@@ -115,21 +188,38 @@ function SummaryCard({
       )}
     >
       <span className="flex items-center gap-2 text-xs font-medium text-muted">
-        <Icon className={cn("size-4", value === 0 ? "text-muted" : toneText)} aria-hidden />
+        <Icon
+          className={cn("size-4", value === 0 ? "text-muted" : toneText)}
+          aria-hidden
+        />
         {label}
       </span>
-      <span className={cn("text-2xl font-semibold tabular-nums", highlight ? toneText : "text-foreground")}>{value.toLocaleString("pt-BR")}</span>
-      <span className="text-xs text-muted group-hover:text-foreground">{hint}</span>
+      <span
+        className={cn(
+          "text-2xl font-semibold tabular-nums",
+          highlight ? toneText : "text-foreground",
+        )}
+      >
+        {value.toLocaleString("pt-BR")}
+      </span>
+      <span className="text-xs text-muted group-hover:text-foreground">
+        {hint}
+      </span>
     </button>
   );
 }
 
 function AuthBadge({ type }: { type: AuthType }) {
-  return <span className="inline-flex rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted ring-1 ring-border/60">{SHORT_AUTH[type]}</span>;
+  return (
+    <span className="inline-flex rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted ring-1 ring-border/60">
+      {SHORT_AUTH[type]}
+    </span>
+  );
 }
 
 function CredentialStatus({ env }: { env: EnvironmentSummary }) {
-  if (env.auth_type === "none") return <span className="text-xs text-muted">Não usa</span>;
+  if (env.auth_type === "none")
+    return <span className="text-xs text-muted">Não usa</span>;
   return env.has_credentials ? (
     <span className="inline-flex items-center gap-1.5 text-xs text-success">
       <KeyRound className="size-3.5" aria-hidden />
@@ -146,7 +236,10 @@ function CredentialStatus({ env }: { env: EnvironmentSummary }) {
 function AccessStatus({ write }: { write: boolean }) {
   // Discreto na linha (costuma valer para quase todos); o total fica no resumo do topo.
   return write ? (
-    <span title="O Hubble pode enviar POST, PUT, PATCH e DELETE a este ambiente" className="inline-flex items-center gap-1.5 text-xs text-foreground/80">
+    <span
+      title="O Hubble pode enviar POST, PUT, PATCH e DELETE a este ambiente"
+      className="inline-flex items-center gap-1.5 text-xs text-foreground/80"
+    >
       <PencilLine className="size-3.5 text-warning" aria-hidden />
       Leitura e escrita
     </span>
@@ -172,19 +265,34 @@ export function EnvironmentsManager({
 }) {
   const clients = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const e of environments) if (e.workspace_id) byId.set(e.workspace_id, e.workspace_name ?? "Sem nome");
-    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    for (const e of environments)
+      if (e.workspace_id)
+        byId.set(e.workspace_id, e.workspace_name ?? "Sem nome");
+    return [...byId]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [environments]);
   // Vários clientes visíveis (analista TOTVS ou usuário de mais de um cliente): agrupa e filtra por cliente.
   const multiClient = clients.length > 1;
   const [filters, setFilters] = useState<EnvironmentFilters>(EMPTY_FILTERS);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Grupos por cliente começam fechados (a lista fica curta mesmo com muitos clientes). Com busca ou
+  // filtro ativo, abrem sozinhos para mostrar o resultado; nesse modo, o clique fecha um grupo.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [hiddenWhileFiltering, setHiddenWhileFiltering] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const currentId = useEnvironment()?.current?.id ?? null;
   // Só owner/admin do cliente ativam/desativam (analista TOTVS em leitura vê só a situação).
-  const manageable = useMemo(() => new Set(adminWorkspaces.map((w) => w.id)), [adminWorkspaces]);
-  const set = <K extends keyof EnvironmentFilters>(key: K, value: EnvironmentFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const manageable = useMemo(
+    () => new Set(adminWorkspaces.map((w) => w.id)),
+    [adminWorkspaces],
+  );
+  const set = <K extends keyof EnvironmentFilters>(
+    key: K,
+    value: EnvironmentFilters[K],
+  ) => setFilters((f) => ({ ...f, [key]: value }));
 
   const close = useCallback(() => setDrawer(null), []);
 
@@ -195,40 +303,107 @@ export function EnvironmentsManager({
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer]);
 
-  const filtered = useMemo(() => filterEnvironments(environments, filters), [environments, filters]);
+  const filtered = useMemo(
+    () => filterEnvironments(environments, filters),
+    [environments, filters],
+  );
   const counts = useMemo(() => countEnvironments(environments), [environments]);
   const groups = useMemo(
-    () => (multiClient && filters.client === "todos" ? groupByClient(filtered, currentId) : [{ id: "todos", name: "", items: groupByClient(filtered, currentId).flatMap((g) => g.items) }]),
+    () =>
+      multiClient && filters.client === "todos"
+        ? groupByClient(filtered, currentId)
+        : [
+            {
+              id: "todos",
+              name: "",
+              items: groupByClient(filtered, currentId).flatMap((g) => g.items),
+            },
+          ],
     [filtered, multiClient, filters.client, currentId],
   );
   const grouped = multiClient && filters.client === "todos";
   const filtering = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
 
-  const current = drawer?.kind === "editar" ? (environments.find((e) => e.id === drawer.id) ?? null) : null;
-  const usedAuth = AUTH_TYPES.filter((t) => environments.some((e) => e.auth_type === t));
-  const toggleStatus = (s: StatusFilter) => set("status", filters.status === s ? "todos" : s);
+  const current =
+    drawer?.kind === "editar"
+      ? (environments.find((e) => e.id === drawer.id) ?? null)
+      : null;
+  const usedAuth = AUTH_TYPES.filter((t) =>
+    environments.some((e) => e.auth_type === t),
+  );
+  const toggleStatus = (s: StatusFilter) =>
+    set("status", filters.status === s ? "todos" : s);
+  const flip = (set: Set<string>, id: string) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  };
   const toggleGroup = (id: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    filtering
+      ? setHiddenWhileFiltering((prev) => flip(prev, id))
+      : setExpanded((prev) => flip(prev, id));
+  const allOpen = groups.every((g) => expanded.has(g.id));
 
   return (
     <div className="space-y-4">
       {environments.length > 0 && (
         <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
-          <SummaryCard icon={Server} label="Ambientes" value={counts.total} hint={multiClient ? `em ${countLabel(clients.length, "cliente", "clientes")}` : "cadastrados"} tone="accent" active={filters.status === "todos"} onClick={() => set("status", "todos")} />
-          <SummaryCard icon={Power} label="Ativos" value={counts.ativos} hint={counts.inativos ? `${counts.inativos} inativo${counts.inativos === 1 ? "" : "s"}` : "todos ativos"} tone="success" active={filters.status === "ativos"} onClick={() => toggleStatus("ativos")} />
-          <SummaryCard icon={KeyRound} label="Sem credencial" value={counts.semCredencial} hint={counts.semCredencial ? "não conectam ainda" : "tudo cadastrado"} tone="warning" active={filters.status === "sem-credencial"} onClick={() => toggleStatus("sem-credencial")} />
-          <SummaryCard icon={PencilLine} label="Escrita liberada" value={counts.escrita} hint={counts.escrita ? "podem alterar o Fluig" : "todos só leitura"} tone="warning" active={filters.status === "escrita"} onClick={() => toggleStatus("escrita")} />
+          <SummaryCard
+            icon={Server}
+            label="Ambientes"
+            value={counts.total}
+            hint={
+              multiClient
+                ? `em ${countLabel(clients.length, "cliente", "clientes")}`
+                : "cadastrados"
+            }
+            tone="accent"
+            active={filters.status === "todos"}
+            onClick={() => set("status", "todos")}
+          />
+          <SummaryCard
+            icon={Power}
+            label="Ativos"
+            value={counts.ativos}
+            hint={
+              counts.inativos
+                ? `${counts.inativos} inativo${counts.inativos === 1 ? "" : "s"}`
+                : "todos ativos"
+            }
+            tone="success"
+            active={filters.status === "ativos"}
+            onClick={() => toggleStatus("ativos")}
+          />
+          <SummaryCard
+            icon={KeyRound}
+            label="Sem credencial"
+            value={counts.semCredencial}
+            hint={
+              counts.semCredencial ? "não conectam ainda" : "tudo cadastrado"
+            }
+            tone="warning"
+            active={filters.status === "sem-credencial"}
+            onClick={() => toggleStatus("sem-credencial")}
+          />
+          <SummaryCard
+            icon={PencilLine}
+            label="Escrita liberada"
+            value={counts.escrita}
+            hint={counts.escrita ? "podem alterar o Fluig" : "todos só leitura"}
+            tone="warning"
+            active={filters.status === "escrita"}
+            onClick={() => toggleStatus("escrita")}
+          />
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             value={filters.query}
@@ -239,7 +414,12 @@ export function EnvironmentsManager({
           />
         </div>
         {multiClient && (
-          <select value={filters.client} onChange={(e) => set("client", e.target.value)} aria-label="Cliente" className={cn(selectClass, "max-w-60")}>
+          <select
+            value={filters.client}
+            onChange={(e) => set("client", e.target.value)}
+            aria-label="Cliente"
+            className={cn(selectClass, "max-w-60")}
+          >
             <option value="todos">Todos os clientes</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
@@ -249,7 +429,12 @@ export function EnvironmentsManager({
           </select>
         )}
         {usedAuth.length > 1 && (
-          <select value={filters.auth} onChange={(e) => set("auth", e.target.value as AuthType | "todas")} aria-label="Autenticação" className={selectClass}>
+          <select
+            value={filters.auth}
+            onChange={(e) => set("auth", e.target.value as AuthType | "todas")}
+            aria-label="Autenticação"
+            className={selectClass}
+          >
             <option value="todas">Qualquer autenticação</option>
             {usedAuth.map((t) => (
               <option key={t} value={t}>
@@ -270,8 +455,16 @@ export function EnvironmentsManager({
 
       {filtering && environments.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          Mostrando <strong className="text-foreground tabular-nums">{filtered.length}</strong> de {countLabel(environments.length, "ambiente", "ambientes")}
-          <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-accent hover:bg-accent/10">
+          Mostrando{" "}
+          <strong className="text-foreground tabular-nums">
+            {filtered.length}
+          </strong>{" "}
+          de {countLabel(environments.length, "ambiente", "ambientes")}
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-accent hover:bg-accent/10"
+          >
             <X className="size-3" aria-hidden />
             Limpar filtros
           </button>
@@ -279,9 +472,17 @@ export function EnvironmentsManager({
       )}
 
       {toggleError && (
-        <p role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+        <p
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger"
+        >
           {toggleError}
-          <button type="button" onClick={() => setToggleError(null)} aria-label="Fechar aviso" className="rounded p-0.5 hover:bg-danger/10">
+          <button
+            type="button"
+            onClick={() => setToggleError(null)}
+            aria-label="Fechar aviso"
+            className="rounded p-0.5 hover:bg-danger/10"
+          >
             <X className="size-4" aria-hidden />
           </button>
         </p>
@@ -291,135 +492,275 @@ export function EnvironmentsManager({
         <div className="rounded-2xl bg-surface p-10 text-center shadow-sm">
           <ServerCog className="mx-auto size-8 text-muted" aria-hidden />
           <p className="mt-3 font-medium">Nenhum ambiente cadastrado</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">Cadastre o primeiro ambiente Fluig para testar APIs, importar WSDLs e monitorar.</p>
-          <button type="button" onClick={() => setDrawer({ kind: "novo" })} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
+            Cadastre o primeiro ambiente Fluig para testar APIs, importar WSDLs
+            e monitorar.
+          </p>
+          <button
+            type="button"
+            onClick={() => setDrawer({ kind: "novo" })}
+            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
             Cadastrar ambiente
           </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl bg-surface p-8 text-center shadow-sm">
-          <p className="text-sm text-muted">Nenhum ambiente com esses filtros.</p>
-          <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className="mt-3 text-sm font-medium text-accent hover:underline">
+          <p className="text-sm text-muted">
+            Nenhum ambiente com esses filtros.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="mt-3 text-sm font-medium text-accent hover:underline"
+          >
             Limpar filtros
           </button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-          <table className="w-full text-sm">
-            <thead className="sr-only @2xl/main:not-sr-only">
-              <tr className="text-left text-xs text-muted">
-                <th className="px-4 py-3 font-medium">Ambiente</th>
-                <th className="hidden px-4 py-3 font-medium @3xl/main:table-cell">Autenticação</th>
-                <th className="hidden px-4 py-3 font-medium @2xl/main:table-cell">Credenciais</th>
-                <th className="hidden px-4 py-3 font-medium @3xl/main:table-cell">Acesso</th>
-                <th className="px-4 py-3 text-right font-medium">Situação</th>
-              </tr>
-            </thead>
-            {groups.map((g) => {
-              const open = !grouped || !collapsed.has(g.id);
-              const missing = g.items.filter(missingCredentials).length;
-              return (
-                <tbody key={g.id} className={cn(grouped && "border-t border-border/60 first-of-type:border-t-0")}>
-                  {grouped && (
-                    <tr className="bg-surface-2/50">
-                      <th colSpan={5} className="p-0 text-left font-normal">
-                        <button
-                          type="button"
-                          onClick={() => toggleGroup(g.id)}
-                          aria-expanded={open}
-                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2"
-                        >
-                          <span
-                            aria-hidden
-                            className="grid size-7 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary/85 to-accent/85 text-[10px] font-semibold text-primary-foreground"
+        <div className="space-y-2">
+          {grouped && !filtering && groups.length > 1 && (
+            <div className="flex items-center justify-between gap-2 px-1">
+              <p className="text-xs text-muted">
+                {countLabel(groups.length, "cliente", "clientes")} · clique num
+                cliente para ver os ambientes
+              </p>
+              <ExpandAllToggle
+                open={allOpen}
+                onChange={(open) =>
+                  setExpanded(
+                    open ? new Set(groups.map((g) => g.id)) : new Set(),
+                  )
+                }
+              />
+            </div>
+          )}
+          <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
+            <table className="w-full text-sm">
+              <thead className="sr-only @2xl/main:not-sr-only">
+                <tr className="text-left text-xs text-muted">
+                  <th className="px-4 py-3 font-medium">Ambiente</th>
+                  <th className="hidden px-4 py-3 font-medium @3xl/main:table-cell">
+                    Autenticação
+                  </th>
+                  <th className="hidden px-4 py-3 font-medium @2xl/main:table-cell">
+                    Credenciais
+                  </th>
+                  <th className="hidden px-4 py-3 font-medium @3xl/main:table-cell">
+                    Acesso
+                  </th>
+                  <th className="px-4 py-3 text-right font-medium">Situação</th>
+                </tr>
+              </thead>
+              {groups.map((g) => {
+                const open =
+                  !grouped ||
+                  (filtering
+                    ? !hiddenWhileFiltering.has(g.id)
+                    : expanded.has(g.id));
+                const missing = g.items.filter(missingCredentials).length;
+                return (
+                  <tbody
+                    key={g.id}
+                    className={cn(
+                      grouped &&
+                        "border-t border-border/60 first-of-type:border-t-0",
+                    )}
+                  >
+                    {grouped && (
+                      <tr className="bg-surface-2/50">
+                        <th colSpan={5} className="p-0 text-left font-normal">
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(g.id)}
+                            aria-expanded={open}
+                            className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2"
                           >
-                            {initialsOf(g.name.replace(/\s+-\s+workspace$/i, ""))}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{g.name}</span>
-                          {missing > 0 && (
-                            <span className="hidden items-center gap-1 text-xs text-warning @2xl/main:inline-flex">
-                              <TriangleAlert className="size-3.5" aria-hidden />
-                              {missing} sem credencial
-                            </span>
-                          )}
-                          <span className="text-xs text-muted tabular-nums">{countLabel(g.items.length, "ambiente", "ambientes")}</span>
-                          <ChevronDown className={cn("size-4 text-muted transition-transform", !open && "-rotate-90")} aria-hidden />
-                        </button>
-                      </th>
-                    </tr>
-                  )}
-                  {open &&
-                    g.items.map((e) => {
-                      const selected = drawer?.kind === "editar" && drawer.id === e.id;
-                      const inUse = e.id === currentId;
-                      return (
-                        <tr
-                          key={e.id}
-                          onClick={() => setDrawer({ kind: "editar", id: e.id, tab: missingCredentials(e) ? "credenciais" : "dados" })}
-                          className={cn("cursor-pointer border-t border-border/40 transition-colors hover:bg-accent/5", selected && "bg-accent/10", !e.is_active && "opacity-60")}
-                        >
-                          <td className="max-w-0 py-2.5 pr-4 pl-4">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <button type="button" className="truncate text-left font-medium" aria-label={`Abrir ${e.name}`}>
-                                {e.name}
-                              </button>
-                              {inUse && (
-                                <span title="Ambiente selecionado no cabeçalho" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                                  <CircleCheck className="size-3" aria-hidden />
-                                  Em uso
-                                </span>
+                            <span
+                              aria-hidden
+                              className="grid size-7 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary/85 to-accent/85 text-[10px] font-semibold text-primary-foreground"
+                            >
+                              {initialsOf(
+                                g.name.replace(/\s+-\s+workspace$/i, ""),
                               )}
                             </span>
-                            <span className="block truncate font-mono text-xs text-muted" title={e.base_url}>
-                              {!grouped && multiClient && e.workspace_name && <span className="mr-1.5 font-sans font-medium text-foreground/80">{e.workspace_name}</span>}
-                              {hostOf(e.base_url)}
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                              {g.name}
                             </span>
-                          </td>
-                          <td className="hidden px-4 py-2.5 @3xl/main:table-cell">
-                            <AuthBadge type={e.auth_type} />
-                          </td>
-                          <td className="hidden px-4 py-2.5 @2xl/main:table-cell">
-                            <CredentialStatus env={e} />
-                          </td>
-                          <td className="hidden px-4 py-2.5 @3xl/main:table-cell">
-                            <AccessStatus write={e.allow_write_methods} />
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
-                            {e.workspace_id && manageable.has(e.workspace_id) ? (
-                              <ActiveToggle id={e.id} name={e.name} active={e.is_active} onError={setToggleError} />
-                            ) : (
-                              <span className={cn("inline-flex items-center gap-1.5 text-xs", e.is_active ? "text-success" : "text-muted")}>
-                                <span className={cn("size-2 rounded-full", e.is_active ? "bg-success" : "bg-muted/50")} aria-hidden />
-                                {e.is_active ? "Ativo" : "Inativo"}
+                            {missing > 0 && (
+                              <span className="hidden items-center gap-1 text-xs text-warning @2xl/main:inline-flex">
+                                <TriangleAlert
+                                  className="size-3.5"
+                                  aria-hidden
+                                />
+                                {missing} sem credencial
                               </span>
                             )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              );
-            })}
-          </table>
+                            <span className="text-xs text-muted tabular-nums">
+                              {countLabel(
+                                g.items.length,
+                                "ambiente",
+                                "ambientes",
+                              )}
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                "size-4 text-muted transition-transform",
+                                !open && "-rotate-90",
+                              )}
+                              aria-hidden
+                            />
+                          </button>
+                        </th>
+                      </tr>
+                    )}
+                    {open &&
+                      g.items.map((e) => {
+                        const selected =
+                          drawer?.kind === "editar" && drawer.id === e.id;
+                        const inUse = e.id === currentId;
+                        return (
+                          <tr
+                            key={e.id}
+                            onClick={() =>
+                              setDrawer({
+                                kind: "editar",
+                                id: e.id,
+                                tab: missingCredentials(e)
+                                  ? "credenciais"
+                                  : "dados",
+                              })
+                            }
+                            className={cn(
+                              "cursor-pointer border-t border-border/40 transition-colors hover:bg-accent/5",
+                              selected && "bg-accent/10",
+                              !e.is_active && "opacity-60",
+                            )}
+                          >
+                            <td className="max-w-0 py-2.5 pr-4 pl-4">
+                              <span className="flex min-w-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  className="truncate text-left font-medium"
+                                  aria-label={`Abrir ${e.name}`}
+                                >
+                                  {e.name}
+                                </button>
+                                {inUse && (
+                                  <span
+                                    title="Ambiente selecionado no cabeçalho"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold text-accent"
+                                  >
+                                    <CircleCheck
+                                      className="size-3"
+                                      aria-hidden
+                                    />
+                                    Em uso
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className="block truncate font-mono text-xs text-muted"
+                                title={e.base_url}
+                              >
+                                {!grouped &&
+                                  multiClient &&
+                                  e.workspace_name && (
+                                    <span className="mr-1.5 font-sans font-medium text-foreground/80">
+                                      {e.workspace_name}
+                                    </span>
+                                  )}
+                                {hostOf(e.base_url)}
+                              </span>
+                            </td>
+                            <td className="hidden px-4 py-2.5 @3xl/main:table-cell">
+                              <AuthBadge type={e.auth_type} />
+                            </td>
+                            <td className="hidden px-4 py-2.5 @2xl/main:table-cell">
+                              <CredentialStatus env={e} />
+                            </td>
+                            <td className="hidden px-4 py-2.5 @3xl/main:table-cell">
+                              <AccessStatus write={e.allow_write_methods} />
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              {e.workspace_id &&
+                              manageable.has(e.workspace_id) ? (
+                                <ActiveToggle
+                                  id={e.id}
+                                  name={e.name}
+                                  active={e.is_active}
+                                  onError={setToggleError}
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 text-xs",
+                                    e.is_active ? "text-success" : "text-muted",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "size-2 rounded-full",
+                                      e.is_active
+                                        ? "bg-success"
+                                        : "bg-muted/50",
+                                    )}
+                                    aria-hidden
+                                  />
+                                  {e.is_active ? "Ativo" : "Inativo"}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
         </div>
       )}
 
       {drawer && (
         <div className="fixed inset-0 z-50">
-          <div aria-hidden onClick={close} className="absolute inset-0 bg-black/30 animate-fade-in" />
+          <div
+            aria-hidden
+            onClick={close}
+            className="absolute inset-0 bg-black/30 animate-fade-in"
+          />
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label={drawer.kind === "novo" ? "Novo ambiente" : `Ambiente ${current?.name ?? ""}`}
+            aria-label={
+              drawer.kind === "novo"
+                ? "Novo ambiente"
+                : `Ambiente ${current?.name ?? ""}`
+            }
             className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-surface shadow-2xl animate-slide-in-right"
           >
             <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold tracking-tight">{drawer.kind === "novo" ? "Novo ambiente" : current?.name}</h2>
-                {current && <p className="truncate font-mono text-xs text-muted">{current.base_url}</p>}
-                {current && <p className="mt-1 text-xs text-muted">{AUTH_LABELS[current.auth_type]}</p>}
+                <h2 className="truncate text-lg font-semibold tracking-tight">
+                  {drawer.kind === "novo" ? "Novo ambiente" : current?.name}
+                </h2>
+                {current && (
+                  <p className="truncate font-mono text-xs text-muted">
+                    {current.base_url}
+                  </p>
+                )}
+                {current && (
+                  <p className="mt-1 text-xs text-muted">
+                    {AUTH_LABELS[current.auth_type]}
+                  </p>
+                )}
               </div>
-              <button type="button" onClick={close} aria-label="Fechar (Esc)" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground">
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Fechar (Esc)"
+                className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-foreground"
+              >
                 <X className="size-5" aria-hidden />
               </button>
             </div>
@@ -432,7 +773,12 @@ export function EnvironmentsManager({
                     role="tab"
                     aria-selected={drawer.tab === t}
                     onClick={() => setDrawer({ ...drawer, tab: t })}
-                    className={cn("rounded-lg px-3 py-1.5 text-sm transition-colors", drawer.tab === t ? "bg-surface-2 font-medium" : "text-muted hover:text-foreground")}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-sm transition-colors",
+                      drawer.tab === t
+                        ? "bg-surface-2 font-medium"
+                        : "text-muted hover:text-foreground",
+                    )}
                   >
                     {t === "dados" ? "Dados" : "Credenciais"}
                   </button>
@@ -441,26 +787,43 @@ export function EnvironmentsManager({
             )}
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              {drawer.kind === "novo" && <CreateEnvironmentForm onDone={close} workspaces={adminWorkspaces} />}
-              {drawer.kind === "editar" && current && drawer.tab === "dados" && (
-                <div className="space-y-8">
-                  <EnvironmentEditForm key={current.id} env={current} />
-                  <DeleteEnvironment env={current} />
-                </div>
+              {drawer.kind === "novo" && (
+                <CreateEnvironmentForm
+                  onDone={close}
+                  workspaces={adminWorkspaces}
+                />
               )}
-              {drawer.kind === "editar" && current && drawer.tab === "credenciais" && (
-                <div className="space-y-6">
-                  <CredentialsForm key={current.id} env={current} />
-                  <PortalAccessForm
-                    key={`portal-${current.id}`}
-                    env={current}
-                    siblings={environments.filter(
-                      (e) => e.id !== current.id && e.auth_type === "basic" && e.has_credentials && hostOf(e.base_url) === hostOf(current.base_url),
-                    )}
-                  />
-                </div>
+              {drawer.kind === "editar" &&
+                current &&
+                drawer.tab === "dados" && (
+                  <div className="space-y-8">
+                    <EnvironmentEditForm key={current.id} env={current} />
+                    <DeleteEnvironment env={current} />
+                  </div>
+                )}
+              {drawer.kind === "editar" &&
+                current &&
+                drawer.tab === "credenciais" && (
+                  <div className="space-y-6">
+                    <CredentialsForm key={current.id} env={current} />
+                    <PortalAccessForm
+                      key={`portal-${current.id}`}
+                      env={current}
+                      siblings={environments.filter(
+                        (e) =>
+                          e.id !== current.id &&
+                          e.auth_type === "basic" &&
+                          e.has_credentials &&
+                          hostOf(e.base_url) === hostOf(current.base_url),
+                      )}
+                    />
+                  </div>
+                )}
+              {drawer.kind === "editar" && !current && (
+                <p className="text-sm text-muted">
+                  Este ambiente não existe mais.
+                </p>
               )}
-              {drawer.kind === "editar" && !current && <p className="text-sm text-muted">Este ambiente não existe mais.</p>}
             </div>
           </aside>
         </div>

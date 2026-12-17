@@ -10,7 +10,6 @@ import { countLabel } from "@/lib/plural";
 import { ACTIVITY_DAYS, HEALTH_DAYS, loadActivity, loadHealthMap, loadMonitored } from "@/modules/dashboard/queries";
 import { DASHBOARD_TZ, greeting } from "@/modules/dashboard/stats";
 import { DashPanel, HealthHeatmap, KpiCard, MiniBars, StatusSplit } from "@/modules/dashboard/components/dashboard-parts";
-import { EnvironmentsHealth } from "@/modules/monitoring/components/environments-health";
 import { listNotifications } from "@/modules/notifications/actions";
 import { displayName } from "@/modules/profile/display";
 
@@ -56,9 +55,6 @@ export default function HomePage() {
         </Suspense>
       </div>
 
-      <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-        <CurrentHealth />
-      </Suspense>
     </div>
   );
 }
@@ -244,16 +240,6 @@ async function RecentAlerts() {
           ))}
         </ul>
       )}
-    </DashPanel>
-  );
-}
-
-async function CurrentHealth() {
-  const now = await requestTime();
-  const { environments, overview } = await loadMonitored();
-  return (
-    <DashPanel title="Situação atual" subtitle="Última coleta de cada ambiente, do pior para o melhor" href="/monitoramento" hrefLabel="Monitoramento">
-      <EnvironmentsHealth environments={environments} overview={overview} now={now} embedded />
     </DashPanel>
   );
 }
