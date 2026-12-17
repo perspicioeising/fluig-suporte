@@ -85,7 +85,7 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
     if (state?.ok) ref.current?.reset();
   }, [state]);
   return (
-    <form ref={ref} action={action} className="space-y-2 rounded-xl bg-surface p-3 shadow-sm ring-1 ring-accent/30">
+    <form ref={ref} action={action} className="space-y-2 rounded-xl bg-surface-2/40 p-3 ring-1 ring-accent/30">
       <label htmlFor="new-client" className="text-xs font-medium">
         Nome do novo cliente (empresa)
       </label>
@@ -311,31 +311,34 @@ export function WorkspacesManager({
 
       <div className={cn("grid items-start gap-4", !singleClient && "@4xl/main:grid-cols-[20rem_1fr]")}>
         {!singleClient && (
-          <aside className="space-y-2 @4xl/main:sticky @4xl/main:top-20">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <h2 className="text-sm font-semibold">
-                Clientes <span className="font-normal text-muted">{workspaces.length.toLocaleString("pt-BR")}</span>
-              </h2>
-              {platformRole === "admin" && !creating && (
-                <button type="button" onClick={() => setCreating(true)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-accent hover:bg-accent/10">
-                  <Plus className="size-3.5" aria-hidden />
-                  Novo cliente
-                </button>
-              )}
+          <aside className="flex flex-col overflow-hidden rounded-2xl bg-surface shadow-sm @4xl/main:sticky @4xl/main:top-20 @4xl/main:max-h-[calc(100dvh-7rem)]">
+            {/* Mesmo cartão para título, busca e lista: o topo alinha com o cartão do cliente ao lado. */}
+            <div className="space-y-3 border-b border-border/60 p-4">
+              <div className="flex h-8 items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">
+                  Clientes <span className="font-normal text-muted">{workspaces.length.toLocaleString("pt-BR")}</span>
+                </h2>
+                {platformRole === "admin" && !creating && (
+                  <button type="button" onClick={() => setCreating(true)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-accent hover:bg-accent/10">
+                    <Plus className="size-3.5" aria-hidden />
+                    Novo cliente
+                  </button>
+                )}
+              </div>
+              {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Buscar cliente…"
+                  aria-label="Buscar cliente"
+                  className={cn(field, "h-9 w-full bg-surface-2/40 pl-9")}
+                />
+              </div>
             </div>
-            {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar cliente…"
-                aria-label="Buscar cliente"
-                className={cn(field, "h-9 w-full pl-9")}
-              />
-            </div>
-            <div className="max-h-[calc(100dvh-14rem)] space-y-3 overflow-y-auto rounded-xl bg-surface p-1.5 shadow-sm">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2 @max-4xl/main:max-h-96">
               {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">Nenhum cliente com esse nome.</p>}
               {platformRole && mine.length > 0 && others.length > 0 ? (
                 <>

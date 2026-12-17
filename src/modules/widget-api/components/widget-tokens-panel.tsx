@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Check, Copy, KeyRound, LoaderCircle, PlugZap, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { createWidgetToken, revokeWidgetToken, type TokenActionState } from "../actions";
 import type { WidgetTokenRow } from "../queries";
 
@@ -48,15 +49,17 @@ export function WidgetTokensPanel({ environments, tokens }: { environments: Env[
   const names = new Map(environments.map((e) => [e.id, e.name]));
   const selected = environments.find((e) => e.id === envId);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const activeTokens = tokens.filter((t) => !t.revoked_at).length;
 
   return (
-    <section aria-labelledby="widget-fluig" className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
+    // Recolhido por padrão: é configuração pontual; o resumo dos tokens fica visível no título.
+    <CollapsiblePanel
+      title="Widget do Hubble no Fluig"
+      icon={PlugZap}
+      aside={<span className="text-xs text-muted">{activeTokens === 1 ? "1 token ativo" : `${activeTokens} tokens ativos`}</span>}
+    >
       <div>
-        <h2 id="widget-fluig" className="flex items-center gap-2 text-sm font-semibold">
-          <PlugZap className="size-4 text-accent" aria-hidden />
-          Widget do Hubble no Fluig
-        </h2>
-        <p className="mt-1 text-xs text-muted">
+        <p className="text-xs text-muted">
           O cliente vê, dentro do próprio Fluig, o Assistente IA, o analisador de logs e o Monitoramento deste ambiente. O Fluig chama o
           Hubble pelo Cadastro de Serviços com o token abaixo; o token fica no Fluig, nunca no navegador.
         </p>
@@ -180,6 +183,6 @@ export function WidgetTokensPanel({ environments, tokens }: { environments: Env[
           </table>
         </div>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }

@@ -18,7 +18,12 @@ import { weeklyMessage, weeklySection } from "@/modules/monitoring/weekly-report
 export const maxDuration = 60;
 
 const MAX_ENVIRONMENTS = 25;
+/** Tempo total de trabalho: a resposta sai antes do limite da função (maxDuration). */
 const BUDGET_MS = 50_000;
+/** Uma coleta lenta pode levar dezenas de segundos: não começa outra nos últimos 10 s. */
+const START_MARGIN_MS = 10_000;
+/** Ambientes coletados ao mesmo tempo (cada um faz poucas chamadas ao próprio Fluig). */
+const CONCURRENCY = 3;
 const WEEK_MS = 7 * 86_400_000;
 
 function authorized(request: NextRequest): boolean {
@@ -78,48 +83,70 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("resumo") === "semanal") return weekly(admin, envs);
 
   const started = Date.now();
-  let collected = 0;
-  let failed = 0;
-  let skipped = 0;
-  let notDue = 0;
-  let notified = 0;
-  for (const env of envs) {
-    if (Date.now() - started > BUDGET_MS) {
-      skipped++;
-      continue;
-    }
+  const deadline = started + BUDGET_MS;
+  const counts = { collected: 0, notDue: 0, failed: 0, skipped: 0, notified: 0 };
+  const queue = [...envs];
+  let inFlight = 0;
+
+  /** Coleta de um ambiente (só leitura no Fluig); o resultado entra nos contadores. */
+  async function collectOne(env: Env) {
     try {
       if (!isCollectionDue(await lastCollectedAt(admin, env.id), Date.now(), normalizeInterval(env.monitoring_interval_minutes))) {
-        notDue++;
-        continue;
+        counts.notDue++;
+        return;
       }
       const creds = await loadPortalCredentials(env);
       if (!creds.ok) {
-        failed++;
-        continue;
+        counts.failed++;
+        return;
       }
       const outcome = await collectReport(env, creds.credentials);
       if (!outcome.ok) {
-        failed++;
-        continue;
+        counts.failed++;
+        return;
       }
       const trend = await recordAndLoadTrend(admin, env, outcome.snapshot, "agendada");
-      if (trend.available) collected++;
-      else failed++;
+      if (trend.available) counts.collected++;
+      else counts.failed++;
       const sent = await notifyAlerts(
         env,
         outcome.snapshot,
         trend.available ? projectDiskFull(trend.points) : null,
         trend.available ? trend.previous : null,
       ).catch(() => null);
-      notified += sent?.created ?? 0;
+      counts.notified += sent?.created ?? 0;
     } catch {
-      failed++;
+      counts.failed++;
     }
   }
 
+  // Vários ambientes ao mesmo tempo; nenhuma coleta nova começa perto do fim do orçamento.
+  async function worker() {
+    while (queue.length > 0) {
+      if (Date.now() > deadline - START_MARGIN_MS) {
+        counts.skipped += queue.length;
+        queue.length = 0;
+        return;
+      }
+      const env = queue.shift()!;
+      inFlight++;
+      await collectOne(env);
+      inFlight--;
+    }
+  }
+  const all = Promise.all(Array.from({ length: Math.min(CONCURRENCY, envs.length) }, worker));
+  // Responde até o fim do orçamento mesmo com coleta lenta em andamento (antes estourava os 60 s
+  // da função e o cron recebia 504). O que não terminou volta a ser devido na próxima execução.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const outOfTime = new Promise<"tempo">((resolve) => {
+    timer = setTimeout(() => resolve("tempo"), Math.max(0, deadline - Date.now()));
+  });
+  const finished = await Promise.race([all.then(() => "ok" as const), outOfTime]);
+  clearTimeout(timer);
+  const pending = finished === "tempo" ? inFlight : 0;
+
   // Resposta sem nomes nem URLs de ambientes (o log da plataforma não precisa disso).
-  return NextResponse.json({ collected, notDue, failed, skipped, notified }, noStore);
+  return NextResponse.json({ ...counts, pending }, noStore);
 }
 
 /** Resumo dos últimos 7 dias de cada ambiente, numa única mensagem do Google Chat. */
