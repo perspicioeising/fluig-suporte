@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScanSearch, ScrollText, Settings2, Stethoscope, Trash2 } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
@@ -162,9 +162,15 @@ export function SupportTabs({
   }, []);
 
   const goToLogs = useCallback(() => setTab("logs"), [setTab]);
+  // O analisador sabe reabrir o arquivo (acesso salvo ou seletor); as outras abas pedem por aqui.
+  const requestFileRef = useRef<(() => void) | null>(null);
+  const registerRequestFile = useCallback((fn: (() => void) | null) => {
+    requestFileRef.current = fn;
+  }, []);
+  const requestFile = useCallback(() => requestFileRef.current?.(), []);
   const logSession: LogSession = useMemo(
-    () => ({ result: logResult, file: logFile, openLine, goToLogs }),
-    [logResult, logFile, openLine, goToLogs],
+    () => ({ result: logResult, file: logFile, openLine, goToLogs, requestFile }),
+    [logResult, logFile, openLine, goToLogs, requestFile],
   );
 
 
@@ -208,6 +214,7 @@ export function SupportTabs({
               key={`log-${epoch}`}
               onResult={setLogResult}
               onFile={onFile}
+              onRegisterRequestFile={registerRequestFile}
               initialResult={restored?.logResult ?? null}
               initialHandle={restored?.fileHandle ?? null}
               focus={focus}

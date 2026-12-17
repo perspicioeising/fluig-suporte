@@ -201,6 +201,7 @@ function DetailPanel({
   onPick,
   onClose,
   onFilterCategory,
+  onRequestFile,
 }: {
   row: Row;
   event: LogEvent;
@@ -213,6 +214,7 @@ function DetailPanel({
   loadError: string | null;
   onPick: (line: number) => void;
   onClose: () => void;
+  onRequestFile?: () => void;
   onFilterCategory: (c: string) => void;
 }) {
   const [copied, setCopied] = useState<"raw" | "ticket" | null>(null);
@@ -333,9 +335,13 @@ function DetailPanel({
         {!context && (
           <button
             type="button"
-            onClick={() => void loadContext()}
-            disabled={!file || ctxState === "loading"}
-            title={file ? "Lê as linhas antes e depois direto do arquivo, no navegador" : "Selecione o arquivo novamente nesta sessão para ver o contexto"}
+            onClick={() => (file ? void loadContext() : onRequestFile?.())}
+            disabled={ctxState === "loading" || (!file && !onRequestFile)}
+            title={
+              file
+                ? "Lê as linhas antes e depois direto do arquivo, no navegador"
+                : "A análise foi restaurada sem o arquivo: o Hubble pede o arquivo analisado para ler as linhas ao redor"
+            }
             className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >
             <Rows3 className="size-3.5" aria-hidden />
@@ -354,9 +360,14 @@ function DetailPanel({
       </div>
 
       {ctxState === "error" && <p className="text-xs text-danger">Não foi possível ler o arquivo. Selecione-o novamente.</p>}
-      {!file && !context && (
+      {!file && !context && allLines && allLines.length > 1 && (
         <p className="text-[11px] text-muted">
-          Para ver as linhas ao redor{allLines && allLines.length > 1 ? " e abrir qualquer ocorrência" : ""}, selecione o arquivo novamente (a análise foi restaurada sem ele).
+          Ocorrências fora da amostra guardada precisam do arquivo analisado.{" "}
+          {onRequestFile && (
+            <button type="button" onClick={onRequestFile} className="text-accent hover:underline">
+              Abrir o arquivo
+            </button>
+          )}
         </p>
       )}
       {loadError && <p role="alert" className="text-xs text-danger">{loadError}</p>}
@@ -466,12 +477,15 @@ export function EventsExplorer({
   focus,
   preset = null,
   file = null,
+  onRequestFile,
 }: {
   result: AnalysisResult;
   focus: FocusRequest;
   preset?: PresetRequest;
   /** Arquivo desta sessão (permite ler as linhas ao redor do evento). Null quando a análise foi restaurada. */
   file?: File | null;
+  /** Pede o arquivo analisado quando falta (só no momento em que ele é necessário). */
+  onRequestFile?: () => void;
 }) {
   const { keptErrorEvents: events, truncatedEvents } = result;
   const groupBuckets = result.summary.groupBuckets;
@@ -914,6 +928,7 @@ export function EventsExplorer({
             onPick={(line) => sel && void openOccurrence(sel.key, line)}
             onClose={() => setSel(null)}
             onFilterCategory={(c) => setCategory(c)}
+            onRequestFile={onRequestFile}
           />
         )}
       </div>

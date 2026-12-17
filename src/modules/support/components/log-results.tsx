@@ -87,11 +87,14 @@ export function LogResults({
   focus = null,
   search = null,
   file = null,
+  onRequestFile,
 }: {
   result: AnalysisResult;
   focus?: FocusRequest;
   search?: SearchRequest;
   file?: File | null;
+  /** Pede o arquivo analisado (análise restaurada sem ele). */
+  onRequestFile?: () => void;
 }) {
   const { summary, findings } = result;
   const counts = summary.counts;
@@ -190,7 +193,7 @@ export function LogResults({
             <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
           </CollapsibleGroup>
         )}
-        {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} />}
+        {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} onRequestFile={onRequestFile} />}
         {tab === "ambiente" && (
           <Panel title="Ambiente (detectado no BootStrap)" icon={Server}>
             <dl className="grid gap-x-6 gap-y-1.5 text-sm @xl/main:grid-cols-2">

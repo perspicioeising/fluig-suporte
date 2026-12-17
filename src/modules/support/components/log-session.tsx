@@ -14,6 +14,8 @@ export type LogSession = {
   openLine: (line: number) => void;
   /** Vai para a aba Logs (ex.: para enviar um server.log). */
   goToLogs: () => void;
+  /** Pede o arquivo analisado quando a análise foi restaurada sem ele (reabre o acesso salvo ou abre o seletor). */
+  requestFile: () => void;
 };
 
 const LogSessionContext = createContext<LogSession | null>(null);

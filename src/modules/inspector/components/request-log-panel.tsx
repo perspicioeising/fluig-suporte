@@ -217,7 +217,7 @@ export function RequestLogPanel({ report }: { report: RequestReport }) {
       {!file && (
         <p className="text-xs text-muted">
           O arquivo não está mais carregado nesta aba (a análise foi restaurada). A busca usa só os erros e avisos guardados.{" "}
-          <button type="button" onClick={session.goToLogs} className="text-accent hover:underline">Enviar o arquivo de novo</button> para ler o log inteiro.
+          <button type="button" onClick={session.requestFile} className="text-accent hover:underline">Abrir o arquivo analisado</button> para ler o log inteiro.
         </p>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Activity, CloudDownload, FolderOpen, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
+import { Activity, CloudDownload, ListTree, LoaderCircle, ScrollText, ShieldCheck, Timer, TriangleAlert, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { analyzeLogFile, type AnalysisResult, type Progress } from "../stream-reader";
 import { analyzeLogFileParallel, PARALLEL_MIN_BYTES } from "../parallel-analysis";
@@ -67,6 +67,7 @@ export function LogAnalyzer({
   initialHandle = null,
   focus = null,
   search = null,
+  onRegisterRequestFile,
 }: {
   onResult?: (r: AnalysisResult | null) => void;
   /** Arquivo em análise (para outras abas lerem o log, ex.: DevTools) e, quando houver, o acesso salvo a ele. */
@@ -79,6 +80,8 @@ export function LogAnalyzer({
   focus?: FocusRequest;
   /** Pedido de busca por texto no explorador (paleta de comandos). */
   search?: SearchRequest;
+  /** Recebe a função que pede o arquivo analisado (usada pelas outras abas, ex.: DevTools). */
+  onRegisterRequestFile?: (fn: (() => void) | null) => void;
 } = {}) {
   const [phase, setPhase] = useState<Phase>(initialResult ? "done" : "idle");
   const [progress, setProgress] = useState<Progress>({ bytesRead: 0, total: 0 });
@@ -146,6 +149,20 @@ export function LogAnalyzer({
       if ((e as Error).name !== "AbortError") inputRef.current?.click();
     }
   }
+
+  /**
+   * Análise restaurada sem o arquivo: só pede o arquivo quando o usuário tenta algo que precisa
+   * dele (contexto de uma ocorrência, DevTools), não com um botão permanente na tela. Reabre pelo
+   * acesso salvo ou, sem ele, abre o seletor; escolher o mesmo arquivo não refaz a análise.
+   */
+  function requestFile() {
+    void (handle ? reopen() : choose());
+  }
+  // Disponível para as outras abas; atualizado a cada renderização (usa o acesso mais recente).
+  useEffect(() => {
+    onRegisterRequestFile?.(requestFile);
+  });
+  useEffect(() => () => onRegisterRequestFile?.(null), [onRegisterRequestFile]);
 
   /** Reabre o arquivo da análise restaurada (pede permissão de leitura ao navegador). */
   async function reopen() {
@@ -461,18 +478,6 @@ export function LogAnalyzer({
             <span className="text-xs text-muted">
               {formatBytes(result.fileSize)} · {elapsed > 0 ? `analisado em ${formatDuration(elapsed)}` : "análise anterior restaurada"}
             </span>
-            {/* Restaurada sem o arquivo: reabrir (acesso salvo) ou selecionar o mesmo arquivo, sem analisar de novo. */}
-            {!file && (
-              <button
-                type="button"
-                onClick={() => void (handle ? reopen() : choose())}
-                title="Necessário para ver o contexto e abrir qualquer ocorrência. Não refaz a análise."
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
-              >
-                <FolderOpen className="size-3.5" aria-hidden />
-                {handle ? `Reabrir ${result.fileName}` : "Selecionar o arquivo analisado"}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => void choose()}
@@ -493,7 +498,7 @@ export function LogAnalyzer({
               </button>
             )}
           </div>
-          <LogResults result={result} focus={focus} search={search} file={file} />
+          <LogResults result={result} focus={focus} search={search} file={file} onRequestFile={requestFile} />
         </>
       )}
     </div>
