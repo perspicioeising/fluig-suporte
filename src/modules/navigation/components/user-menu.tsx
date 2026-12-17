@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
-import { avatarHue, displayName, initialsOf } from "@/modules/profile/display";
+import { displayName, initialsOf } from "@/modules/profile/display";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 
 const LINKS: { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
@@ -31,8 +31,6 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
   }, [theme]);
   const name = displayName(fullName, email);
   const initial = initialsOf(name);
-  // Mesma cor do avatar da pessoa nas telas de Membros e Perfil (classe avatar-tint, globals.css).
-  const tint = { "--avatar-h": avatarHue(name) } as React.CSSProperties;
 
   useEffect(() => {
     if (!open) return;
@@ -71,9 +69,8 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Conta: ${email}`}
-        style={tint}
         className={cn(
-          "avatar-tint grid size-8 place-items-center rounded-full text-xs font-semibold outline-2 outline-offset-2 outline-transparent transition hover:outline-border focus-visible:outline-accent",
+          "avatar-brand grid size-8 place-items-center rounded-full text-xs font-semibold outline-2 outline-offset-2 outline-transparent transition hover:outline-border focus-visible:outline-accent",
           open && "outline-border",
         )}
       >
@@ -89,7 +86,7 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
         >
           {/* Conta */}
           <div className="flex items-center gap-3 bg-linear-to-br from-primary/12 via-transparent to-accent/10 px-4 py-4">
-            <span style={tint} className="avatar-tint grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold">
+            <span className="avatar-brand grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold">
               {initial}
             </span>
             <span className="min-w-0">

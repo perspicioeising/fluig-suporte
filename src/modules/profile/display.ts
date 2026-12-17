@@ -22,19 +22,6 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase() || "?";
 }
 
-/**
- * Matizes (OKLCH) dos avatares: oito tons distintos e bem visíveis nos dois temas (sem os
- * amarelados e esverdeados que ficam sem contraste). A escolha pelo nome é estável.
- */
-export const AVATAR_HUES = [265, 295, 330, 15, 45, 150, 190, 230] as const;
-
-/** Matiz do avatar para um nome: o mesmo nome sempre na mesma cor (sem diferenciar maiúsculas). */
-export function avatarHue(label: string): number {
-  let h = 0;
-  for (const ch of label.trim().toLowerCase()) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  return AVATAR_HUES[h % AVATAR_HUES.length];
-}
-
 export type WorkspaceRole = "owner" | "admin" | "member" | "viewer";
 
 /** Mesmos rótulos da tela de Membros. */

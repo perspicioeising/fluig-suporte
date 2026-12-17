@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { AVATAR_HUES, avatarHue, displayName, initialsOf } from "@/modules/profile/display";
+import { displayName, initialsOf } from "@/modules/profile/display";
 import { NameSchema } from "@/modules/auth/schemas";
 
 describe("exibição do perfil", () => {
@@ -27,14 +27,3 @@ describe("exibição do perfil", () => {
     assert.equal(NameSchema.parse("  Bruno Santos  "), "Bruno Santos");
   });
 });
-
-describe("cor do avatar", () => {
-  test("estável por nome, sem diferenciar maiúsculas, e sempre da paleta", () => {
-    assert.equal(avatarHue("Bruno Eising"), avatarHue("  bruno eising "));
-    const names = ["Bruno Eising", "Fernando Zimmermann", "caliane.z@totvs.com.br", "ABNER DE ASSIS", "Alexandre", "jonathan.hsantos", "leandro.rcarvalho", "Tiago"];
-    for (const n of names) assert.ok((AVATAR_HUES as readonly number[]).includes(avatarHue(n)), n);
-    // Nomes diferentes se espalham pela paleta (não caem todos na mesma cor).
-    assert.ok(new Set(names.map(avatarHue)).size >= 4);
-  });
-});
-
