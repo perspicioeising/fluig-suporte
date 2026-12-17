@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { countLabel } from "@/lib/plural";
-import { initialsOf } from "@/modules/profile/display";
+import { Avatar } from "@/modules/profile/components/avatar";
 import { setEnvironmentActive } from "../actions";
 import {
   AUTH_LABELS,
@@ -576,14 +576,11 @@ export function EnvironmentsManager({
                             aria-expanded={open}
                             className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2"
                           >
-                            <span
-                              aria-hidden
-                              className="grid size-7 shrink-0 place-items-center rounded-md bg-linear-to-br from-primary/85 to-accent/85 text-[10px] font-semibold text-primary-foreground"
-                            >
-                              {initialsOf(
-                                g.name.replace(/\s+-\s+workspace$/i, ""),
-                              )}
-                            </span>
+                            <Avatar
+                              label={g.name.replace(/\s+-\s+workspace$/i, "")}
+                              square
+                              className="size-7 rounded-md text-[10px]"
+                            />
                             <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                               {g.name}
                             </span>

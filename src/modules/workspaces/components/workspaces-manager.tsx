@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { countLabel } from "@/lib/plural";
-import { initialsOf } from "@/modules/profile/display";
+import { Avatar } from "@/modules/profile/components/avatar";
 import { addMember, createWorkspace, joinAsAdmin, removeMember, updateMemberRole } from "../actions";
 import { ROLE_HINT, ROLE_LABEL, ROLE_ORDER, ROLE_PLURAL, canRemoveMember, sortMembers, splitClients, type MemberRole } from "../members-view";
 import type { MemberRow, WorkspaceSummary } from "../queries";
@@ -51,21 +51,6 @@ function Message({ state }: { state: { ok?: boolean; message?: string } | undefi
 
 function RolePill({ role }: { role: MemberRole }) {
   return <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1", ROLE_STYLE[role])}>{ROLE_LABEL[role]}</span>;
-}
-
-function Avatar({ label, square = false, className }: { label: string; square?: boolean; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center bg-linear-to-br from-primary/85 to-accent/85 font-semibold text-primary-foreground",
-        square ? "rounded-lg" : "rounded-full",
-        className,
-      )}
-    >
-      {initialsOf(label)}
-    </span>
-  );
 }
 
 function Stat({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {

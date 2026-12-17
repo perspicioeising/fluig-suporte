@@ -5,7 +5,8 @@ import { CalendarDays, Clock, KeyRound, Mail, ShieldCheck, UserRound } from "luc
 import { LoadingState } from "@/components/ui/loading-state";
 import { ChangePasswordForm } from "@/modules/auth/components/change-password-form";
 import { ProfileNameForm } from "@/modules/profile/components/profile-name-form";
-import { ROLE_LABEL, displayName, initialsOf } from "@/modules/profile/display";
+import { ROLE_LABEL, displayName } from "@/modules/profile/display";
+import { Avatar } from "@/modules/profile/components/avatar";
 import { getProfile } from "@/modules/profile/queries";
 
 export const metadata: Metadata = { title: "Perfil" };
@@ -43,11 +44,9 @@ async function ProfileContent() {
       <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
         <div aria-hidden className="h-24 bg-linear-to-br from-primary/30 via-accent/15 to-transparent" />
         <div className="flex flex-col gap-4 px-6 pb-6 @2xl/main:flex-row @2xl/main:items-end">
-          <span
-            aria-hidden
-            className="-mt-10 grid size-20 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-accent text-2xl font-semibold text-primary-foreground shadow-md ring-4 ring-surface"
-          >
-            {initialsOf(name)}
+          {/* Anel na cor do cartão: o avatar "recorta" a faixa de cima. */}
+          <span className="-mt-10 rounded-full bg-surface p-1 shadow-md">
+            <Avatar label={name} className="size-20 text-2xl" />
           </span>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="min-w-0">
