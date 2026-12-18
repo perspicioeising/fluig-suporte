@@ -3,7 +3,7 @@ import type { LineIndex } from "./line-index";
 import { LINE_INDEX_STEP } from "./line-index";
 import { createLogAggregator } from "./log-analysis";
 import { createInfoCitationMatcher } from "./log-citations";
-import type { LogEvent } from "./log-parser";
+import { assumedLogDate, type LogEvent } from "./log-parser";
 import { analyzeSegment, countNewlines, fetchEvents, findBoundary, type SegmentResult, type SegmentTask } from "./parallel-tasks";
 import { selectRetained } from "./retention";
 import { analyzeLogFile, type AnalysisOptions, type AnalysisResult, type Progress } from "./stream-reader";
@@ -158,5 +158,6 @@ export async function analyzeLogFileParallel(
     keptErrorEvents: fetched.flat(),
     truncatedEvents: retained.sampled,
     ...(cited ? { citedInfo: cited.result() } : {}),
+    ...(parts.some((p) => p.timeOnlyEvents > 0) ? { assumedDate: assumedLogDate(file) } : {}),
   };
 }

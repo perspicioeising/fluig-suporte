@@ -4,7 +4,7 @@
  * assim que passa do que foi pedido, então não carrega o arquivo em memória.
  */
 import { seekLine, type LineIndex } from "./line-index";
-import { ChunkedLogParser, type LogEvent } from "./log-parser";
+import { ChunkedLogParser, assumedLogDate, type LogEvent } from "./log-parser";
 
 export type LineContext = {
   /** Número (1-based) da primeira linha devolvida. */
@@ -80,9 +80,13 @@ export async function readEventAt(file: File, line: number, index?: LineIndex | 
   const decoder = new TextDecoder("utf-8", { ignoreBOM: !(line === 1 && seek.byte === 0) });
   const box: { event: LogEvent | null } = { event: null };
   let fed = 0;
-  const parser = new ChunkedLogParser(line, (e) => {
-    box.event ??= e;
-  });
+  const parser = new ChunkedLogParser(
+    line,
+    (e) => {
+      box.event ??= e;
+    },
+    assumedLogDate(file),
+  );
 
   try {
     let pending = await skipToLine(reader, seek.line, line, signal);

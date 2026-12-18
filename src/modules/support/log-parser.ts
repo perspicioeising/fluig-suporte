@@ -5,6 +5,9 @@
  *
  * Formato de uma linha de evento:
  *   2026-07-09 08:12:19,659 INFO  [categoria] (thread) mensagem
+ * ou, com o padrão do WildFly que grava só a hora (um arquivo por dia, rotação diária):
+ *   08:12:19,659 INFO  [categoria] (thread) mensagem
+ * Nesse caso a data vem de fora (assumedLogDate: nome do arquivo ou data de modificação).
  * Linhas sem esse prefixo (stack trace "\tat ...", "Caused by:", "... N more",
  * mensagens multilinha) pertencem ao evento anterior.
  */
@@ -33,7 +36,7 @@ export type LogEvent = {
 // A mensagem usa [\s\S]* e não .*: o "." do JavaScript não aceita \r, U+2028 nem U+2029, e o Fluig
 // grava caminhos como "C:\Users\rodrigo" com o "\r" virando um retorno de carro real no meio da
 // linha. Com ".*", a linha inteira deixava de ser um evento e ia parar no detalhe do evento anterior.
-const HEAD = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s+([A-Z]+)\s+\[([^\]]*)\]\s+(?:\(([^)]*)\)\s+)?([\s\S]*)$/;
+const HEAD = /^(?:(\d{4})-(\d{2})-(\d{2}) )?(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s+([A-Z]+)\s+\[([^\]]*)\]\s+(?:\(([^)]*)\)\s+)?([\s\S]*)$/;
 
 /**
  * Níveis do java.util.logging que aparecem no server.log (bibliotecas como PDFBox, CXF e JavaMail
@@ -65,13 +68,38 @@ function epochOf(y: string, mo: string, d: string, h: string, mi: string, s: str
   return Date.UTC(+y, +mo - 1, +d, +h, +mi, +s, +ms);
 }
 
+/** Data usada quando o log não informa nenhuma (só nos testes e chamadas sem arquivo). */
+export const NO_DATE = "1970-01-01";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Data das linhas que só têm a hora. O WildFly com rotação diária grava um arquivo por dia e põe a
+ * data no nome do arquivo rotacionado (server.log.2026-12-16); o arquivo do dia corrente não tem
+ * data no nome, e aí vale a data de modificação (a da última linha gravada), no fuso do navegador.
+ */
+export function assumedLogDate(file: { name: string; lastModified: number }): string {
+  const m = /(20\d{2})-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])/.exec(file.name);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(file.lastModified);
+  if (Number.isNaN(d.getTime())) return NO_DATE;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Ano, mês e dia da linha, ou da data assumida quando a linha só tem a hora. */
+function dateOf(m: RegExpExecArray, assumed: string): [string, string, string] {
+  if (m[1]) return [m[1], m[2], m[3]];
+  const [y, mo, d] = (ISO_DATE.test(assumed) ? assumed : NO_DATE).split("-");
+  return [y, mo, d];
+}
+
 /** Cabeçalho de uma linha de log (data, nível), ou null se a linha é continuação. */
-export function parseLogHead(line: string): { timestamp: string; epochMs: number; level: LogLevel } | null {
+export function parseLogHead(line: string, assumedDate = NO_DATE): { timestamp: string; epochMs: number; level: LogLevel } | null {
   const m = HEAD.exec(line);
   if (!m) return null;
+  const [y, mo, d] = dateOf(m, assumedDate);
   return {
-    timestamp: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
-    epochMs: epochOf(m[1], m[2], m[3], m[4], m[5], m[6], m[7]),
+    timestamp: `${y}-${mo}-${d}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
+    epochMs: epochOf(y, mo, d, m[4], m[5], m[6], m[7]),
     level: toLevel(m[8]),
   };
 }
@@ -120,10 +148,14 @@ export class ChunkedLogParser {
   private sawFirstEvent = false;
   private emitted: LogEvent[] = [];
   private onEvent?: (e: LogEvent) => void;
+  private assumedDate: string;
+  /** Eventos cuja linha só tinha a hora (a data veio de `assumedDate`). */
+  timeOnlyEvents = 0;
 
-  constructor(startLine = 1, onEvent?: (e: LogEvent) => void) {
+  constructor(startLine = 1, onEvent?: (e: LogEvent) => void, assumedDate = NO_DATE) {
     this.lineNo = startLine;
     this.onEvent = onEvent;
+    this.assumedDate = assumedDate;
   }
 
   push(chunk: string): void {
@@ -150,9 +182,11 @@ export class ChunkedLogParser {
       this.flush();
       this.sawFirstEvent = true;
       const level = toLevel(m[8]);
+      const [y, mo, d] = dateOf(m, this.assumedDate);
+      if (!m[1]) this.timeOnlyEvents++;
       this.current = {
-        timestamp: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
-        epochMs: epochOf(m[1], m[2], m[3], m[4], m[5], m[6], m[7]),
+        timestamp: `${y}-${mo}-${d}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
+        epochMs: epochOf(y, mo, d, m[4], m[5], m[6], m[7]),
         level,
         ...rawLevelOf(m[8], level),
         category: m[9] ?? "",

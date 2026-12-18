@@ -478,6 +478,14 @@ export function LogAnalyzer({
             <span className="text-xs text-muted">
               {formatBytes(result.fileSize)} · {elapsed > 0 ? `analisado em ${formatDuration(elapsed)}` : "análise anterior restaurada"}
             </span>
+            {result.assumedDate && (
+              <span
+                className="rounded-md bg-warning/12 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-warning/30"
+                title="As linhas deste log só registram a hora (padrão do WildFly com rotação diária). A data veio do nome do arquivo ou, na falta dela, da data de modificação."
+              >
+                data deduzida: {result.assumedDate.split("-").reverse().join("/")}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => void choose()}

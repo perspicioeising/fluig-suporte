@@ -8,7 +8,7 @@ import { createIssueAccumulator, type IssuePartial } from "./known-issues";
 import { createLineIndexer, type LineIndex } from "./line-index";
 import { createLogAggregator, signatureOf, type LogPartial } from "./log-analysis";
 import { createInfoCitationMatcher, type CitedInfoPartial } from "./log-citations";
-import { ChunkedLogParser, isEventBoundary, type LogEvent } from "./log-parser";
+import { ChunkedLogParser, assumedLogDate, isEventBoundary, type LogEvent } from "./log-parser";
 import { createRetentionCandidates, type RetentionPartial } from "./retention";
 
 export type SegmentTask = {
@@ -30,6 +30,8 @@ export type SegmentResult = {
   index: number[];
   /** Linhas INFO que casaram com citações (só quando a tarefa trouxe citationNorms). */
   cited?: CitedInfoPartial;
+  /** Eventos do trecho cuja linha só tinha a hora (a data veio de assumedLogDate). */
+  timeOnlyEvents: number;
 };
 
 type OnBytes = (bytes: number) => void;
@@ -78,7 +80,7 @@ export async function analyzeSegment(file: File, task: SegmentTask, onBytes?: On
     } else if (cited && e.level === "INFO") {
       cited.feed(e);
     }
-  });
+  }, assumedLogDate(file));
   const decoder = new TextDecoder("utf-8", { ignoreBOM: !task.first });
   await eachChunk(
     file,
@@ -99,6 +101,7 @@ export async function analyzeSegment(file: File, task: SegmentTask, onBytes?: On
     retention: candidates.partial(),
     index: indexer.result().offsets,
     ...(cited ? { cited: cited.partial() } : {}),
+    timeOnlyEvents: parser.timeOnlyEvents,
   };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChunkedLogParser, type LogEvent } from "./log-parser";
+import { ChunkedLogParser, assumedLogDate, type LogEvent } from "./log-parser";
 import { createLogAggregator, type LogSummary } from "./log-analysis";
 import { createRetainer } from "./retention";
 import { createIssueAccumulator, type IssueFinding, type SlowOperation } from "./known-issues";
@@ -32,6 +32,11 @@ export type AnalysisResult = {
    * Ausente em análises antigas ou quando o índice de citações não pôde ser carregado.
    */
   citedInfo?: CitedInfoGroup[];
+  /**
+   * Presente quando as linhas do log só têm a hora (padrão do WildFly com rotação diária): a data
+   * usada (AAAA-MM-DD) veio do nome do arquivo ou da data de modificação, não do log.
+   */
+  assumedDate?: string;
 };
 
 /** Opções da análise: `citationNorms` são as mensagens citadas na documentação (para as linhas INFO). */
@@ -61,6 +66,7 @@ export async function analyzeLogFile(
   const retainer = createRetainer();
   const issueAccumulator = createIssueAccumulator();
   const lineIndexer = createLineIndexer();
+  const assumedDate = assumedLogDate(file);
 
   const parser = new ChunkedLogParser(1, (e: LogEvent) => {
     aggregator.feed(e);
@@ -70,7 +76,7 @@ export async function analyzeLogFile(
     } else if (cited && e.level === "INFO") {
       cited.feed(e);
     }
-  });
+  }, assumedDate);
 
   const decoder = new TextDecoder("utf-8");
   const reader = file.stream().getReader();
@@ -118,5 +124,6 @@ export async function analyzeLogFile(
     keptErrorEvents: retainer.events(),
     truncatedEvents: retainer.sampled(),
     ...(cited ? { citedInfo: cited.result() } : {}),
+    ...(parser.timeOnlyEvents > 0 ? { assumedDate } : {}),
   };
 }
