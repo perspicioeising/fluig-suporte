@@ -10,14 +10,16 @@
  * Uso: npm run ingest -- --source=lynn-kb [--dry-run] [--limit=N]
  * Chave: LYNN_KB_ADMIN_KEY (kb:read/create/update/delete) ou, na falta dela, LYNN_API_KEY.
  * Segredo do modelo de embeddings: LYNN_KB_SECRET (padrão "BASE", segredo já existente no projeto).
+ *
+ * Base própria (ex.: "Hubble v2") sem tocar na original: LYNN_KB_NAME + LYNN_KB_DOC_PREFIX
+ * (arquivos "<prefixo>-<id>.md" com a tag <prefixo>). Na criação, LYNN_KB_CONFIG_FROM=<id de outra base>
+ * copia a configuração dela (modelos, recortes, índice, top_k...), trocando só o segredo.
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readLynnConfig, type LynnConfig } from "../../src/modules/assistant/lynn-core";
-import { KB_TAG, composeKbDocument, documentIdFromName, kbApiBase, kbDocName, readKbId } from "../../src/modules/assistant/lynn-kb-core";
+import { composeKbDocument, documentIdFromName, kbApiBase, kbDocName, readKbId, readKbIdentity } from "../../src/modules/assistant/lynn-kb-core";
 
-const KB_NAME = "Hubble – documentação Fluig";
-const KB_DESCRIPTION = "Cópia da base de conhecimento do Hubble (documentação oficial do Fluig) para busca semântica. Gerada pelo script de ingestão; não editar à mão.";
 const PAGE = 1000;
 const UPLOAD_PAUSE_MS = Number(process.env.LYNN_KB_UPLOAD_PAUSE_MS ?? 250);
 
@@ -25,13 +27,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 
 type RemoteDoc = { id: string; name: string; tags: string[] };
-type KbInfo = { id: string; name?: string; status?: string; last_state?: string; documents?: string[] };
+type KbInfo = { id: string; name?: string; status?: string; last_state?: string; documents?: string[]; config?: Record<string, unknown>; trained_at?: string | null };
 
 class KbApi {
   private base: string;
   constructor(
     private config: LynnConfig,
     private key: string,
+    private tag: string,
   ) {
     this.base = kbApiBase(config);
   }
@@ -101,7 +104,7 @@ class KbApi {
     for (let offset = 0; ; offset += PAGE) {
       const { data } = await this.request<RemoteDoc[]>("GET", `/documents/?limit=${PAGE}&offset=${offset}`);
       const page = Array.isArray(data) ? data : [];
-      out.push(...page.filter((d) => documentIdFromName(d.name) && (d.tags ?? []).includes(KB_TAG)));
+      out.push(...page.filter((d) => documentIdFromName(d.name, this.tag) && (d.tags ?? []).includes(this.tag)));
       if (page.length < PAGE) break;
     }
     return out;
@@ -160,8 +163,27 @@ export async function syncLynnKb(db: SupabaseClient | null, options: { limit?: n
   if (!cfg.ok) throw new Error(cfg.error);
   const key = process.env.LYNN_KB_ADMIN_KEY?.trim() || cfg.config.apiKey;
   const secret = process.env.LYNN_KB_SECRET?.trim() || "BASE";
+  const who = readKbIdentity();
+  if (!who.ok) throw new Error(who.error);
+  const { name: KB_NAME, description: KB_DESCRIPTION, prefix: tag } = who.identity;
   const reader = db ?? (await import("./lib/db")).getAdminClient();
-  const api = new KbApi(cfg.config, key);
+  const api = new KbApi(cfg.config, key, tag);
+  console.log(`Base no LYNN: "${KB_NAME}" (arquivos ${tag}-*.md, segredo ${secret}).`);
+  // Confere antes de enviar qualquer arquivo: LYNN_KB_ID precisa ser desta base.
+  const configuredKbId = readKbId();
+  if (configuredKbId) {
+    const { data: target } = await api.request<KbInfo>("GET", `/knowledge-bases/${configuredKbId}`);
+    if (target.name !== KB_NAME) throw new Error(`LYNN_KB_ID aponta para a base "${target.name}", não para "${KB_NAME}". Nada foi alterado.`);
+  }
+  // Configuração a copiar na criação (LYNN_KB_CONFIG_FROM): só o segredo muda.
+  let templateConfig: Record<string, unknown> | null = null;
+  const configFrom = process.env.LYNN_KB_CONFIG_FROM?.trim();
+  if (configFrom) {
+    const { data: template } = await api.request<KbInfo>("GET", `/knowledge-bases/${encodeURIComponent(configFrom)}`);
+    if (!template.config || typeof template.config !== "object") throw new Error("LYNN_KB_CONFIG_FROM: a base de origem não tem configuração legível.");
+    templateConfig = template.config;
+    console.log(`Configuração copiada de "${template.name}": ${JSON.stringify({ ...templateConfig, dta_secret: secret })}`);
+  }
 
   // 1. Base local: documentos e trechos em ordem.
   const docs = await fetchAll<{ id: string; url: string; title: string | null }>((a, b) => reader.from("kb_documents").select("id, url, title").order("id").range(a, b));
@@ -191,13 +213,13 @@ export async function syncLynnKb(db: SupabaseClient | null, options: { limit?: n
     const ids = current.documents ?? [];
     for (let i = 0; i < ids.length; i += 100) {
       const { data } = await api.request<RemoteDoc[]>("GET", `/documents/?filter=${ids.slice(i, i + 100).join(",")}&limit=100`);
-      inKb.push(...(Array.isArray(data) ? data : []).filter((d) => documentIdFromName(d.name) && (d.tags ?? []).includes(KB_TAG)));
+      inKb.push(...(Array.isArray(data) ? data : []).filter((d) => documentIdFromName(d.name, tag) && (d.tags ?? []).includes(tag)));
     }
   }
   const remote = [...new Map([...inKb, ...listed].map((d) => [d.id, d])).values()];
   const remoteByLocal = new Map<string, RemoteDoc[]>();
   for (const r of remote) {
-    const id = documentIdFromName(r.name)!;
+    const id = documentIdFromName(r.name, tag)!;
     remoteByLocal.set(id, [...(remoteByLocal.get(id) ?? []), r]);
   }
   const keep: string[] = [];
@@ -217,14 +239,14 @@ export async function syncLynnKb(db: SupabaseClient | null, options: { limit?: n
   const uploaded: string[] = [];
   for (let i = 0; i < limited.length; i++) {
     const l = limited[i];
-    const doc = await api.upload(kbDocName(l.id), l.content, [KB_TAG, l.tag]);
+    const doc = await api.upload(kbDocName(l.id, tag), l.content, [tag, l.tag]);
     uploaded.push(doc.id);
     if ((i + 1) % 50 === 0 || i + 1 === limited.length) console.log(`  enviados ${i + 1}/${limited.length}`);
     if (UPLOAD_PAUSE_MS > 0) await sleep(UPLOAD_PAUSE_MS);
   }
   // Com --limit, documentos ainda não reenviados mantêm a versão antiga na base.
   const pendingIds = new Set(toUpload.slice(limited.length).map((l) => l.id));
-  const stillOld = remote.filter((r) => !keepSet.has(r.id) && pendingIds.has(documentIdFromName(r.name)!)).map((r) => r.id);
+  const stillOld = remote.filter((r) => !keepSet.has(r.id) && pendingIds.has(documentIdFromName(r.name, tag)!)).map((r) => r.id);
   const documents = [...keep, ...uploaded, ...stillOld];
 
   // 4. Cria ou atualiza a base só com documentos do Hubble.
@@ -239,7 +261,7 @@ export async function syncLynnKb(db: SupabaseClient | null, options: { limit?: n
       name: KB_NAME,
       description: KB_DESCRIPTION,
       documents,
-      config: { dta_secret: secret, chunk_size: 512, chunk_overlap: 50, top_k: 6 },
+      config: templateConfig ? { ...templateConfig, dta_secret: secret } : { dta_secret: secret, chunk_size: 512, chunk_overlap: 50, top_k: 6 },
     });
     kbId = data.id;
     changed = true;
@@ -250,14 +272,17 @@ export async function syncLynnKb(db: SupabaseClient | null, options: { limit?: n
     const before = new Set(current.documents ?? []);
     if (before.size !== documents.length || documents.some((d) => !before.has(d))) changed = true;
     if (changed) await api.request("PUT", `/knowledge-bases/${kbId}`, { name: KB_NAME, description: KB_DESCRIPTION, documents });
-    if (current.status === "Failed") changed = true;
+    if (current.status === "Failed" || current.status === "Outdated") changed = true;
   }
 
   // 5. Treina (se algo mudou ou o treino anterior não terminou bem) e publica.
   // Um treino já em andamento (execução anterior interrompida) é aguardado em vez de reiniciado.
   if (process.env.LYNN_KB_FORCE === "1") changed = true;
   const { data: state } = await api.request<KbInfo>("GET", `/knowledge-bases/${kbId}`);
-  if (state.status === "Pending" || state.status === "Running") {
+  // "Pending" sem trained_at é base que nunca treinou (recém-criada): não há o que esperar, só treinar.
+  const neverTrained = state.status === "Pending" && !state.trained_at;
+  if (neverTrained) changed = true;
+  else if (state.status === "Pending" || state.status === "Running") {
     console.log("Treino anterior ainda em andamento; aguardando...");
     await waitTrained(api, kbId!);
   }

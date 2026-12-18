@@ -7,7 +7,7 @@
  *   Resposta: [{ node: { text, extra_info: { filename, ... } }, score }]  (NodeWithScore)
  *
  * A base do Hubble no LYNN é uma cópia da base do Supabase: cada documento vira um arquivo
- * "hubble-<id do kb_documents>.md". Pelo nome do arquivo o resultado volta para o documento local,
+ * "hubble-<id do kb_documents>.md" (numa base própria, "<prefixo>-<id>.md", ex.: "hubblev2-..."). Pelo nome do arquivo o resultado volta para o documento local,
  * que tem a URL oficial e o vínculo com o catálogo (as citações continuam funcionando).
  *
  * Sem `server-only`: o script de ingestão usa as mesmas funções.
@@ -15,23 +15,49 @@
 import * as z from "zod";
 import { ID_RE, runUrl, type LynnConfig, type LynnTransport } from "./lynn-core";
 
-export const KB_DOC_PREFIX = "hubble-";
+/** Prefixo (e tag) dos arquivos da base original. Outras bases do Hubble usam "hubble<sufixo>". */
 export const KB_TAG = "hubble";
-const DOC_NAME_RE = /^hubble-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.md$/i;
+export const KB_DEFAULT_NAME = "Hubble – documentação Fluig";
+export const KB_DEFAULT_DESCRIPTION =
+  "Cópia da base de conhecimento do Hubble (documentação oficial do Fluig) para busca semântica. Gerada pelo script de ingestão; não editar à mão.";
+const PREFIX_RE = /^hubble[a-z0-9]{0,20}$/;
+const DOC_NAME_RE = /^(hubble[a-z0-9]{0,20})-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.md$/i;
 
 /** Nome do arquivo no LYNN para um documento da base local. */
-export function kbDocName(documentId: string): string {
-  return `${KB_DOC_PREFIX}${documentId}.md`;
+export function kbDocName(documentId: string, prefix: string = KB_TAG): string {
+  return `${prefix}-${documentId}.md`;
 }
 
-/** Id do documento local a partir do nome do arquivo no LYNN (null se não for do Hubble). */
-export function documentIdFromName(name: unknown): string | null {
+/**
+ * Id do documento local a partir do nome do arquivo no LYNN (null se não for do Hubble).
+ * Com `prefix`, só aceita arquivos daquela base (ex.: "hubble" não pega "hubblev2-...").
+ */
+export function documentIdFromName(name: unknown, prefix?: string): string | null {
   if (typeof name !== "string") return null;
   const m = DOC_NAME_RE.exec(name.trim());
-  return m ? m[1].toLowerCase() : null;
+  if (!m || (prefix !== undefined && m[1].toLowerCase() !== prefix)) return null;
+  return m[2].toLowerCase();
 }
 
 type Env = Record<string, string | undefined>;
+
+export type KbIdentity = { name: string; description: string; prefix: string };
+
+/**
+ * Qual base do LYNN o script de ingestão mantém. Padrão = a base original. Uma base nova
+ * (LYNN_KB_NAME) precisa de prefixo próprio (LYNN_KB_DOC_PREFIX) para nunca mexer nos arquivos
+ * da original, que outros projetos continuam usando.
+ */
+export function readKbIdentity(env: Env = process.env): { ok: true; identity: KbIdentity } | { ok: false; error: string } {
+  const name = env.LYNN_KB_NAME?.trim() || KB_DEFAULT_NAME;
+  const prefix = env.LYNN_KB_DOC_PREFIX?.trim().toLowerCase() || KB_TAG;
+  const description = env.LYNN_KB_DESCRIPTION?.trim() || KB_DEFAULT_DESCRIPTION;
+  if (!PREFIX_RE.test(prefix)) return { ok: false, error: 'LYNN_KB_DOC_PREFIX inválido: use "hubble" seguido de letras minúsculas ou números (ex.: hubblev2).' };
+  if ((name === KB_DEFAULT_NAME) !== (prefix === KB_TAG)) {
+    return { ok: false, error: "Base nova precisa de LYNN_KB_NAME e LYNN_KB_DOC_PREFIX próprios (os dois); a original usa os dois padrões." };
+  }
+  return { ok: true, identity: { name, description, prefix } };
+}
 
 /** Id da base no LYNN (LYNN_KB_ID). Ausente ou inválido = busca semântica desligada. */
 export function readKbId(env: Env = process.env): string | null {

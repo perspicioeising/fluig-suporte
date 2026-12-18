@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { composeKbDocument, documentIdFromName, kbDocName, kbSearchUrl, parseKbSearch, readKbId } from "../src/modules/assistant/lynn-kb-core";
+import { composeKbDocument, documentIdFromName, kbDocName, kbSearchUrl, parseKbSearch, readKbId, readKbIdentity } from "../src/modules/assistant/lynn-kb-core";
 import { readLynnConfig } from "../src/modules/assistant/lynn-core";
 import { mergeSources, stripKbHeader } from "../src/modules/assistant/merge-sources";
 
@@ -12,6 +12,28 @@ test("KB LYNN: nome do arquivo identifica o documento local; outros arquivos sã
   assert.equal(documentIdFromName("22eb7098.txt"), null);
   assert.equal(documentIdFromName("hubble-teste-a.md"), null);
   assert.equal(documentIdFromName(undefined), null);
+});
+
+test("KB LYNN: base própria usa prefixo próprio sem confundir com a original", () => {
+  assert.equal(kbDocName(DOC, "hubblev2"), `hubblev2-${DOC}.md`);
+  // Sem prefixo (busca do app): aceita as duas bases.
+  assert.equal(documentIdFromName(`hubblev2-${DOC}.md`), DOC);
+  // Com prefixo (script de sincronização): só os arquivos daquela base.
+  assert.equal(documentIdFromName(`hubblev2-${DOC}.md`, "hubble"), null);
+  assert.equal(documentIdFromName(`hubble-${DOC}.md`, "hubblev2"), null);
+  assert.equal(documentIdFromName(`hubble-${DOC}.md`, "hubble"), DOC);
+  assert.equal(documentIdFromName(`outro-${DOC}.md`), null);
+});
+
+test("KB LYNN: identidade da base (padrão = original; nova exige nome e prefixo)", () => {
+  const original = readKbIdentity({});
+  assert.ok(original.ok && original.identity.prefix === "hubble" && original.identity.name === "Hubble – documentação Fluig");
+  const v2 = readKbIdentity({ LYNN_KB_NAME: "Hubble v2 – documentação Fluig", LYNN_KB_DOC_PREFIX: "HubbleV2" });
+  assert.ok(v2.ok && v2.identity.prefix === "hubblev2" && v2.identity.name === "Hubble v2 – documentação Fluig");
+  // Nome novo com os arquivos da original (ou o contrário) mexeria na base dos outros projetos.
+  assert.equal(readKbIdentity({ LYNN_KB_NAME: "Hubble v2" }).ok, false);
+  assert.equal(readKbIdentity({ LYNN_KB_DOC_PREFIX: "hubblev2" }).ok, false);
+  assert.equal(readKbIdentity({ LYNN_KB_NAME: "X", LYNN_KB_DOC_PREFIX: "base" }).ok, false);
 });
 
 test("KB LYNN: lê a resposta NodeWithScore e ordena por relevância", () => {
