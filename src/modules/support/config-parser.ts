@@ -21,15 +21,73 @@ export type Datasource = {
   poolName: string;
   jndi: string;
   driver: string;
+  /** URL de conexão; em `${env.X:padrão}`, o valor padrão (o que vale se a variável não existir). */
   connectionUrl: string;
   userName: string | null;
   minPoolSize: number | null;
   maxPoolSize: number | null;
   enabled: boolean;
   jta: boolean;
+  /** Variáveis de ambiente que podem sobrescrever os valores acima (ex.: env.FLUIG_DATABASE_URL). */
+  envVars?: string[];
 };
 
 export type LoggerConfig = { category: string; level: string };
+
+/** Handler de arquivo de log (server.log e afins): como e quando o arquivo é rotacionado. */
+export type LogHandler = {
+  name: string;
+  /** periodic = um arquivo por período (padrão: por dia); size = por tamanho. */
+  rotation: "periodic" | "size";
+  enabled: boolean;
+  level: string | null;
+  file: string | null;
+  suffix: string | null;
+  rotateSize: string | null;
+  maxBackupIndex: number | null;
+};
+
+/**
+ * Valores lidos do XML/conf que importam para o suporte, além de datasources e loggers.
+ * Opcional em ParsedConfig: análises salvas antes desta versão não têm.
+ */
+export type ConfigFacts = {
+  /** Memória da JVM: host.xml (<heap>) ou standalone.conf (-Xms/-Xmx). */
+  heapInitial: string | null;
+  heapMax: string | null;
+  maxMetaspace: string | null;
+  /** Opções da JVM do servidor (host.xml), sem as comentadas. */
+  jvmOptions: string[];
+  /** Nome do servidor no host.xml (<server name>), quando houver. */
+  serverName: string | null;
+  httpListeners: { name: string; maxPostSize: number | null; proxyAddressForwarding: boolean }[];
+  httpsListeners: { name: string; maxPostSize: number | null; enabledProtocols: string | null; cipherSuites: string | null }[];
+  /** Filas assíncronas (EJB strict-max-pool). */
+  ejbPools: { name: string; maxPoolSize: number | null }[];
+  /** Tempo de transação em segundos (coordinator-environment default-timeout). */
+  transactionTimeout: number | null;
+  wsdlHost: string | null;
+  systemProperties: { name: string; value: string }[];
+  logHandlers: LogHandler[];
+  /** Quantos valores vêm de `${...:padrão}` (o valor real pode vir de variável de ambiente). */
+  envExpressions: number;
+};
+
+/**
+ * `${env.X:4g}` → { value: "4g", vars: ["env.X"] }. Aninhado (`${a:${b:false}}`) resolve até o fim.
+ * Sem padrão (`${X}`), value = null. Texto comum volta como está.
+ */
+export function resolveExpression(raw: string): { value: string | null; vars: string[] } {
+  const vars: string[] = [];
+  let v: string | null = raw.trim();
+  for (let i = 0; i < 5 && v; i++) {
+    const m = /^\$\{([^:}]+)(?::([\s\S]*))?\}$/.exec(v);
+    if (!m) break;
+    vars.push(m[1]);
+    v = m[2] ?? null;
+  }
+  return { value: v, vars };
+}
 
 export type ParsedConfig = {
   kind: ConfigFileKind;
@@ -49,6 +107,7 @@ export type ParsedConfig = {
     javaHome: string | null;
     jbossHome: string | null;
   } | null;
+  facts?: ConfigFacts;
   warnings: string[];
 };
 
@@ -60,8 +119,103 @@ export function maskConfigSecrets(xml: string): string {
 }
 
 function num(v: unknown): number | null {
-  const n = Number(String(v ?? "").trim());
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Atributo como texto, já resolvido de `${...:padrão}`; null se ausente. */
+function attr(node: Record<string, unknown> | undefined, name: string): string | null {
+  const v = node?.[`@_${name}`];
+  if (v === undefined || v === null) return null;
+  return resolveExpression(String(v)).value;
+}
+
+/** Valor de `<tag value="..."/>` filho (ex.: <rotate-size value="5120k"/>). */
+function childValue(node: Record<string, unknown>, tag: string, key = "value"): string | null {
+  const child = asArray(node[tag])[0] as Record<string, unknown> | undefined;
+  return child && typeof child === "object" ? attr(child, key) : null;
+}
+
+/** Propriedade/opção cujo valor é segredo (senha de proxy, keystore etc.). */
+const SECRET_NAME_RE = /pass(word)?|senha|secret|token/i;
+/** "-Dalgo.password=xyz" → "-Dalgo.password=***". */
+function maskOption(opt: string): string {
+  const m = /^(-D[^=]+)=/.exec(opt);
+  return m && SECRET_NAME_RE.test(m[1]) ? `${m[1]}=***` : opt;
+}
+
+/** Conta expressões `${...}` no texto bruto (fora de comentários). */
+function countExpressions(xml: string): number {
+  return (xml.replace(/<!--[\s\S]*?-->/g, "").match(/\$\{[^}]+\}/g) ?? []).length;
+}
+
+function parseFacts(tree: unknown, xml: string): ConfigFacts {
+  // host.xml: a JVM do servidor fica em <servers><server><jvm>; a de <jvms> é do host controller.
+  const servers = findAll(tree, "servers").flatMap((s) => asArray(s["server"]) as Record<string, unknown>[]);
+  const server = servers.find((s) => s && typeof s === "object" && s["jvm"]);
+  const jvm = server ? (asArray(server["jvm"])[0] as Record<string, unknown>) : undefined;
+  const heap = jvm ? (asArray(jvm["heap"])[0] as Record<string, unknown> | undefined) : undefined;
+  const jvmOptions = jvm
+    ? findAll(jvm, "option").map((o) => attr(o, "value")).filter((v): v is string => !!v).map(maskOption)
+    : [];
+  const maxMetaspace = jvmOptions.map((o) => /^-XX:MaxMetaspaceSize=(.+)$/.exec(o)?.[1]).find(Boolean) ?? null;
+
+  const wsdl = findAll(tree, "subsystem")
+    .map((s) => s["wsdl-host"])
+    .find((v) => v !== undefined && typeof v !== "object");
+
+  const handlers: LogHandler[] = [];
+  for (const [tag, rotation] of [["periodic-rotating-file-handler", "periodic"], ["size-rotating-file-handler", "size"]] as const) {
+    for (const h of findAll(tree, tag)) {
+      handlers.push({
+        name: String(h["@_name"] ?? ""),
+        rotation,
+        enabled: String(h["@_enabled"] ?? "true") !== "false",
+        level: childValue(h, "level", "name"),
+        file: childValue(h, "file", "path"),
+        suffix: childValue(h, "suffix"),
+        rotateSize: childValue(h, "rotate-size"),
+        maxBackupIndex: num(childValue(h, "max-backup-index")),
+      });
+    }
+  }
+
+  return {
+    heapInitial: attr(heap, "size"),
+    heapMax: attr(heap, "max-size"),
+    maxMetaspace,
+    jvmOptions,
+    serverName: server ? attr(server, "name") : null,
+    httpListeners: findAll(tree, "http-listener").map((l) => ({
+      name: String(l["@_name"] ?? ""),
+      maxPostSize: num(attr(l, "max-post-size")),
+      proxyAddressForwarding: attr(l, "proxy-address-forwarding") === "true",
+    })),
+    httpsListeners: findAll(tree, "https-listener").map((l) => ({
+      name: String(l["@_name"] ?? ""),
+      maxPostSize: num(attr(l, "max-post-size")),
+      enabledProtocols: attr(l, "enabled-protocols"),
+      cipherSuites: attr(l, "enabled-cipher-suites"),
+    })),
+    ejbPools: findAll(tree, "strict-max-pool").map((p) => ({
+      name: String(p["@_name"] ?? ""),
+      maxPoolSize: num(attr(p, "max-pool-size")),
+    })),
+    transactionTimeout: num(attr(findAll(tree, "coordinator-environment")[0], "default-timeout")),
+    wsdlHost: wsdl !== undefined ? resolveExpression(String(wsdl)).value : null,
+    systemProperties: findAll(tree, "system-properties")
+      .flatMap((sp) => asArray(sp["property"]) as Record<string, unknown>[])
+      .filter((p) => p && typeof p === "object")
+      .map((p) => {
+        const name = String(p["@_name"] ?? "");
+        return { name, value: SECRET_NAME_RE.test(name) ? "***" : (attr(p, "value") ?? "") };
+      })
+      .filter((p) => p.name),
+    logHandlers: handlers,
+    envExpressions: countExpressions(xml),
+  };
 }
 
 function asArray<T>(v: T | T[] | undefined): T[] {
@@ -112,16 +266,26 @@ function parseDatasources(tree: unknown, warnings: string[]): Datasource[] {
   for (const ds of nodes) {
     const pool = asArray(ds["pool"])[0] as Record<string, unknown> | undefined;
     const security = asArray(ds["security"])[0] as Record<string, unknown> | undefined;
+    const envVars: string[] = [];
+    // Resolve `${env.X:padrão}` para o padrão e guarda a variável que pode sobrescrevê-lo.
+    const read = (v: unknown): string | null => {
+      if (v === undefined || v === null || typeof v === "object") return null;
+      const r = resolveExpression(String(v));
+      envVars.push(...r.vars);
+      return r.value;
+    };
+    const userName = read(security?.["user-name"]);
     out.push({
       poolName: String(ds["@_pool-name"] ?? ""),
       jndi: String(ds["@_jndi-name"] ?? ""),
       driver: String(asArray(ds["driver"])[0] ?? ""),
-      connectionUrl: String(asArray(ds["connection-url"])[0] ?? ""),
-      userName: security?.["user-name"] != null ? String(security["user-name"]) : null,
-      minPoolSize: pool ? num(pool["min-pool-size"]) : null,
-      maxPoolSize: pool ? num(pool["max-pool-size"]) : null,
+      connectionUrl: read(asArray(ds["connection-url"])[0]) ?? "",
+      userName,
+      minPoolSize: pool ? num(read(pool["min-pool-size"])) : null,
+      maxPoolSize: pool ? num(read(pool["max-pool-size"])) : null,
       enabled: String(ds["@_enabled"] ?? "true") !== "false",
       jta: String(ds["@_jta"] ?? "false") === "true",
+      envVars: [...new Set(envVars)],
     });
   }
   if (nodes.length === 0) warnings.push("Nenhum datasource encontrado no arquivo.");
@@ -141,8 +305,33 @@ function parseLoggers(tree: unknown): { loggers: LoggerConfig[]; rootLevel: stri
 /** standalone.conf: shell script — extrai por regex (não é XML). */
 function parseConf(text: string): ParsedConfig {
   const pick = (re: RegExp) => re.exec(text)?.[1]?.trim() ?? null;
-  const javaOpts = text.match(/JAVA_OPTS="([^"]*)"/g)?.join(" ") ?? "";
+  // Linhas comentadas (#) não valem: o .conf padrão traz exemplos comentados.
+  const active = text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  const javaOpts = active.match(/JAVA_OPTS="([^"]*)"/g)?.join(" ") ?? "";
+  const options = javaOpts
+    .replace(/JAVA_OPTS="|"/g, " ")
+    .split(/\s+/)
+    .filter((o) => o.startsWith("-"))
+    .map(maskOption);
+  const xms = /-Xms([^\s"]+)/.exec(javaOpts)?.[1] ?? null;
+  const xmx = /-Xmx([^\s"]+)/.exec(javaOpts)?.[1] ?? null;
+  const facts: ConfigFacts = {
+    heapInitial: xms,
+    heapMax: xmx,
+    maxMetaspace: /-XX:MaxMetaspaceSize=([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
+    jvmOptions: [...new Set(options)],
+    serverName: null,
+    httpListeners: [],
+    httpsListeners: [],
+    ejbPools: [],
+    transactionTimeout: null,
+    wsdlHost: null,
+    systemProperties: [],
+    logHandlers: [],
+    envExpressions: 0,
+  };
   return {
+    facts,
     kind: "conf",
     rootNamespace: null,
     datasources: [],
@@ -186,10 +375,12 @@ export function parseConfig(content: string, fileName = ""): ParsedConfig {
     return { kind, rootNamespace, datasources: [], loggers: [], rootLoggerLevel: null, jvm: null, warnings };
   }
 
-  const datasources = parseDatasources(tree, warnings);
+  // host.xml não tem datasources: o aviso só confundiria.
+  const datasources = parseDatasources(tree, kind === "host" ? [] : warnings);
   const { loggers, rootLevel } = parseLoggers(tree);
+  const facts = parseFacts(tree, text);
 
-  return { kind, rootNamespace, datasources, loggers, rootLoggerLevel: rootLevel, jvm: null, warnings };
+  return { kind, rootNamespace, datasources, loggers, rootLoggerLevel: rootLevel, jvm: null, facts, warnings };
 }
 
 /** "16G"/"4096m"/"512M" -> bytes (aproximado). null se não reconhecer. */

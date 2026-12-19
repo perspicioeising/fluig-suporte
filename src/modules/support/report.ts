@@ -95,6 +95,10 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
       const j = c.parsed.jvm;
       L.push(`- **JVM:** -Xms=${j.xms ?? "?"}, -Xmx=${j.xmx ?? "?"}, Metaspace=${j.metaspace ?? "?"} (máx ${j.maxMetaspace ?? "?"})`);
     }
+    const hf = c.parsed.facts;
+    if (!c.parsed.jvm && hf && (hf.heapMax || hf.heapInitial)) {
+      L.push(`- **JVM (host.xml):** heap ${hf.heapInitial ?? "?"}..${hf.heapMax ?? "?"}, MaxMetaspace ${hf.maxMetaspace ?? "?"}`);
+    }
     for (const d of c.parsed.datasources) {
       L.push(`- **Datasource ${d.poolName}:** driver ${d.driver}, pool ${d.minPoolSize ?? "?"}..${d.maxPoolSize ?? "?"}, \`${d.connectionUrl}\``);
     }

@@ -101,6 +101,10 @@ export function buildEvidenceText(pkg: EvidencePackage, maxErrorGroups = 8): str
       const j = c.parsed.jvm;
       parts.push(`JVM: -Xms=${j.xms ?? "?"}, -Xmx=${j.xmx ?? "?"}, Metaspace=${j.metaspace ?? "?"} (máx ${j.maxMetaspace ?? "?"}).`);
     }
+    const hf = c.parsed.facts;
+    if (!c.parsed.jvm && hf && (hf.heapMax || hf.heapInitial)) {
+      parts.push(`JVM (host.xml): heap ${hf.heapInitial ?? "?"}..${hf.heapMax ?? "?"}, MaxMetaspace ${hf.maxMetaspace ?? "?"}.`);
+    }
     if (c.parsed.datasources.length > 0) {
       parts.push(
         "Datasources: " +
