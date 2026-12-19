@@ -27,6 +27,8 @@ export type TrendPoint = {
   /** JVM inteira: heap máximo (-Xmx) do relatório, para comparar com heap + non-heap. */
   jvmHeapMax?: number | null;
   clusterNode?: string | null;
+  /** Migration 20261219000021: início da JVM (epoch ms), para marcar reinícios com o horário exato. */
+  startedAt?: number | null;
 };
 
 export type DiskProjection =
@@ -63,6 +65,7 @@ export function pointFromSnapshot(s: MonitoringSnapshot): TrendPoint {
     nonHeapUsed: s.jvm.nonHeapUsed,
     jvmHeapMax: s.os.heapMax,
     clusterNode: s.clusterNode,
+    startedAt: s.runtime.startedAt,
   };
 }
 

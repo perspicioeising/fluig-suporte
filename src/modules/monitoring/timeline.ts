@@ -290,3 +290,182 @@ export function yDomain(values: number[], unit: MetricUnit, thresholds: number[]
   const hi = max === lo ? lo + 1 : max + (max - lo) * 0.08;
   return [Math.max(0, lo), hi];
 }
+
+/* ------------------------------ cluster, reinícios e escala ------------------------------ */
+
+/** Intervalo típico entre coletas do ambiente (mediana), para saber o que é "seguido" e o que é lacuna. */
+export function typicalInterval(ats: number[]): number {
+  if (ats.length < 2) return 15 * 60_000;
+  const gaps = ats.slice(1).map((at, i) => at - ats[i]).sort((a, b) => a - b);
+  return Math.max(60_000, gaps[Math.floor(gaps.length / 2)]);
+}
+
+/**
+ * Nome curto de cada nó: tira o começo e o fim em comum
+ * ("180380-fluig-elastic-...-2-5170blin-sp03" vira "2-5170blin"). Com um nó só, ou se sobrar
+ * vazio, usa "Nó 1", "Nó 2"...
+ */
+export function nodeLabels(nodes: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (nodes.length < 2) {
+    nodes.forEach((n, i) => (out[n] = n.length <= 16 ? n : `Nó ${i + 1}`));
+    return out;
+  }
+  let pre = nodes[0].length;
+  let suf = nodes[0].length;
+  for (const n of nodes.slice(1)) {
+    let i = 0;
+    while (i < pre && i < n.length && n[i] === nodes[0][i]) i++;
+    pre = i;
+    let j = 0;
+    while (j < suf && j < n.length && n[n.length - 1 - j] === nodes[0][nodes[0].length - 1 - j]) j++;
+    suf = j;
+  }
+  // Só corta em separadores, para não partir um identificador ao meio.
+  const cut = (s: string) => {
+    let a = pre;
+    while (a > 0 && !/[-_.]/.test(s[a - 1])) a--;
+    let b = s.length - suf;
+    while (b < s.length && !/[-_.]/.test(s[b])) b++;
+    return s.slice(a, b).replace(/^[-_.]+|[-_.]+$/g, "");
+  };
+  const labels = nodes.map(cut);
+  const unique = new Set(labels).size === labels.length && labels.every((l) => l.length > 0 && l.length <= 24);
+  nodes.forEach((n, i) => (out[n] = unique ? labels[i] : `Nó ${i + 1}`));
+  return out;
+}
+
+/**
+ * Trechos de uma série de UM nó. Dois pontos seguidos do nó ficam ligados quando o nó foi visto
+ * continuamente; quando, entre eles, as coletas foram atendidas por outro nó (o balanceador mandou
+ * a sessão para lá), o trecho é uma "ponte" (o valor do nó não foi medido ali). Sem coleta nenhuma
+ * por muito tempo, a linha quebra.
+ */
+export type NodeSegments = { segments: SeriesValue[][]; bridges: [SeriesValue, SeriesValue][] };
+
+export function nodeSegments(values: SeriesValue[], envAts: number[], nodeAts: Set<number>): NodeSegments {
+  if (values.length === 0) return { segments: [], bridges: [] };
+  const step = typicalInterval(envAts);
+  const outage = Math.max(2 * 3_600_000, step * 3);
+  const segments: SeriesValue[][] = [[values[0]]];
+  const bridges: [SeriesValue, SeriesValue][] = [];
+  let k = 0;
+  for (let i = 1; i < values.length; i++) {
+    const a = values[i - 1];
+    const b = values[i];
+    // Coletas de outros nós entre a e b.
+    while (k < envAts.length && envAts[k] <= a.at) k++;
+    let other = 0;
+    let lastEnv = a.at;
+    let longestEmpty = 0;
+    for (let j = k; j < envAts.length && envAts[j] < b.at; j++) {
+      if (!nodeAts.has(envAts[j])) other++;
+      longestEmpty = Math.max(longestEmpty, envAts[j] - lastEnv);
+      lastEnv = envAts[j];
+    }
+    longestEmpty = Math.max(longestEmpty, b.at - lastEnv);
+    const span = b.at - a.at;
+    if (longestEmpty > outage) {
+      segments.push([b]); // ambiente sem coleta: não liga
+    } else if (other > 0 && span > step * 3) {
+      bridges.push([a, b]); // outro nó atendeu: liga só com a ponte
+      segments.push([b]);
+    } else {
+      segments[segments.length - 1].push(b);
+    }
+  }
+  return { segments, bridges };
+}
+
+/**
+ * Faixas em que o nó escolhido não foi medido porque as coletas foram para outro nó (inclusive
+ * antes da primeira e depois da última coleta do nó no período). Faixas curtas (até 3 coletas)
+ * não aparecem: são a alternância normal do balanceador.
+ */
+export function otherNodeBands(env: TrendPoint[], node: string, from: number, to: number): { from: number; to: number }[] {
+  const pts = env.filter((p) => p.at >= from && p.at <= to);
+  const step = typicalInterval(pts.map((p) => p.at));
+  const mine = pts.filter((p) => p.clusterNode === node).map((p) => p.at);
+  const edges = [from, ...mine, to];
+  const bands: { from: number; to: number }[] = [];
+  for (let i = 1; i < edges.length; i++) {
+    const a = edges[i - 1];
+    const b = edges[i];
+    if (b - a <= step * 3) continue;
+    const others = pts.filter((p) => p.at > a && p.at < b && p.clusterNode !== node);
+    if (others.length === 0) continue;
+    // Antes da primeira coleta do nó, a faixa começa onde há dado de outro nó (não no início do eixo).
+    bands.push({ from: i === 1 ? others[0].at : a, to: b });
+  }
+  return bands;
+}
+
+export type Restart = {
+  /** Horário do reinício (exato) ou da primeira coleta depois dele (provável). */
+  at: number;
+  /** Provável: o reinício aconteceu entre `after` e `at`. */
+  after?: number;
+  node: string | null;
+  /** true = horário informado pelo Fluig (início da JVM); false = deduzido pelos picos que zeraram. */
+  exact: boolean;
+};
+
+const PLAUSIBLE_START = Date.UTC(2015, 0, 1);
+
+/**
+ * Reinícios no período, por nó. Exato quando a coleta traz o início da JVM (migration 0021): o
+ * início mudou entre duas coletas do mesmo nó. Sem esse dado (coletas antigas), deduz pelos picos
+ * "desde que o Fluig subiu" (threads e Old Gen), que só diminuem quando a JVM reinicia.
+ */
+export function detectRestarts(points: TrendPoint[], from: number): Restart[] {
+  const byNode = new Map<string, TrendPoint[]>();
+  for (const p of points) {
+    const key = p.clusterNode ?? "";
+    byNode.set(key, [...(byNode.get(key) ?? []), p]);
+  }
+  const out: Restart[] = [];
+  const seen = new Set<string>();
+  const startOf = (p: TrendPoint) => (p.startedAt && p.startedAt >= PLAUSIBLE_START && p.startedAt <= p.at + 60_000 ? p.startedAt : null);
+  for (const [key, list] of byNode) {
+    const node = key || null;
+    const add = (r: Restart, id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      out.push(r);
+    };
+    // Reinício antes da primeira coleta do nó, mas dentro do período.
+    const s0 = startOf(list[0]);
+    if (s0 !== null && s0 >= from) add({ at: s0, node, exact: true }, `${key}|${s0}`);
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i - 1];
+      const b = list[i];
+      const sa = startOf(a);
+      const sb = startOf(b);
+      if (sa !== null && sb !== null) {
+        if (sb - sa > 60_000) add({ at: Math.min(Math.max(sb, a.at), b.at), node, exact: true }, `${key}|${sb}`);
+        continue;
+      }
+      const dropped = (x: number | null, y: number | null) => x !== null && y !== null && y < x * 0.99;
+      if (dropped(a.threadsPeak, b.threadsPeak) || dropped(a.heapPeak, b.heapPeak)) {
+        add({ at: b.at, after: a.at, node, exact: false }, `${key}|~${b.at}`);
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** Escala com números redondos (0, 20 mil, 40 mil...) cobrindo [lo, hi]. Percentual: 0–100 de 25 em 25. */
+export function niceScale(lo: number, hi: number, unit: MetricUnit): { lo: number; hi: number; ticks: number[] } {
+  if (unit === "pct" && hi <= 100) return { lo: 0, hi: 100, ticks: [0, 25, 50, 75, 100] };
+  const span = Math.max(hi - lo, Number.EPSILON);
+  // Em bytes, passos em potências de 1024 multiplicadas por 1, 2, 2,5 ou 5 (ex.: 2 GB, 512 MB).
+  const raw = span / 4;
+  const mag = unit === "bytes" ? Math.pow(1024, Math.floor(Math.log(raw) / Math.log(1024))) : Math.pow(10, Math.floor(Math.log10(raw)));
+  const steps = unit === "bytes" ? [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024] : [1, 2, 2.5, 5, 10];
+  const step = (steps.find((s) => s * mag >= raw) ?? steps[steps.length - 1]) * mag;
+  const nlo = Math.floor(lo / step) * step;
+  const nhi = Math.ceil(hi / step) * step;
+  const ticks: number[] = [];
+  for (let t = nlo; t <= nhi + step / 2; t += step) ticks.push(Number(t.toPrecision(12)));
+  return { lo: nlo, hi: nhi, ticks };
+}
