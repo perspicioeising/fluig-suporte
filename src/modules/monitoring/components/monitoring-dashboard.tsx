@@ -18,7 +18,8 @@ import { TimelinePanel } from "./timeline-panel";
 import { ScheduleSelect } from "./schedule-select";
 import { ghostField, ghostSelect } from "./field-styles";
 import type { TrendResult } from "../history";
-import { AttentionPanel, DatabasePanel, HealthPill, LicensesPanel, MonitoringSkeleton, PoolsPanel } from "./monitoring-parts";
+import { AttentionPanel, HealthPill, LicensesPanel, MonitoringSkeleton } from "./monitoring-parts";
+import { DatabaseCard, PoolsCard } from "./database-parts";
 
 import type { MonitoringTab } from "../tabs";
 
@@ -206,8 +207,8 @@ export function MonitoringDashboard({
             )}
             {snapshot && tab === "banco" && (
               <>
-                <DatabasePanel snapshot={snapshot} />
-                <PoolsPanel pools={snapshot.pools} statsOff={snapshot.poolStatsOff} />
+                <DatabaseCard snapshot={snapshot} />
+                <PoolsCard pools={snapshot.pools} statsOff={snapshot.poolStatsOff} />
               </>
             )}
             {snapshot && tab === "licencas" && <LicensesPanel licenses={snapshot.licenses} error={snapshot.licenseError} />}
