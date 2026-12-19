@@ -1,72 +1,71 @@
 import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPlatformRole } from "@/lib/platform";
 import { connection } from "next/server";
-import * as z from "zod";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Code2,
+  Database,
+  ExternalLink,
+  FileText,
+  LifeBuoy,
+  Puzzle,
+  type LucideIcon,
+} from "lucide-react";
+import { getPlatformRole } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { KNOWN_PATTERNS, KbParamsSchema, ORIGINS, ORIGIN_KEYS, kbHref, originOf, type KbParams, type Origin } from "./kb-params";
+import { KbToolbar } from "./kb-toolbar";
 
-/** Tela restrita: qualquer outro usuário recebe 404, como se a rota não existisse. */
+/** Acesso: equipe da plataforma (private.platform_staff) e o e-mail que já tinha acesso. Os demais recebem 404. */
 const ALLOWED_EMAILS = new Set(["b.hsantos@totvs.com.br"]);
 const PAGE_SIZE = 50;
-const BASE = "/interno/base-conhecimento";
 
-const ORIGINS = {
-  todas: { label: "Todas", pattern: null },
-  central: { label: "Central de Atendimento", pattern: "%centraldeatendimento.totvs.com%" },
-  tdn: { label: "TDN", pattern: "%tdn.totvs.com%" },
-  api: { label: "api.fluig.com", pattern: "%api.fluig.com%" },
-  skills: { label: "Agent Skills", pattern: "%github.com%" },
-  ajuda: { label: "Ajuda do Hubble", pattern: null },
-} as const;
-type Origin = keyof typeof ORIGINS;
-const KNOWN_PATTERNS = Object.values(ORIGINS).flatMap((o) => (o.pattern ? [o.pattern] : []));
+const ORIGIN_ICON: Record<Exclude<Origin, "todas">, { icon: LucideIcon; color: string }> = {
+  tdn: { icon: BookOpen, color: "var(--chart-1)" },
+  central: { icon: LifeBuoy, color: "var(--chart-2)" },
+  api: { icon: Code2, color: "var(--chart-3)" },
+  skills: { icon: Puzzle, color: "var(--chart-4)" },
+  ajuda: { icon: CircleHelp, color: "var(--chart-5)" },
+};
 
-/** Entrada da URL é não confiável: valores inválidos voltam ao padrão. */
-const Schema = z.object({
-  q: z.string().trim().max(100).optional().catch(undefined),
-  origem: z.enum(Object.keys(ORIGINS) as [Origin, ...Origin[]]).catch("todas"),
-  pagina: z.coerce.number().int().min(1).max(1000).catch(1),
-  doc: z.uuid().optional().catch(undefined),
-});
-type Params = z.infer<typeof Schema>;
+/** Nome que cabe no cartão (o completo fica no título). */
+const CARD_LABEL: Record<Exclude<Origin, "todas">, string> = { tdn: "TDN", central: "Central", api: "api.fluig.com", skills: "Agent Skills", ajuda: "Ajuda" };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const int = (n: number) => n.toLocaleString("pt-BR");
 
-function href(p: Partial<Params>): string {
-  const sp = new URLSearchParams();
-  if (p.q) sp.set("q", p.q);
-  if (p.origem && p.origem !== "todas") sp.set("origem", p.origem);
-  if (p.pagina && p.pagina > 1) sp.set("pagina", String(p.pagina));
-  if (p.doc) sp.set("doc", p.doc);
-  const s = sp.toString();
-  return s ? `${BASE}?${s}` : BASE;
-}
-
-function originOf(url: string): Origin {
-  if (url.includes("centraldeatendimento.totvs.com")) return "central";
-  if (url.includes("tdn.totvs.com")) return "tdn";
-  if (url.includes("api.fluig.com")) return "api";
-  if (url.includes("github.com")) return "skills";
-  return "ajuda";
-}
-
-const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-/** Aplica o filtro de origem numa consulta de kb_documents. */
+/** Aplica o filtro de origem numa consulta (`column` = url de kb_documents ou da relação). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function byOrigin<Q extends { ilike: any; not: any }>(q: Q, origem: Origin): Q {
+function byOrigin<Q extends { ilike: any; not: any }>(q: Q, origem: Origin, column = "url"): Q {
   const o = ORIGINS[origem];
-  if (o.pattern) return q.ilike("url", o.pattern);
+  if (o.pattern) return q.ilike(column, o.pattern);
   if (origem === "ajuda") {
     let out = q;
-    for (const p of KNOWN_PATTERNS) out = out.not("url", "ilike", p);
+    for (const p of KNOWN_PATTERNS) out = out.not(column, "ilike", p);
     return out;
   }
   return q;
+}
+
+function OriginIcon({ origin, size = "md" }: { origin: Exclude<Origin, "todas">; size?: "sm" | "md" }) {
+  const { icon: Icon, color } = ORIGIN_ICON[origin];
+  return (
+    <span
+      className={cn("grid shrink-0 place-items-center rounded-lg", size === "md" ? "size-9" : "size-7")}
+      style={{ background: `color-mix(in oklab, ${color} 14%, transparent)`, color }}
+      aria-hidden
+    >
+      <Icon className={size === "md" ? "size-4" : "size-3.5"} />
+    </span>
+  );
 }
 
 export async function KbViewer({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
@@ -77,184 +76,280 @@ export async function KbViewer({ searchParams }: { searchParams: Promise<RawSear
   if (!ALLOWED_EMAILS.has(email) && !(await getPlatformRole())) notFound();
 
   const raw = await searchParams;
-  const params = Schema.parse({ q: first(raw.q), origem: first(raw.origem), pagina: first(raw.pagina), doc: first(raw.doc) });
+  const params = KbParamsSchema.parse({ q: first(raw.q), origem: first(raw.origem), ordem: first(raw.ordem), pagina: first(raw.pagina), doc: first(raw.doc) });
   return params.doc ? <DocumentView supabase={supabase} params={params} /> : <DocumentList supabase={supabase} params={params} />;
 }
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-async function DocumentList({ supabase, params }: { supabase: Client; params: Params }) {
+async function DocumentList({ supabase, params }: { supabase: Client; params: KbParams }) {
   const from = (params.pagina - 1) * PAGE_SIZE;
-  const term = params.q?.replace(/[%_,()]/g, " ").trim();
+  const term = params.q?.replace(/[%_,()*\\]/g, " ").trim();
 
   let list = supabase
     .from("kb_documents")
     .select("id, url, title, fetched_at, kb_chunks(count)", { count: "exact" })
-    .order("title", { ascending: true })
+    .order(params.ordem === "recentes" ? "fetched_at" : "title", { ascending: params.ordem !== "recentes" })
     .range(from, from + PAGE_SIZE - 1);
   list = byOrigin(list, params.origem);
   if (term) list = list.or(`title.ilike.%${term}%,url.ilike.%${term}%`);
 
-  const countFor = (o: Origin) => byOrigin(supabase.from("kb_documents").select("id", { count: "exact", head: true }), o);
-  const keys = Object.keys(ORIGINS) as Origin[];
-  const [{ data, count, error }, chunkTotal, ...originCounts] = await Promise.all([
+  const docsFor = (o: Origin) => byOrigin(supabase.from("kb_documents").select("id", { count: "exact", head: true }), o);
+  const chunksFor = (o: Origin) => byOrigin(supabase.from("kb_chunks").select("id, kb_documents!inner(url)", { count: "exact", head: true }), o, "kb_documents.url");
+  const keys = ORIGIN_KEYS.filter((k): k is Exclude<Origin, "todas"> => k !== "todas");
+  const [{ data, count, error }, chunkTotal, latest, ...rest] = await Promise.all([
     list,
     supabase.from("kb_chunks").select("id", { count: "exact", head: true }),
-    ...keys.map((k) => countFor(k)),
+    supabase.from("kb_documents").select("fetched_at").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
+    docsFor("todas"),
+    ...keys.map((k) => docsFor(k)),
+    ...keys.map((k) => chunksFor(k)),
   ]);
-  const counts = Object.fromEntries(keys.map((k, i) => [k, originCounts[i].count ?? 0])) as Record<Origin, number>;
+  const totalDocs = rest[0].count ?? 0;
+  const docCount = Object.fromEntries(keys.map((k, i) => [k, rest[1 + i].count ?? 0])) as Record<Exclude<Origin, "todas">, number>;
+  const chunkCount = Object.fromEntries(keys.map((k, i) => [k, rest[1 + keys.length + i].count ?? 0])) as Record<Exclude<Origin, "todas">, number>;
+  const counts: Record<Origin, number> = { todas: totalDocs, ...docCount };
 
   const rows = (data ?? []) as { id: string; url: string; title: string | null; fetched_at: string; kb_chunks: { count: number }[] }[];
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const chunks = chunkTotal.count ?? 0;
+  const lastImport = (latest.data as { fetched_at?: string } | null)?.fetched_at ?? null;
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Base de conhecimento</h1>
-          <p className="text-sm text-muted tabular-nums">
-            {counts.todas.toLocaleString("pt-BR")} documentos · {(chunkTotal.count ?? 0).toLocaleString("pt-BR")} trechos
-          </p>
-        </div>
-      </header>
-
-      <form action={BASE} method="get" className="relative">
-        {params.origem !== "todas" && <input type="hidden" name="origem" value={params.origem} />}
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-        <input
-          name="q"
-          type="search"
-          defaultValue={params.q ?? ""}
-          maxLength={100}
-          placeholder="Buscar por título ou URL (Enter)"
-          aria-label="Buscar documento"
-          className="h-10 w-full rounded-xl bg-surface pr-4 pl-10 text-sm shadow-sm ring-1 ring-border/60 placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none"
-        />
-      </form>
-
-      <nav aria-label="Origem" className="flex flex-wrap gap-1">
-        {keys.map((k) => (
-          <Link
-            key={k}
-            href={href({ q: params.q, origem: k })}
-            aria-current={params.origem === k ? "true" : undefined}
-            className={cn(
-              "rounded-full px-3 py-1 text-xs transition-colors",
-              params.origem === k ? "bg-primary text-primary-foreground" : "text-muted hover:bg-surface-2 hover:text-foreground",
-            )}
-          >
-            {ORIGINS[k].label} <span className="tabular-nums opacity-70">{counts[k]}</span>
-          </Link>
-        ))}
-      </nav>
-
-      {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">Falha ao consultar: {error.message}</p>}
-
-      <div className="overflow-hidden rounded-xl bg-surface shadow-sm">
-        <ul className="divide-y divide-border/50">
-          {rows.map((d) => (
-            <li key={d.id}>
-              <Link href={href({ ...params, doc: d.id })} className="flex items-center gap-4 px-5 py-3 transition-colors hover:bg-surface-2/60">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{d.title || "(sem título)"}</span>
-                  <span className="block truncate font-mono text-[11px] text-muted">{d.url}</span>
-                </span>
-                <span className="hidden shrink-0 text-xs text-muted @2xl/main:block">{ORIGINS[originOf(d.url)].label}</span>
-                <span className="w-20 shrink-0 text-right text-xs text-muted tabular-nums">{d.kb_chunks?.[0]?.count ?? 0} trechos</span>
-                <span className="hidden w-32 shrink-0 text-right text-xs text-muted @3xl/main:block">{when(d.fetched_at)}</span>
-              </Link>
-            </li>
-          ))}
-          {rows.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted">Nenhum documento encontrado.</li>}
-        </ul>
+    <div className="space-y-5">
+      <div>
+        <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Equipe da plataforma</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Base de conhecimento</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          A documentação oficial importada que o assistente e o LYNN usam para responder. Abra um documento para ver os trechos que
+          entram na busca.
+        </p>
       </div>
 
-      {pages > 1 && (
-        <nav aria-label="Páginas" className="flex items-center justify-between text-sm">
-          <span className="text-muted tabular-nums">
-            Página {params.pagina} de {pages} · {total.toLocaleString("pt-BR")} documentos
-          </span>
-          <span className="flex gap-1">
-            {params.pagina > 1 && (
-              <Link href={href({ ...params, pagina: params.pagina - 1 })} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-foreground">
-                <ChevronLeft className="size-4" aria-hidden /> Anterior
+      {/* Métricas */}
+      <div className="grid gap-3 @5xl/main:grid-cols-[2fr_1fr]">
+        <div className="grid gap-3 @md/main:grid-cols-2 @6xl/main:grid-cols-5">
+          {keys.map((k) => (
+            <Link key={k} href={kbHref(params, { origem: k })} className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-transparent transition hover:ring-border" title={`Ver só ${ORIGINS[k].label}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm text-muted" title={ORIGINS[k].label}>{CARD_LABEL[k]}</p>
+                <OriginIcon origin={k} size="sm" />
+              </div>
+              <p className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{int(docCount[k])}</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <span className="block h-full rounded-full" style={{ width: `${totalDocs ? (docCount[k] / totalDocs) * 100 : 0}%`, background: ORIGIN_ICON[k].color }} />
+              </div>
+              <p className="mt-2 text-xs text-muted tabular-nums">{int(chunkCount[k])} trechos</p>
+            </Link>
+          ))}
+        </div>
+        <div className="rounded-xl bg-surface p-4 shadow-sm">
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <Database className="size-4 text-accent" aria-hidden /> Toda a base
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <dt className="text-xs text-muted">Documentos</dt>
+              <dd className="text-xl font-semibold tabular-nums">{int(totalDocs)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Trechos</dt>
+              <dd className="text-xl font-semibold tabular-nums">{int(chunks)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Trechos por documento</dt>
+              <dd className="text-xl font-semibold tabular-nums">{totalDocs ? (chunks / totalDocs).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Última importação</dt>
+              <dd className="text-sm font-medium tabular-nums">{lastImport ? when(lastImport) : "—"}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      {/* Lista */}
+      <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm">
+        <nav className="-mx-1 flex flex-wrap gap-1 border-b border-border/60 pb-2" aria-label="Origem dos documentos">
+          {ORIGIN_KEYS.map((k) => {
+            const active = params.origem === k;
+            return (
+              <Link
+                key={k}
+                href={kbHref(params, { origem: k })}
+                scroll={false}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
+                  active ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-2/60 hover:text-foreground",
+                )}
+              >
+                {ORIGINS[k].short}
+                <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted")}>{int(counts[k])}</span>
               </Link>
-            )}
-            {params.pagina < pages && (
-              <Link href={href({ ...params, pagina: params.pagina + 1 })} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-foreground">
-                Próxima <ChevronRight className="size-4" aria-hidden />
-              </Link>
-            )}
-          </span>
+            );
+          })}
         </nav>
-      )}
+
+        <KbToolbar key={`${params.q ?? ""}|${params.origem}`} params={params} />
+
+        {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">Falha ao consultar: {error.message}</p>}
+
+        {rows.length === 0 ? (
+          <div className="py-10 text-center">
+            <FileText className="mx-auto size-6 text-muted" aria-hidden />
+            <p className="mt-2 font-medium">Nenhum documento encontrado</p>
+            <p className="mt-1 text-sm text-muted">Ajuste a busca ou escolha outra origem.</p>
+          </div>
+        ) : (
+          <ul className="space-y-1.5">
+            {rows.map((d) => {
+              const origin = originOf(d.url);
+              const n = d.kb_chunks?.[0]?.count ?? 0;
+              return (
+                <li key={d.id}>
+                  <Link href={kbHref(params, { doc: d.id, pagina: params.pagina })} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-border/50 transition-colors hover:ring-border">
+                    <OriginIcon origin={origin} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{d.title || "(sem título)"}</span>
+                      <span className="block truncate font-mono text-[11px] text-muted">{d.url}</span>
+                    </span>
+                    <span className="hidden shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted @2xl/main:inline">{ORIGINS[origin].short}</span>
+                    <span className={cn("w-20 shrink-0 text-right text-xs tabular-nums", n === 0 ? "font-medium text-warning" : "text-muted")} title={n === 0 ? "Sem trechos: não entra na busca" : undefined}>
+                      {n} trecho{n === 1 ? "" : "s"}
+                    </span>
+                    <span className="hidden w-28 shrink-0 text-right text-xs text-muted tabular-nums @3xl/main:block">{when(d.fetched_at)}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {pages > 1 && (
+          <nav aria-label="Páginas" className="flex items-center justify-between pt-1 text-sm">
+            <span className="text-muted tabular-nums">
+              Página {params.pagina} de {pages} · {int(total)} documentos
+            </span>
+            <span className="flex gap-2">
+              {params.pagina > 1 && (
+                <Link href={kbHref(params, { pagina: params.pagina - 1 })} className="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70">
+                  <ChevronLeft className="size-4" aria-hidden /> Anterior
+                </Link>
+              )}
+              {params.pagina < pages && (
+                <Link href={kbHref(params, { pagina: params.pagina + 1 })} className="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70">
+                  Próxima <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              )}
+            </span>
+          </nav>
+        )}
+      </section>
     </div>
   );
 }
 
-async function DocumentView({ supabase, params }: { supabase: Client; params: Params }) {
+function Tile({ label, children, title }: { label: string; children: React.ReactNode; title?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-surface-2/60 px-3 py-2.5" title={title}>
+      <p className="text-[11px] tracking-wide text-muted uppercase">{label}</p>
+      <div className="mt-0.5 truncate text-sm font-medium tabular-nums">{children}</div>
+    </div>
+  );
+}
+
+async function DocumentView({ supabase, params }: { supabase: Client; params: KbParams }) {
   const [{ data: doc }, { data: chunks }] = await Promise.all([
     supabase.from("kb_documents").select("id, url, title, content_hash, fetched_at, catalog_sources(slug, name)").eq("id", params.doc!).maybeSingle(),
     supabase.from("kb_chunks").select("id, chunk_index, content, metadata, catalog_entry_id").eq("document_id", params.doc!).order("chunk_index"),
   ]);
-  const back = href({ ...params, doc: undefined });
+  const back = kbHref(params, { doc: undefined, pagina: params.pagina });
   if (!doc) {
     return (
       <div className="space-y-3">
         <Link href={back} className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">
-          <ArrowLeft className="size-4" aria-hidden /> Voltar
+          <ArrowLeft className="size-4" aria-hidden /> Voltar à lista
         </Link>
-        <p className="text-sm text-muted">Documento não encontrado.</p>
+        <p className="rounded-xl bg-surface p-5 text-sm text-muted shadow-sm">Documento não encontrado.</p>
       </div>
     );
   }
   const source = (Array.isArray(doc.catalog_sources) ? doc.catalog_sources[0] : doc.catalog_sources) as { slug: string; name: string } | null;
   const list = (chunks ?? []) as { id: string; chunk_index: number; content: string; metadata: Record<string, unknown> | null; catalog_entry_id: string | null }[];
   const chars = list.reduce((n, c) => n + c.content.length, 0);
+  const origin = originOf(doc.url);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Link href={back} className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> Voltar à lista
       </Link>
 
-      <header className="space-y-2 rounded-xl bg-surface p-5 shadow-sm">
-        <h1 className="text-lg font-semibold tracking-tight">{doc.title || "(sem título)"}</h1>
-        <a href={doc.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 font-mono text-xs break-all text-accent hover:underline">
-          {doc.url} <ExternalLink className="size-3 shrink-0" aria-hidden />
-        </a>
-        <dl className="grid gap-x-6 gap-y-1 pt-1 text-xs @2xl/main:grid-cols-4">
-          <div><dt className="text-muted">Origem</dt><dd>{ORIGINS[originOf(doc.url)].label}</dd></div>
-          <div><dt className="text-muted">Fonte</dt><dd className="truncate font-mono" title={source?.name ?? ""}>{source?.slug ?? "—"}</dd></div>
-          <div><dt className="text-muted">Trechos · caracteres</dt><dd className="tabular-nums">{list.length} · {chars.toLocaleString("pt-BR")}</dd></div>
-          <div><dt className="text-muted">Importado em</dt><dd>{when(doc.fetched_at as string)}</dd></div>
-        </dl>
+      <header className="rounded-xl bg-surface p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <OriginIcon origin={origin} />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{ORIGINS[origin].label}</p>
+              <h1 className="text-xl font-semibold tracking-tight">{doc.title || "(sem título)"}</h1>
+              <p className="mt-0.5 truncate font-mono text-xs text-muted" title={doc.url}>{doc.url}</p>
+            </div>
+          </div>
+          <a
+            href={doc.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium transition active:scale-[0.98] hover:bg-border/70"
+          >
+            <ExternalLink className="size-4" aria-hidden />
+            Abrir original
+          </a>
+        </div>
+        <div className="mt-4 grid gap-2 @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
+          <Tile label="Fonte" title={source?.name ?? undefined}>
+            <span className="font-mono text-xs">{source?.slug ?? "—"}</span>
+          </Tile>
+          <Tile label="Trechos">{int(list.length)}</Tile>
+          <Tile label="Caracteres">{int(chars)}</Tile>
+          <Tile label="Importado em">{when(doc.fetched_at as string)}</Tile>
+        </div>
       </header>
 
-      <ol className="space-y-3">
-        {list.map((c) => {
-          const meta = c.metadata ?? {};
-          const heading = Array.isArray(meta.heading_path) ? (meta.heading_path as string[]).join(" › ") : null;
-          return (
-            <li key={c.id} className="rounded-xl bg-surface p-4 shadow-sm">
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-                <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono">#{c.chunk_index}</span>
-                <span className="tabular-nums">{c.content.length.toLocaleString("pt-BR")} caracteres</span>
-                {heading && <span className="truncate">{heading}</span>}
-                {typeof meta.kind === "string" && <span className="rounded bg-surface-2 px-1.5 py-0.5">{meta.kind}</span>}
-                {c.catalog_entry_id && (
-                  <Link href={`/catalogo/${c.catalog_entry_id}`} className="text-accent hover:underline">
-                    entrada do catálogo
-                  </Link>
-                )}
-              </div>
-              <pre className="max-h-96 overflow-auto font-sans text-sm leading-relaxed whitespace-pre-wrap">{c.content}</pre>
-            </li>
-          );
-        })}
-        {list.length === 0 && <li className="text-sm text-muted">Documento sem trechos.</li>}
-      </ol>
+      <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <FileText className="size-4 text-accent" aria-hidden /> Trechos que entram na busca
+          <span className="rounded-full bg-surface-2 px-1.5 text-[11px] font-normal tabular-nums text-muted">{list.length}</span>
+        </h2>
+        {list.length === 0 ? (
+          <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">Documento sem trechos: ele não entra na busca do assistente. Reimporte a fonte.</p>
+        ) : (
+          <ol className="space-y-2">
+            {list.map((c) => {
+              const meta = c.metadata ?? {};
+              const heading = Array.isArray(meta.heading_path) ? (meta.heading_path as string[]).join(" › ") : null;
+              return (
+                <li key={c.id} className="rounded-xl ring-1 ring-border/50">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border/50 px-3.5 py-2 text-[11px] text-muted">
+                    <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono font-medium text-foreground">#{c.chunk_index}</span>
+                    {heading && <span className="min-w-0 truncate font-medium text-foreground/80">{heading}</span>}
+                    {typeof meta.kind === "string" && <span className="rounded-md bg-surface-2 px-1.5 py-0.5">{meta.kind}</span>}
+                    <span className="ml-auto tabular-nums">{int(c.content.length)} caracteres</span>
+                    {c.catalog_entry_id && (
+                      <Link href={`/catalogo/${c.catalog_entry_id}`} className="text-accent hover:underline">
+                        entrada do catálogo
+                      </Link>
+                    )}
+                  </div>
+                  <pre className="max-h-96 overflow-auto px-3.5 py-3 font-sans text-sm leading-relaxed whitespace-pre-wrap">{c.content}</pre>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }
