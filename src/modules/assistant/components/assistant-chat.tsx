@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowUp, BookOpen, Check, CheckCircle2, Code2, Copy, KeyRound, ListTree, MessageSquarePlus, PanelLeft, Search, Sparkles, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { deleteConversation } from "../actions";
+import { deleteConversation, loadConversations } from "../actions";
+import { groupConversations, textForCopy } from "../copy-text";
 import { FeedbackButtons } from "@/modules/feedback/components/feedback-buttons";
 import { useChatStream } from "../use-chat";
 import type { ChatMessage, ConversationSummary } from "../types";
@@ -65,26 +66,6 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-const DAY = 86_400_000;
-/** Agrupa as conversas por data da última atualização (relativa a `now`). */
-function groupConversations(list: ConversationSummary[], now: number) {
-  const startToday = new Date(now);
-  startToday.setHours(0, 0, 0, 0);
-  const t0 = startToday.getTime();
-  const groups: { label: string; items: ConversationSummary[] }[] = [
-    { label: "Hoje", items: [] },
-    { label: "Ontem", items: [] },
-    { label: "Últimos 7 dias", items: [] },
-    { label: "Mais antigas", items: [] },
-  ];
-  for (const c of list) {
-    const t = Date.parse(c.updated_at);
-    const g = t >= t0 ? 0 : t >= t0 - DAY ? 1 : t >= t0 - 6 * DAY ? 2 : 3;
-    groups[g].items.push(c);
-  }
-  return groups.filter((g) => g.items.length > 0);
-}
-
 const timeOf = (iso: string, today: boolean) =>
   new Date(iso).toLocaleString("pt-BR", today ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit" });
 
@@ -92,16 +73,29 @@ export function AssistantChat({
   initialConversationId,
   initialMessages,
   initialConversations,
+  initialTotal,
+  initialLoaded,
   initialInput = "",
 }: {
   initialConversationId: string | null;
   initialMessages: ChatMessage[];
   initialConversations: ConversationSummary[];
+  /** Total de conversas do usuário e quantas da lista vieram da paginação (sem a ativa avulsa). */
+  initialTotal: number;
+  initialLoaded: number;
   initialInput?: string;
 }) {
   const [conversations, setConversations] = useState(initialConversations);
   const [input, setInput] = useState(initialInput);
   const [filter, setFilter] = useState("");
+  const [total, setTotal] = useState(initialTotal);
+  // Quantas conversas já vieram do servidor, em ordem: é o offset da próxima página.
+  const [loaded, setLoaded] = useState(initialLoaded);
+  const [loadingMore, startLoadingMore] = useTransition();
+  const [loadError, setLoadError] = useState(false);
+  // Busca no servidor quando nem tudo foi carregado: o filtro local não acharia as conversas antigas.
+  const [remote, setRemote] = useState<{ term: string; items: ConversationSummary[]; total: number } | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   // Telas estreitas: a lista de conversas abre por cima, pelo botão do cabeçalho.
   const [showList, setShowList] = useState(false);
   const [now] = useState(() => Date.now());
@@ -113,6 +107,8 @@ export function AssistantChat({
     initialConversationId,
     onConversationCreated: (id, title) => {
       setConversations((prev) => [{ id, title, updated_at: new Date().toISOString() }, ...prev]);
+      setTotal((t) => t + 1);
+      setLoaded((n) => n + 1);
       window.history.replaceState(null, "", `/assistente?c=${id}`);
     },
   });
@@ -121,11 +117,67 @@ export function AssistantChat({
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  const groups = useMemo(() => {
-    const term = filter.trim().toLowerCase();
-    const list = term ? conversations.filter((c) => (c.title ?? "").toLowerCase().includes(term)) : conversations;
-    return groupConversations(list, now);
-  }, [conversations, filter, now]);
+  const hasMore = loaded < total;
+  const term = filter.trim().toLowerCase();
+  const useRemote = term !== "" && hasMore;
+
+  // Busca no servidor (com espera curta entre teclas) quando há conversas ainda não carregadas.
+  useEffect(() => {
+    if (!useRemote) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const page = await loadConversations({ offset: 0, search: term });
+      if (cancelled) return;
+      setRemote({ term, items: page.items, total: Math.max(page.total, 0) });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [term, useRemote]);
+
+  const searching = useRemote && remote?.term !== term;
+  const visible = useMemo(() => {
+    const list = !term
+      ? conversations
+      : useRemote
+        ? remote?.term === term
+          ? remote.items
+          : []
+        : conversations.filter((c) => (c.title ?? "").toLowerCase().includes(term));
+    // A conversa aberta pode ter entrado avulsa (fora da página): a ordem vem sempre da data.
+    return [...list].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  }, [conversations, term, useRemote, remote]);
+  const groups = useMemo(() => groupConversations(visible, now), [visible, now]);
+
+  function loadMore() {
+    if (loadingMore || !hasMore) return;
+    startLoadingMore(async () => {
+      const page = await loadConversations({ offset: loaded });
+      if (page.total < 0) {
+        setLoadError(true);
+        return;
+      }
+      setLoadError(false);
+      setConversations((prev) => {
+        const ids = new Set(prev.map((c) => c.id));
+        return [...prev, ...page.items.filter((c) => !ids.has(c.id))];
+      });
+      setLoaded((n) => n + page.items.length);
+      setTotal(page.items.length === 0 ? loaded : page.total);
+    });
+  }
+
+  // Carrega a próxima página quando o fim da lista aparece na rolagem.
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasMore || term || loadError) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) loadMore();
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  });
 
   const current = conversations.find((c) => c.id === conversationId);
 
@@ -161,7 +213,7 @@ export function AssistantChat({
           <MessageSquarePlus className="size-4" aria-hidden />
           Nova conversa
         </button>
-        {conversations.length > 5 && (
+        {total > 5 && (
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
             <input
@@ -176,7 +228,10 @@ export function AssistantChat({
         )}
         <nav className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
           {conversations.length === 0 && <p className="px-1 pt-2 text-xs text-muted">Suas conversas aparecem aqui.</p>}
-          {conversations.length > 0 && groups.length === 0 && <p className="px-1 pt-2 text-xs text-muted">Nenhuma conversa com esse termo.</p>}
+          {conversations.length > 0 && groups.length === 0 && !searching && (
+            <p className="px-1 pt-2 text-xs text-muted">Nenhuma conversa com esse termo.</p>
+          )}
+          {searching && <p className="px-1 pt-2 text-xs text-muted">Buscando em todas as conversas…</p>}
           {groups.map((g, gi) => (
             <div key={g.label}>
               <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase">{g.label}</p>
@@ -203,6 +258,9 @@ export function AssistantChat({
                         action={async (formData) => {
                           await deleteConversation(formData);
                           setConversations((prev) => prev.filter((x) => x.id !== c.id));
+                          setRemote((r) => (r ? { ...r, items: r.items.filter((x) => x.id !== c.id) } : r));
+                          setTotal((t) => Math.max(0, t - 1));
+                          setLoaded((n) => Math.max(0, n - 1));
                           if (active) newConversation();
                         }}
                       >
@@ -222,7 +280,26 @@ export function AssistantChat({
               </ul>
             </div>
           ))}
+          {!term && hasMore && (
+            <div ref={loadMoreRef} className="px-1 pb-1">
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="h-8 w-full rounded-lg text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-60"
+              >
+                {loadingMore ? "Carregando…" : loadError ? "Falhou. Tentar de novo" : `Carregar mais (${total - loaded} restantes)`}
+              </button>
+            </div>
+          )}
         </nav>
+        {total > 0 && (
+          <p className="shrink-0 px-1 text-[11px] text-muted tabular-nums">
+            {term
+              ? `${visible.length}${useRemote && remote?.term === term && remote.total > remote.items.length ? ` de ${remote.total}` : ""} encontrada${visible.length === 1 ? "" : "s"}`
+              : `${total} conversa${total === 1 ? "" : "s"}${hasMore ? ` · ${loaded} carregadas` : ""}`}
+          </p>
+        )}
       </aside>
       {showList && <div aria-hidden onClick={() => setShowList(false)} className="absolute inset-0 z-10 rounded-xl bg-black/40 @3xl/main:hidden" />}
 
@@ -297,7 +374,7 @@ export function AssistantChat({
                       {m.content ? <Markdown text={m.content} sources={m.citations} /> : <ThinkingSteps />}
                       {!m.pending && m.content && (
                         <div className="flex flex-wrap items-start gap-1">
-                          <CopyButton text={m.content} />
+                          <CopyButton text={textForCopy(m.content)} />
                           <div className="min-w-0 flex-1">
                             <FeedbackButtons
                               surface="assistente"

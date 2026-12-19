@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import * as z from "zod";
 import type { Metadata } from "next";
-import { getConversationMessages, listConversations } from "@/modules/assistant/queries";
+import { getConversationMessages, getConversationSummary, listConversations } from "@/modules/assistant/queries";
 import { AssistantChat } from "@/modules/assistant/components/assistant-chat";
 import { LoadingState } from "@/components/ui/loading-state";
 
@@ -33,8 +33,13 @@ async function AssistantContent({ searchParams }: { searchParams: Promise<RawSea
   const askParam = Array.isArray(raw.ask) ? raw.ask[0] : raw.ask;
   const initialInput = (askParam ?? "").slice(0, 500);
 
-  const conversations = await listConversations();
-  const activeId = conversationId && conversations.some((c) => c.id === conversationId) ? conversationId : null;
+  const [page, active] = await Promise.all([
+    listConversations(),
+    conversationId ? getConversationSummary(conversationId) : Promise.resolve(null),
+  ]);
+  // A conversa aberta pode ser antiga (fora da primeira página): entra na lista mesmo assim.
+  const activeId = active?.id ?? null;
+  const conversations = active && !page.items.some((c) => c.id === active.id) ? [...page.items, active] : page.items;
   const messages = activeId ? await getConversationMessages(activeId) : [];
 
   return (
@@ -43,6 +48,8 @@ async function AssistantContent({ searchParams }: { searchParams: Promise<RawSea
       initialConversationId={activeId}
       initialMessages={messages}
       initialConversations={conversations}
+      initialTotal={page.total}
+      initialLoaded={page.items.length}
       initialInput={initialInput}
     />
   );
