@@ -48,6 +48,11 @@ function MetricCard({ metric, points, from, to }: { metric: MetricDef; points: T
   // Linhas de limite ficam de fora: são referência, não medição.
   const peakAll = seriesStats(series.filter((s) => !s.limit).flatMap((s) => s.values));
   const legend = series.filter((s) => s.values.length > 0);
+  const detailAt = (at: number) => {
+    const p = metric.detail ? points.find((x) => x.at === at) : undefined;
+    return p ? metric.detail!(p) : null;
+  };
+  const lastDetail = stats ? detailAt(stats.last.at) : null;
 
   return (
     <section className="space-y-2 rounded-xl bg-surface px-4 pb-3 pt-3.5 shadow-sm" aria-label={metric.title}>
@@ -58,13 +63,22 @@ function MetricCard({ metric, points, from, to }: { metric: MetricDef; points: T
             <Info className="size-3.5 text-muted/70" aria-hidden />
           </span>
         </h3>
-        {stats && <p className="shrink-0 text-lg font-semibold tabular-nums">{formatMetric(stats.last.value, metric.unit)}</p>}
+        {stats && (
+          <div className="shrink-0 text-right">
+            <p className="text-lg font-semibold tabular-nums">{formatMetric(stats.last.value, metric.unit)}</p>
+            {lastDetail && (
+              <p className="text-[11px] text-muted tabular-nums" title={`Na coleta de ${dateTime(stats.last.at)}`}>
+                {lastDetail}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {!stats ? (
         <p className="rounded-lg bg-surface-2/60 px-3 py-8 text-center text-xs text-muted">Sem dados no período.</p>
       ) : (
         <>
-          <TimelineChart metric={metric} series={series} from={from} to={to} peak={peakAll?.peak ?? null} />
+          <TimelineChart metric={metric} series={series} from={from} to={to} peak={peakAll?.peak ?? null} detailAt={metric.detail ? detailAt : undefined} />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted tabular-nums">
             <p className="flex flex-wrap gap-x-3 gap-y-0.5">
               <span title={`Pico em ${dateTime(peakAll!.peak.at)}`}>

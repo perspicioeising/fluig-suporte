@@ -35,6 +35,7 @@ export function TimelineChart({
   from,
   to,
   peak,
+  detailAt,
 }: {
   metric: MetricDef;
   series: ChartSeries[];
@@ -42,6 +43,8 @@ export function TimelineChart({
   to: number;
   /** Pico da série principal, marcado no gráfico. */
   peak: SeriesValue | null;
+  /** Valores absolutos da coleta, mostrados no balão (ex.: "12,1 GB de 16 GB"). */
+  detailAt?: (at: number) => string | null;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const all = series.flatMap((s) => s.values.map((v) => v.value));
@@ -188,6 +191,7 @@ export function TimelineChart({
               </p>
             );
           })}
+          {detailAt?.(active.at) && <p className="tabular-nums opacity-80">{detailAt(active.at)}</p>}
         </div>
       )}
     </div>

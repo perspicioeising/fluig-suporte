@@ -35,10 +35,18 @@ export type MetricDef = {
   thresholds?: { value: number; tone: "warning" | "danger" }[];
   series: SeriesDef[];
   hint: string;
+  /** Valores absolutos da coleta (ex.: "12,1 GB de 16 GB · livre 3,9 GB"), como na aba Recursos. */
+  detail?: (p: TrendPoint) => string | null;
 };
 
 const pct = (used: number | null, max: number | null) => (used !== null && max !== null && max > 0 ? (used / max) * 100 : null);
 const sum = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null ? a + b : null);
+/** "usado de total", com o livre quando faz sentido (memória e disco). */
+function usedOf(used: number | null | undefined, total: number | null | undefined, withFree = false): string | null {
+  if (used == null || total == null || total <= 0) return null;
+  const base = `${formatBytes(used)} de ${formatBytes(total)}`;
+  return withFree ? `${base} · livre ${formatBytes(Math.max(0, total - used))}` : base;
+}
 const PCT_THRESHOLDS: MetricDef["thresholds"] = [
   { value: 80, tone: "warning" },
   { value: 90, tone: "danger" },
@@ -56,6 +64,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
       { key: "heap", label: "Uso na coleta", get: (p) => pct(p.heapUsed, p.heapMax) },
       { key: "heapPeak", label: "Pico da JVM", get: (p) => pct(p.heapPeak, p.heapMax), secondary: true },
     ],
+    detail: (p) => usedOf(p.heapUsed, p.heapMax),
   },
   {
     id: "jvm",
@@ -67,6 +76,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
       { key: "nonHeap", label: "Non-heap", get: (p) => p.nonHeapUsed ?? null, alt: true },
       { key: "jvmLimit", label: "90% do -Xmx", get: (p) => (p.jvmHeapMax ? p.jvmHeapMax * 0.9 : null), limit: true },
     ],
+    detail: (p) => (p.jvmHeapMax ? `-Xmx ${formatBytes(p.jvmHeapMax)}` : null),
   },
   {
     id: "memory",
@@ -75,6 +85,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
     thresholds: PCT_THRESHOLDS,
     hint: "Memória física do servidor em uso.",
     series: [{ key: "memory", label: "Em uso", get: (p) => pct(p.memoryUsed, p.memoryTotal) }],
+    detail: (p) => usedOf(p.memoryUsed, p.memoryTotal, true),
   },
   {
     id: "disk",
@@ -83,6 +94,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
     thresholds: PCT_THRESHOLDS,
     hint: "Espaço usado no disco do servidor.",
     series: [{ key: "disk", label: "Usado", get: (p) => pct(p.diskUsed, p.diskTotal) }],
+    detail: (p) => usedOf(p.diskUsed, p.diskTotal, true),
   },
   {
     id: "metaspace",
@@ -91,6 +103,7 @@ export const TIMELINE_METRICS: MetricDef[] = [
     thresholds: PCT_THRESHOLDS,
     hint: "Memória de classes da JVM. Crescimento contínuo pode indicar vazamento por redeploy de artefatos.",
     series: [{ key: "metaspace", label: "Em uso", get: (p) => pct(p.metaspaceUsed, p.metaspaceMax) }],
+    detail: (p) => usedOf(p.metaspaceUsed, p.metaspaceMax),
   },
   {
     id: "users",

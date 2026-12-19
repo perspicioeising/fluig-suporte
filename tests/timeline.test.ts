@@ -88,3 +88,16 @@ test("linha do tempo: formatação por unidade", () => {
   assert.equal(formatMetric(2300, "ms"), "2,3 s");
   assert.equal(formatMetric(8315, "count"), "8.315");
 });
+
+test("linha do tempo: memória, disco, heap e metaspace mostram os valores absolutos como em Recursos", () => {
+  const GB = 1024 ** 3;
+  const p = point(0, { memoryUsed: 12 * GB, memoryTotal: 16 * GB, diskUsed: 300 * GB, diskTotal: 500 * GB, heapUsed: 2 * GB, heapMax: 8 * GB, metaspaceUsed: null, metaspaceMax: null, jvmHeapMax: 8 * GB });
+  const detail = (id: string) => TIMELINE_METRICS.find((m) => m.id === id)?.detail?.(p) ?? null;
+  assert.equal(detail("memory"), "12,0 GB de 16,0 GB · livre 4,00 GB");
+  assert.equal(detail("disk"), "300 GB de 500 GB · livre 200 GB");
+  assert.equal(detail("heap"), "2,00 GB de 8,00 GB");
+  assert.equal(detail("jvm"), "-Xmx 8,00 GB");
+  // Sem o dado na coleta, não inventa valor.
+  assert.equal(detail("metaspace"), null);
+  assert.equal(detail("users"), null);
+});
