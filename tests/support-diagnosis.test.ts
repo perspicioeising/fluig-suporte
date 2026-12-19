@@ -19,6 +19,22 @@ describe("parseDiagnosis", () => {
     assert.equal(parseDiagnosis("Foram 3 erros no período."), null);
   });
 
+  it("resposta com vários problemas fica em Markdown normal (não junta os seguintes no Próximo passo)", () => {
+    const multi =
+      "## Principais problemas\n\n### 1. Erro no evento\n\n**Causa provável**\nScript quebrado.\n\n**Evidências**\n- erro [L10]\n\n**Próximo passo**\n1. Corrigir o script\n\n### 2. Dataset executando há 47 horas\n\n- Thread presa.\n- **Próximo passo:** no Explorador, conferir o dataset.";
+    assert.equal(parseDiagnosis(multi), null);
+    // Rótulo dentro de item de lista não abre bloco.
+    assert.equal(parseDiagnosis("- **Causa provável:** X\n- **Próximo passo:** Y"), null);
+    // Bloco repetido também não.
+    assert.equal(parseDiagnosis("**Causa provável**\nA\n\n**Próximo passo**\nB\n\n**Causa provável**\nC"), null);
+  });
+
+  it("título antes do primeiro bloco continua valendo como introdução", () => {
+    const d = parseDiagnosis("### Erro no evento 069\n\n**Causa provável**\nScript.\n\n**Próximo passo**\nCorrigir.");
+    assert.ok(d);
+    assert.match(d.intro, /Erro no evento 069/);
+  });
+
   it("guarda o texto anterior às seções", () => {
     const d = parseDiagnosis("Evidência parcial.\n\n**Causa provável**\nX (hipótese)\n\n**Próximo passo**\nColetar logs");
     assert.equal(d?.intro, "Evidência parcial.");
