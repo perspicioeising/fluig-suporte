@@ -73,8 +73,10 @@ export async function analyzeLogFile(
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issueAccumulator.feed(e);
       retainer.feed(e);
-    } else if (cited && e.level === "INFO") {
-      cited.feed(e);
+    } else if (e.level === "INFO") {
+      // INFO: tempos do JSChronos e o fim da sincronização de dataset (operações lentas).
+      issueAccumulator.feedInfo(e);
+      cited?.feed(e);
     }
   }, assumedDate);
 

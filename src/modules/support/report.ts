@@ -4,6 +4,7 @@
  * o diagnóstico da IA com as fontes citadas. Função pura.
  */
 
+import { describeSlowOperation } from "./slow-ops";
 import type { Source } from "@/modules/assistant/types";
 import type { EvidencePackage } from "./evidence";
 import { formatBytes, formatLogTime } from "./format";
@@ -82,7 +83,7 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
     if (pkg.logAnalysis.slowOperations.length > 0) {
       L.push("\n### Operações lentas (monitor JSChronos)");
       for (const op of pkg.logAnalysis.slowOperations.slice(0, 10)) {
-        L.push(`- **${op.name}** — até ${op.maxSeconds}s (${op.count}×)`);
+        L.push(`- ${describeSlowOperation(op, true)}`);
       }
     }
   }

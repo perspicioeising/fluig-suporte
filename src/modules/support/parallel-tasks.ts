@@ -77,8 +77,9 @@ export async function analyzeSegment(file: File, task: SegmentTask, onBytes?: On
     if (e.level === "ERROR" || e.level === "FATAL" || e.level === "WARN") {
       issues.feed(e);
       candidates.feed(e, signatureOf(e));
-    } else if (cited && e.level === "INFO") {
-      cited.feed(e);
+    } else if (e.level === "INFO") {
+      issues.feedInfo(e);
+      cited?.feed(e);
     }
   }, assumedLogDate(file));
   const decoder = new TextDecoder("utf-8", { ignoreBOM: !task.first });

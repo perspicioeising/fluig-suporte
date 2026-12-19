@@ -5,6 +5,7 @@
  * ainda redige segredos no servidor, mas aqui já evitamos despejar o log inteiro.
  */
 
+import { describeSlowOperation } from "./slow-ops";
 import type { AnalysisResult } from "./stream-reader";
 import type { ParsedConfig } from "./config-parser";
 import type { ConfigIssue } from "./config-validation";
@@ -87,7 +88,7 @@ export function buildEvidenceText(pkg: EvidencePackage, maxErrorGroups = 8): str
       parts.push(
         pkg.logAnalysis.slowOperations
           .slice(0, 10)
-          .map((op) => `- ${op.name}: até ${op.maxSeconds}s (${op.count}×)`)
+          .map((op) => `- ${describeSlowOperation(op)}`)
           .join("\n"),
       );
     }

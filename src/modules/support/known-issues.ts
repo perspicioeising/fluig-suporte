@@ -4,6 +4,7 @@
  * causa sem evidência. As URLs são da Central de Atendimento TOTVS (fontes oficiais).
  */
 
+import { mayBeSlow, parseParams, parseSlow, parseSyncEnd, slowKind, slowThreshold, type SlowKind } from "./slow-ops";
 import { detach } from "./detach";
 import type { LogEvent } from "./log-parser";
 
@@ -82,10 +83,10 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     // HISTOR_ACES (histórico de acesso/hit a documento, via asyncHitDocument). São regra de
     // negócio e NÃO afetam o produto. Pega o nome da tabela junto de uma violação de PK.
     pattern: /FLUIG_RUNTIMEDATA|HISTOR_ACES|pk_HISTOR_ACES|UpdateDocumentHits|asyncHitDocument/i,
-    hint: "Chave duplicada em tabela que o Fluig alimenta por fila assíncrona (ex.: FLUIG_RUNTIMEDATA = cache de alertas/traduções; HISTOR_ACES = histórico de acesso a documentos). Sob concorrência, a mesma chave pode ser inserida em paralelo e o banco rejeita a segunda — é regra de negócio e, em geral, NÃO afeta o funcionamento do produto (o documento é acessado normalmente; só o registro assíncrono colide). Trate como ruído a menos que haja impacto funcional concreto. (Orientação do time de suporte Fluig.)",
+    hint: "Chave duplicada em tabela que o Fluig alimenta por fila assíncrona (ex.: FLUIG_RUNTIMEDATA = cache de alertas/traduções; HISTOR_ACES = histórico de acesso a documentos). Sob concorrência, a mesma chave pode ser inserida em paralelo e o banco rejeita a segunda — é regra de negócio e, em geral, NÃO afeta o funcionamento do produto (o documento é acessado normalmente; só o registro assíncrono colide). Trate como ruído a menos que haja impacto funcional concreto. As mensagens se acumulam quando o usuário faz várias ações num mesmo módulo em pouco tempo (fila de execução em segundo plano); a FLUIG_RUNTIMEDATA guarda cache de alertas, traduções, início e atualizações. (Orientação do time de suporte Fluig.)",
     checks: [
       "Confirme se há impacto funcional real (algo deixou de funcionar) ou se são apenas mensagens acumuladas no log do banco.",
-      "Para a FLUIG_RUNTIMEDATA, se for só ruído, um truncate limpa registros antigos.",
+      "Para a FLUIG_RUNTIMEDATA, se for só ruído: faça o backup do banco de dados e então um truncate na tabela para limpar os registros antigos.",
       "Verifique se o parâmetro \"Is Read Committed Snapshot On\" está ativado na configuração do banco (SQL Server).",
       "Revise customizações que usam os usuários fluigds/fluigdsro.",
       "Reavalie o tamanho do pool de conexões (ver o artigo \"Could not open connection\" na Central de Atendimento).",
@@ -390,32 +391,23 @@ export const KNOWN_ISSUES: KnownIssue[] = [
   },
 ];
 
-/**
- * Lentidão: o JSChronos registra "<algo> executou por N segundos". Tratado à parte do
- * catálogo porque a severidade depende do tempo (N) — extraímos o maior tempo observado.
- */
-const SLOW_RE = /(\S+)\s+executou por\s+(\d+(?:[.,]\d+)?)\s*(milissegundos?|ms|segundos?|minutos?|horas?)/i;
-/**
- * Filtro barato antes do SLOW_RE. O "(\S+)" no início faz o motor tentar cada posição de palavras
- * longas sem espaço (URLs do Solr com 11 mil caracteres custavam ~130 ms cada e dominavam a análise).
- * Toda mensagem que o SLOW_RE aceita contém "executou<espaços>por", então o resultado é o mesmo.
- */
-const SLOW_HINT_RE = /executou\s+por/i;
-
-/** Converte o tempo do JSChronos (que pode vir em segundos, minutos ou horas) para segundos. */
-function toSeconds(value: number, unit: string): number {
-  const u = unit.toLowerCase();
-  if (u === "ms" || u.startsWith("milissegundo")) return value / 1000;
-  if (u.startsWith("minuto")) return value * 60;
-  if (u.startsWith("hora")) return value * 3600;
-  return value;
-}
-const SLOW_WARN_SECONDS = 30; // só consideramos lento a partir de 30s (piso de atenção)
 const SLOW_HIGH_SECONDS = 60; // acima de 1 min: severidade alta
+/** Sufixo interno da chave das operações ainda em execução (não aparece na tela). */
+const RUNNING_SUFFIX = "#em-execucao";
 
 export type SlowOperation = {
   /** Operação/dataset mais lento observado. */
   name: string;
+  /** Tipo (sincronização, processo, dataset, consulta...), para explicar o que costuma indicar. */
+  kind?: SlowKind;
+  /** Ainda em execução ("ja esta sendo executado por N segundos"). */
+  running?: boolean;
+  /** Datasets envolvidos (dos parâmetros), do mais demorado para o menos. */
+  datasets?: { name: string; count: number; maxSeconds: number }[];
+  /** Threads em que a operação rodou (para seguir no log). */
+  threads?: string[];
+  /** Processos de workflow envolvidos (Process id dos parâmetros). */
+  processes?: string[];
   maxSeconds: number;
   count: number;
   severity: Severity;
@@ -502,7 +494,54 @@ function finalizeFindings(findings: IssueFinding[]): IssueFinding[] {
  * cada evento com feed(); result() devolve os achados ordenados. Assim a detecção cobre
  * TODOS os erros do arquivo, não só os primeiros retidos para exibição.
  */
-type SlowStats = { maxSeconds: number; count: number; firstLine: number; totalSeconds: number; firstEpochMs: number; lastEpochMs: number };
+type SlowStats = {
+  maxSeconds: number;
+  count: number;
+  firstLine: number;
+  totalSeconds: number;
+  firstEpochMs: number;
+  lastEpochMs: number;
+  running?: boolean;
+  datasets?: Record<string, { count: number; maxSeconds: number }>;
+  threads?: string[];
+  processes?: string[];
+};
+
+const MAX_LIST = 10;
+function addTo(list: string[] | undefined, v: string | null): string[] | undefined {
+  if (!v) return list;
+  const out = list ?? [];
+  if (!out.includes(v) && out.length < MAX_LIST) out.push(v);
+  return out;
+}
+function addDataset(st: SlowStats, name: string | null, seconds: number) {
+  if (!name) return;
+  st.datasets ??= {};
+  const d = st.datasets[name];
+  if (d) {
+    d.count++;
+    d.maxSeconds = Math.max(d.maxSeconds, seconds);
+  } else if (Object.keys(st.datasets).length < 30) st.datasets[name] = { count: 1, maxSeconds: seconds };
+}
+function mergeStats(into: SlowStats, v: SlowStats) {
+  into.maxSeconds = Math.max(into.maxSeconds, v.maxSeconds);
+  into.count += v.count;
+  // Soma em outra ordem: pode diferir da leitura contínua só na última casa decimal (exibida arredondada).
+  into.totalSeconds += v.totalSeconds;
+  into.firstEpochMs = Math.min(into.firstEpochMs, v.firstEpochMs);
+  into.lastEpochMs = Math.max(into.lastEpochMs, v.lastEpochMs);
+  into.running = into.running || v.running;
+  for (const t of v.threads ?? []) into.threads = addTo(into.threads, t);
+  for (const p of v.processes ?? []) into.processes = addTo(into.processes, p);
+  for (const [name, d] of Object.entries(v.datasets ?? {})) {
+    into.datasets ??= {};
+    const cur = into.datasets[name];
+    if (cur) {
+      cur.count += d.count;
+      cur.maxSeconds = Math.max(cur.maxSeconds, d.maxSeconds);
+    } else into.datasets[name] = { ...d };
+  }
+}
 
 /** Estado do acumulador de um trecho do log, enviável entre processos (Web Worker). */
 export type IssuePartial = {
@@ -512,29 +551,59 @@ export type IssuePartial = {
 
 export function createIssueAccumulator() {
   const found = new Map<string, IssueFinding>();
-  // Operações lentas (JSChronos), agregadas por nome: guardamos o maior tempo e a contagem.
+  // Operações lentas (JSChronos), agregadas por nome: maior tempo, contagem, datasets e threads.
   const slow = new Map<string, SlowStats>();
+  // Última operação lenta de cada thread: a linha seguinte ("params: ..." ou "Fim da sincronização
+  // do Dataset") traz o dataset envolvido e é ligada a ela.
+  const lastByThread = new Map<string, { name: string; seconds: number }>();
 
   function feedSlow(e: LogEvent) {
-    if (!SLOW_HINT_RE.test(e.message)) return;
-    const m = SLOW_RE.exec(e.message);
-    if (!m) return;
-    const name = m[1];
-    const seconds = toSeconds(Number(m[2].replace(",", ".")), m[3]);
-    if (!Number.isFinite(seconds) || seconds < SLOW_WARN_SECONDS) return;
-    const hit = slow.get(name);
-    if (hit) {
-      hit.maxSeconds = Math.max(hit.maxSeconds, seconds);
-      hit.count++;
-      hit.totalSeconds += seconds;
-      hit.firstEpochMs = Math.min(hit.firstEpochMs, e.epochMs);
-      hit.lastEpochMs = Math.max(hit.lastEpochMs, e.epochMs);
-    } else {
-      slow.set(detach(name), { maxSeconds: seconds, count: 1, firstLine: e.line, totalSeconds: seconds, firstEpochMs: e.epochMs, lastEpochMs: e.epochMs });
+    const hit = parseSlow(e.message);
+    if (!hit) {
+      const last = lastByThread.get(e.thread);
+      if (!last) return;
+      const params = parseParams(e.message);
+      const synced = params ? null : parseSyncEnd(e.message);
+      if (!params && !synced) return;
+      const st = slow.get(last.name);
+      if (st) {
+        addDataset(st, params?.dataset ?? synced, last.seconds);
+        st.processes = addTo(st.processes, params?.process ?? null);
+      }
+      lastByThread.delete(e.thread);
+      return;
     }
+    const kind = slowKind(hit.name);
+    // "Ainda rodando" só é registrado pelo Fluig depois de um bom tempo: entra sempre.
+    if (!hit.running && !(hit.seconds > slowThreshold(kind))) return;
+    // Em execução e concluída são situações diferentes (thread presa x execução demorada): entradas separadas.
+    const name = detach(hit.running ? `${hit.name}${RUNNING_SUFFIX}` : hit.name);
+    // Em DatasetFactory.getDataset.<id>, o dataset é o próprio nome.
+    const dataset = hit.dataset ?? (kind === "consulta" ? (/getDataset\.([\w.$-]+)/.exec(hit.name)?.[1] ?? null) : null);
+    let st = slow.get(name);
+    if (!st) {
+      st = { maxSeconds: hit.seconds, count: 0, firstLine: e.line, totalSeconds: 0, firstEpochMs: e.epochMs, lastEpochMs: e.epochMs };
+      slow.set(name, st);
+    }
+    st.maxSeconds = Math.max(st.maxSeconds, hit.seconds);
+    st.count++;
+    // Avisos repetidos de uma operação ainda rodando medem a MESMA execução: não somam no total.
+    if (!hit.running) st.totalSeconds += hit.seconds;
+    st.firstEpochMs = Math.min(st.firstEpochMs, e.epochMs);
+    st.lastEpochMs = Math.max(st.lastEpochMs, e.epochMs);
+    if (hit.running) st.running = true;
+    addDataset(st, dataset, hit.seconds);
+    st.threads = addTo(st.threads, hit.thread ?? (e.thread && !e.thread.startsWith("JSChronos.") ? e.thread : null));
+    st.processes = addTo(st.processes, hit.process);
+    if (lastByThread.size > 5000) lastByThread.clear();
+    if (!hit.running && !dataset) lastByThread.set(e.thread, { name, seconds: hit.seconds });
   }
 
   return {
+    /** Eventos INFO: só o que interessa às operações lentas (o JSChronos e o fim da sincronização). */
+    feedInfo(e: LogEvent) {
+      if (mayBeSlow(e.message) || lastByThread.has(e.thread)) feedSlow(e);
+    },
     feed(e: LogEvent) {
       feedSlow(e);
       const haystack = e.detail ? `${e.message}\n${e.detail}` : e.message;
@@ -580,16 +649,8 @@ export function createIssueAccumulator() {
       }
       for (const [name, v] of p.slow) {
         const hit = slow.get(name);
-        if (hit) {
-          hit.maxSeconds = Math.max(hit.maxSeconds, v.maxSeconds);
-          hit.count += v.count;
-          // Soma em outra ordem: pode diferir da leitura contínua só na última casa decimal (exibida arredondada).
-          hit.totalSeconds += v.totalSeconds;
-          hit.firstEpochMs = Math.min(hit.firstEpochMs, v.firstEpochMs);
-          hit.lastEpochMs = Math.max(hit.lastEpochMs, v.lastEpochMs);
-        } else {
-          slow.set(name, { ...v });
-        }
+        if (hit) mergeStats(hit, v);
+        else slow.set(name, structuredClone(v));
       }
     },
     result(): IssueFinding[] {
@@ -598,14 +659,21 @@ export function createIssueAccumulator() {
     /** Operações lentas observadas, da mais lenta para a menos. */
     slowOperations(): SlowOperation[] {
       return [...slow.entries()]
-        .map(([name, v]) => ({
-          name,
+        .map(([key, v]) => ({
+          name: key.endsWith(RUNNING_SUFFIX) ? key.slice(0, -RUNNING_SUFFIX.length) : key,
+          kind: slowKind(key),
+          running: !!v.running,
           maxSeconds: Math.round(v.maxSeconds),
           count: v.count,
           firstLine: v.firstLine,
           totalSeconds: Math.round(v.totalSeconds),
           firstEpochMs: v.firstEpochMs,
           lastEpochMs: v.lastEpochMs,
+          datasets: Object.entries(v.datasets ?? {})
+            .map(([dsName, d]) => ({ name: dsName, count: d.count, maxSeconds: Math.round(d.maxSeconds) }))
+            .sort((x, y) => y.maxSeconds - x.maxSeconds || y.count - x.count),
+          threads: v.threads ?? [],
+          processes: v.processes ?? [],
           severity: (v.maxSeconds >= SLOW_HIGH_SECONDS ? "alta" : "media") as Severity,
         }))
         .sort((a, b) => b.maxSeconds - a.maxSeconds);
