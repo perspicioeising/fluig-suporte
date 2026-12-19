@@ -15,7 +15,8 @@ type Row = Omit<EnvironmentSummary, "workspace_name"> & { workspace?: { name: st
 export const listEnvironments = cache(async function listEnvironments(): Promise<EnvironmentSummary[]> {
   const supabase = await createClient();
   const run = (columns: string) => supabase.from("fluig_environments").select(columns).order("name", { ascending: true });
-  let { data, error } = await run(`${COLUMNS}, has_portal_credentials, workspace:workspaces(name)`);
+  let { data, error } = await run(`${COLUMNS}, has_portal_credentials, monitoring_interval_minutes, workspace:workspaces(name)`);
+  if (error) ({ data, error } = await run(`${COLUMNS}, has_portal_credentials, workspace:workspaces(name)`));
   if (error) ({ data, error } = await run(`${COLUMNS}, workspace:workspaces(name)`));
   if (error) ({ data, error } = await run(COLUMNS));
   if (error) throw new Error("Não foi possível listar os ambientes.");

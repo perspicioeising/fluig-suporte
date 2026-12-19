@@ -1,3 +1,4 @@
+import { normalizeInterval } from "@/modules/monitoring/schedule";
 import * as z from "zod";
 import { isIP } from "node:net";
 import { isPublicAddress } from "@/lib/security/ssrf";
@@ -49,6 +50,8 @@ export const EnvironmentSchema = z.object({
   auth_type: z.enum(AUTH_TYPES, { error: "Tipo de autenticação inválido." }),
   allow_write_methods: checkbox,
   is_active: checkbox,
+  // Intervalo da coleta agendada; valor ausente ou fora da lista vira o padrão (15 min).
+  monitoring_interval_minutes: z.unknown().transform(normalizeInterval),
 });
 
 export const CredentialsSchemas = {

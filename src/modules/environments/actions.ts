@@ -32,6 +32,11 @@ function fieldErrors(error: z.ZodError) {
   return z.flattenError(error).fieldErrors as Record<string, string[] | undefined>;
 }
 
+/** Coluna ausente (migration não aplicada): Postgres 42703 / PostgREST PGRST204. */
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? "");
+}
+
 function formObject(formData: FormData) {
   const out: Record<string, FormDataEntryValue> = {};
   for (const [key, value] of formData.entries()) {
@@ -71,7 +76,7 @@ export async function createEnvironment(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("fluig_environments").insert({
+  const row = {
     workspace_id: workspace.workspaceId,
     name: parsed.data.name,
     base_url: baseUrl,
@@ -79,7 +84,10 @@ export async function createEnvironment(
     is_active: parsed.data.is_active,
     allow_write_methods: parsed.data.allow_write_methods,
     created_by: workspace.userId,
-  });
+  };
+  let { error } = await supabase.from("fluig_environments").insert({ ...row, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes });
+  // Sem a migration 0013 (coluna do intervalo), grava o resto.
+  if (error && isMissingColumn(error)) ({ error } = await supabase.from("fluig_environments").insert(row));
 
   if (error) {
     return {
@@ -94,7 +102,7 @@ export async function createEnvironment(
     workspaceId: workspace.workspaceId,
     userId: workspace.userId,
     action: "environment.create",
-    detail: { name: parsed.data.name, base_url: baseUrl, auth_type: parsed.data.auth_type },
+    detail: { name: parsed.data.name, base_url: baseUrl, auth_type: parsed.data.auth_type, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes },
   });
   revalidatePath("/ambientes");
   return { ok: true, message: "Ambiente criado. Agora cadastre as credenciais, se houver." };
@@ -134,16 +142,18 @@ export async function updateEnvironment(
   const limitedUpdate = await writeLimited(uid);
   if (limitedUpdate) return limitedUpdate;
 
-  const { error } = await supabase
+  const changes = {
+    name: parsed.data.name,
+    base_url: baseUrl,
+    auth_type: parsed.data.auth_type,
+    is_active: parsed.data.is_active,
+    allow_write_methods: parsed.data.allow_write_methods,
+  };
+  let { error } = await supabase
     .from("fluig_environments")
-    .update({
-      name: parsed.data.name,
-      base_url: baseUrl,
-      auth_type: parsed.data.auth_type,
-      is_active: parsed.data.is_active,
-      allow_write_methods: parsed.data.allow_write_methods,
-    })
+    .update({ ...changes, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
     .eq("id", id.data);
+  if (error && isMissingColumn(error)) ({ error } = await supabase.from("fluig_environments").update(changes).eq("id", id.data));
 
   if (error) {
     return {
@@ -174,6 +184,7 @@ export async function updateEnvironment(
       auth_type: parsed.data.auth_type,
       is_active: parsed.data.is_active,
       allow_write_methods: parsed.data.allow_write_methods,
+      monitoring_interval_minutes: parsed.data.monitoring_interval_minutes,
       credentials_removed: current.auth_type !== parsed.data.auth_type,
     },
   });

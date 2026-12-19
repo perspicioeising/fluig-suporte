@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Timer } from "lucide-react";
+import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw } from "lucide-react";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
 import { Panel } from "@/components/ui/panel";
@@ -15,8 +15,7 @@ import { GaugeGrid, ServerInfoPanel } from "./resources-parts";
 import { SummaryVisual } from "./summary-visual";
 import { clusterNodes, nodeLabels } from "../timeline";
 import { TimelinePanel } from "./timeline-panel";
-import { ScheduleSelect } from "./schedule-select";
-import { ghostField, ghostSelect } from "./field-styles";
+import { ScheduleInfo } from "./schedule-info";
 import type { TrendResult } from "../history";
 import { AttentionPanel, HealthPill, LicensesPanel, MonitoringSkeleton } from "./monitoring-parts";
 import { DatabaseCard, PoolsCard } from "./database-parts";
@@ -26,16 +25,6 @@ import type { MonitoringTab } from "../tabs";
 type Environment = { id: string; name: string };
 
 type View = { envId: string; snapshot: MonitoringSnapshot | null; error: string | null };
-
-
-const AUTO_OPTIONS = [
-  { label: "Tela: manual", seconds: 0 },
-  { label: "Tela: a cada 30 s", seconds: 30 },
-  { label: "Tela: a cada 1 min", seconds: 60 },
-  { label: "Tela: a cada 5 min", seconds: 300 },
-];
-
-
 
 /**
  * Mantém ?aba= na URL (sem recarregar), para o link da tela poder ser compartilhado. O ambiente
@@ -67,7 +56,6 @@ export function MonitoringDashboard({
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
   const [trend, setTrend] = useState<{ envId: string; data: TrendResult | null }>({ envId: "", data: null });
-  const [auto, setAuto] = useState(0);
   const [pending, startTransition] = useTransition();
 
   const load = useCallback((id: string) => {
@@ -90,12 +78,6 @@ export function MonitoringDashboard({
     load(initialEnvId);
   }, [load, initialEnvId]);
 
-  // Atualização automática.
-  useEffect(() => {
-    if (!auto || !envId) return;
-    const timer = setInterval(() => load(envId), auto * 1000);
-    return () => clearInterval(timer);
-  }, [auto, envId, load]);
 
   const envName = environments.find((e) => e.id === envId)?.name ?? "";
   const snapshot = view.envId === envId ? view.snapshot : null;
@@ -144,27 +126,17 @@ export function MonitoringDashboard({
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-0.5">
-          <label className={ghostField} title="Atualizar a tela automaticamente (só enquanto ela está aberta)">
-            <Timer className="size-3.5" aria-hidden />
-            <span className="sr-only">Atualizar a tela</span>
-            <select value={auto} onChange={(e) => setAuto(Number(e.target.value))} className={ghostSelect}>
-              {AUTO_OPTIONS.map((o) => (
-                <option key={o.seconds} value={o.seconds}>{o.label}</option>
-              ))}
-            </select>
-          </label>
-
-          <ScheduleSelect environmentId={envId} />
+          <ScheduleInfo environmentId={envId} />
 
           <button
             type="button"
             onClick={() => load(envId)}
             disabled={pending || !envId}
-            title="Coletar agora"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-60"
+            title="Faz uma coleta agora no ambiente e atualiza a tela (entra no histórico no máximo uma a cada 15 minutos)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:opacity-60"
           >
             <RefreshCw className={cn("size-3.5", pending && "animate-spin motion-reduce:animate-none")} aria-hidden />
-            {pending ? "Coletando…" : "Atualizar"}
+            {pending ? "Coletando…" : "Coletar agora"}
           </button>
         </div>
       </div>

@@ -8,4 +8,3 @@ export const inlineFieldSm =
   "inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 pl-2.5 pr-1 text-xs text-muted transition-colors focus-within:ring-2 focus-within:ring-accent hover:bg-border/60";
 export const inlineSelectSm = "cursor-pointer bg-transparent py-0.5 text-xs font-medium text-foreground outline-none";
 /** Controle discreto da barra do Monitoramento (compartilhado com o Catálogo). */
-export { ghostField, ghostSelect } from "@/components/ui/field-styles";

@@ -12,6 +12,7 @@ import {
   updateEnvironment,
 } from "../actions";
 import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
+import { DEFAULT_INTERVAL, INTERVAL_LABEL, MONITORING_INTERVALS, normalizeInterval } from "@/modules/monitoring/schedule";
 import { Checkbox, Field, FormMessage, inputClass, primaryButton, secondaryButton } from "./fields";
 
 function AuthSelect({ id, defaultValue }: { id: string; defaultValue: AuthType }) {
@@ -27,6 +28,26 @@ function AuthSelect({ id, defaultValue }: { id: string; defaultValue: AuthType }
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** Intervalo da coleta agendada do Monitoramento (servidor, mesmo com a tela fechada). */
+function IntervalSelect({ id, defaultValue }: { id: string; defaultValue: number }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        Coleta automática do Monitoramento
+      </label>
+      <select id={id} name="monitoring_interval_minutes" defaultValue={defaultValue} className={inputClass}>
+        {MONITORING_INTERVALS.map((m) => (
+          <option key={m} value={m}>
+            A cada {INTERVAL_LABEL[m]}
+            {m === DEFAULT_INTERVAL ? " (padrão)" : ""}
+          </option>
+        ))}
+      </select>
+      <p className="text-xs text-muted">Roda no servidor, mesmo com a tela fechada. Alimenta a Linha do tempo e os alertas.</p>
     </div>
   );
 }
@@ -64,6 +85,7 @@ export function CreateEnvironmentForm({ onDone, workspaces = [] }: { onDone?: ()
         hint="Só o endereço do servidor (e o contexto, se houver)."
       />
       <AuthSelect id="auth_type" defaultValue="basic" />
+      <IntervalSelect id="monitoring_interval_minutes" defaultValue={DEFAULT_INTERVAL} />
       <div className="space-y-2">
         <Checkbox id="is_active" name="is_active" label="Ambiente ativo" defaultChecked />
         <Checkbox
@@ -90,6 +112,9 @@ export function EnvironmentEditForm({ env }: { env: EnvironmentSummary }) {
       <Field id={`n-${env.id}`} name="name" label="Nome" defaultValue={env.name} errors={state?.errors?.name} />
       <Field id={`b-${env.id}`} name="base_url" label="URL base" defaultValue={env.base_url} errors={state?.errors?.base_url} />
       <AuthSelect id={`auth-${env.id}`} defaultValue={env.auth_type} />
+      {env.monitoring_interval_minutes !== undefined && (
+        <IntervalSelect id={`i-${env.id}`} defaultValue={normalizeInterval(env.monitoring_interval_minutes)} />
+      )}
       <div className="space-y-2">
         <Checkbox id={`a-${env.id}`} name="is_active" label="Ambiente ativo" defaultChecked={env.is_active} />
         <Checkbox

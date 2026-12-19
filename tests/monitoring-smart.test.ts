@@ -61,8 +61,8 @@ test("agenda: intervalo por ambiente com folga para a variação do cron", () =>
   assert.equal(isCollectionDue(now - 15 * 60_000 + 20_000, now, 15), true);
   assert.equal(isCollectionDue(now - 5 * 60_000, now, 15), false);
   assert.equal(normalizeInterval(30), 30);
-  assert.equal(normalizeInterval(7), 60);
-  assert.equal(normalizeInterval(null), 60);
+  assert.equal(normalizeInterval(7), 15);
+  assert.equal(normalizeInterval(null), 15);
 });
 
 test("resumo semanal: picos, disco, reinícios e lacunas", () => {

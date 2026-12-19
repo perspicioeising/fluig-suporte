@@ -28,6 +28,8 @@ export type EnvironmentSummary = {
   allow_write_methods: boolean;
   /** Usuário e senha do portal guardados à parte (migration 0014). Ausente sem a migration. */
   has_portal_credentials?: boolean;
+  /** Intervalo da coleta agendada do Monitoramento, em minutos (migration 0013). */
+  monitoring_interval_minutes?: number;
 };
 
 /**
