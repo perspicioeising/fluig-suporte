@@ -20,8 +20,6 @@ export type ChartSeries = {
   alt?: boolean;
   limit?: boolean;
   values: SeriesValue[];
-  /** Nó do cluster desta linha (em "Todos", uma linha por nó). */
-  node?: string;
   /** Cor CSS da linha (ex.: "var(--chart-2)"). Sem ela, a cor vem do tipo da série. */
   color?: string;
   /** Trechos já calculados (série de um nó do cluster). Sem eles, a linha quebra nas lacunas de coleta. */

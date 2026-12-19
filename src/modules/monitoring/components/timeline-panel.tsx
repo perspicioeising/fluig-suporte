@@ -27,6 +27,7 @@ import {
 } from "../timeline";
 import type { TrendPoint } from "../trend";
 import { TimelineChart, isMainSeries, seriesStyle, type ChartBand, type ChartRestart, type ChartSeries } from "./timeline-chart";
+import { NodeCompareCard, type CompareNode } from "./timeline-compare";
 
 const dateTime = (at: number) =>
   new Date(at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -41,11 +42,8 @@ function LegendSwatch({ s }: { s: ChartSeries }) {
   return <span className="size-2 rounded-full" style={{ background: st.color }} aria-hidden />;
 }
 
-/** Como o cartão desenha os nós: instância única, um nó escolhido ou todos (uma linha por nó). */
-type View =
-  | { kind: "single" }
-  | { kind: "node"; node: string }
-  | { kind: "all"; nodes: string[]; labels: Record<string, string>; colors: Record<string, string> };
+/** Como o cartão desenha: instância única ou um nó escolhido do cluster. "Todos" usa NodeCompareCard. */
+type View = { kind: "single" } | { kind: "node"; node: string };
 
 type CardProps = {
   metric: MetricDef;
@@ -58,26 +56,10 @@ type CardProps = {
   view: View;
   bands: ChartBand[];
   restarts: ChartRestart[];
-  nodeName: (node: string | null | undefined) => string;
-  onPickNode: (node: string) => void;
 };
 
 function buildSeries({ metric, points, envPoints, view }: Pick<CardProps, "metric" | "points" | "envPoints" | "view">): ChartSeries[] {
   const envAts = envPoints.map((p) => p.at);
-  if (view.kind === "all") {
-    const main = metric.series.find((s) => !s.secondary && !s.alt && !s.limit) ?? metric.series[0];
-    const out: ChartSeries[] = [];
-    for (const node of view.nodes) {
-      const mine = points.filter((p) => (p.clusterNode ?? NO_NODE) === node);
-      const values = seriesValues(mine, main.get);
-      if (values.length === 0) continue;
-      const { segments, bridges } = nodeSegments(values, envAts, new Set(mine.map((p) => p.at)));
-      out.push({ key: `${main.key}-${node || "sem-no"}`, node, label: view.labels[node], color: view.colors[node], values, segments, bridges });
-    }
-    // Limites (ex.: 90% do -Xmx) valem para o ambiente: uma linha só.
-    for (const s of metric.series.filter((x) => x.limit)) out.push({ key: s.key, label: s.label, limit: true, values: seriesValues(points, s.get) });
-    return out;
-  }
   return metric.series.map((s) => {
     const values = seriesValues(points, s.get);
     const base: ChartSeries = { key: s.key, label: s.label, secondary: s.secondary, alt: s.alt, limit: s.limit, values };
@@ -87,7 +69,7 @@ function buildSeries({ metric, points, envPoints, view }: Pick<CardProps, "metri
 }
 
 function MetricCard(props: CardProps) {
-  const { metric, points, from, to, view, bands, restarts, nodeName, onPickNode } = props;
+  const { metric, points, from, to, bands, restarts } = props;
   const series = buildSeries(props);
   const mainValues: SeriesValue[] = series
     .filter(isMainSeries)
@@ -104,8 +86,6 @@ function MetricCard(props: CardProps) {
     return p ? metric.detail!(p) : null;
   };
   const lastDetail = stats ? detailAt(stats.last.at) : null;
-  const multi = view.kind === "all";
-  const nodeOf = (at: number) => (multi ? nodeName(pointAt(at)?.clusterNode) : null);
 
   return (
     <section className="space-y-2 rounded-xl bg-surface px-4 pb-3 pt-3.5 shadow-sm" aria-label={metric.title}>
@@ -118,25 +98,12 @@ function MetricCard(props: CardProps) {
         </h3>
         {legend.length > 1 && (
           <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-[11px] text-muted">
-            {legend.map((s) =>
-              multi && !s.limit && s.node ? (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => onPickNode(s.node ?? NO_NODE)}
-                  className="inline-flex items-center gap-1.5 rounded px-1 transition-colors hover:bg-surface-2 hover:text-foreground"
-                  title="Ver só este nó"
-                >
-                  <LegendSwatch s={s} />
-                  {s.label}
-                </button>
-              ) : (
-                <span key={s.key} className="inline-flex items-center gap-1.5">
-                  <LegendSwatch s={s} />
-                  {s.label}
-                </span>
-              ),
-            )}
+            {legend.map((s) => (
+              <span key={s.key} className="inline-flex items-center gap-1.5">
+                <LegendSwatch s={s} />
+                {s.label}
+              </span>
+            ))}
           </div>
         )}
       </div>
@@ -145,7 +112,7 @@ function MetricCard(props: CardProps) {
           <p className="text-2xl font-semibold leading-none tracking-tight tabular-nums">{formatMetric(stats.last.value, metric.unit)}</p>
           {lastDetail && <p className="text-xs text-muted tabular-nums">{lastDetail}</p>}
           <p className="text-[11px] text-muted" title={`Coleta de ${dateTime(stats.last.at)}`}>
-            {multi ? `última coleta · ${nodeOf(stats.last.at)}` : `às ${dateTime(stats.last.at)}`}
+            às {dateTime(stats.last.at)}
           </p>
         </div>
       )}
@@ -168,7 +135,6 @@ function MetricCard(props: CardProps) {
               Pico <span className="font-medium text-danger">{formatMetric(peakAll!.peak.value, metric.unit)}</span>{" "}
               <span className="text-[11px]">
                 {dateTime(peakAll!.peak.at)}
-                {multi && ` · ${nodeOf(peakAll!.peak.at)}`}
               </span>
             </span>
             <span title={`${stats.count} coleta(s)`}>
@@ -277,7 +243,9 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
   const nodeName = (n: string | null | undefined) => (n ? (labels[n] ?? n) : cluster ? "Sem nó identificado" : "Servidor");
   const colors = Object.fromEntries(nodeKeys.map((n, i) => [n, n === NO_NODE ? "var(--muted)" : nodeColor(i)]));
   const colorOf = (n: string | null) => (cluster ? (colors[n ?? NO_NODE] ?? "var(--warning)") : "var(--warning)");
-  const view: View = !cluster ? { kind: "single" } : activeNode ? { kind: "node", node: activeNode } : { kind: "all", nodes: nodeKeys, labels: { ...labels, [NO_NODE]: "Sem nó identificado" }, colors };
+  const view: View = activeNode ? { kind: "node", node: activeNode } : { kind: "single" };
+  const compare = cluster && !activeNode;
+  const compareNodes: CompareNode[] = nodeKeys.map((n) => ({ id: n, label: n === NO_NODE ? "Sem nó identificado" : labels[n], color: colors[n] }));
 
   // Reinícios: procurados no histórico inteiro (precisa da coleta anterior ao período) e mostrados no período.
   const restarts = detectRestarts(all, from).filter((r) => r.at >= from && r.at <= to && (!activeNode || r.node === activeNode));
@@ -293,7 +261,7 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
           <label className={inlineFieldSm} title={activeNode ?? undefined}>
             <span>Nó</span>
             <select value={activeNode ?? ""} onChange={(e) => setNode(e.target.value || null)} className={inlineSelectSm}>
-              <option value="">Todos ({nodes.length}), uma linha por nó</option>
+              <option value="">Todos ({nodes.length}), comparar nós</option>
               {nodes.map((n) => (
                 <option key={n} value={n}>
                   {labels[n]}
@@ -346,7 +314,7 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
                 coletas foram para outro nó, ou seja, o valor deste nó não foi medido ali. Isso não indica que ele estava fora.
               </>
             ) : (
-              <>Cada nó tem uma linha e uma cor; pontilhado é período sem medição daquele nó. Clique num nó na legenda para ver só ele.</>
+<>Aqui os nós aparecem lado a lado, cada um com as próprias coletas e na mesma escala. Clique num nó para ver os gráficos detalhados dele.</>
             )}
           </span>
         </p>
@@ -365,21 +333,23 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
         </div>
       ) : (
         <div className="grid gap-4 @5xl/main:grid-cols-2">
-          {shown.map((m) => (
-            <MetricCard
-              key={m.id}
-              metric={m}
-              points={points}
-              envPoints={envPoints}
-              from={from}
-              to={to}
-              view={view}
-              bands={bands}
-              restarts={chartRestarts}
-              nodeName={nodeName}
-              onPickNode={(n) => n && setNode(n)}
-            />
-          ))}
+          {shown.map((m) =>
+            compare ? (
+              <NodeCompareCard key={m.id} metric={m} points={points} nodes={compareNodes} from={from} to={to} restarts={restarts} onPickNode={(n) => setNode(n)} />
+            ) : (
+              <MetricCard
+                key={m.id}
+                metric={m}
+                points={points}
+                envPoints={envPoints}
+                from={from}
+                to={to}
+                view={view}
+                bands={bands}
+                restarts={chartRestarts}
+              />
+            ),
+          )}
         </div>
       )}
 
