@@ -10,6 +10,7 @@ import { EnvironmentProvider } from "@/modules/environments/components/environme
 import { listEnvironments } from "@/modules/environments/queries";
 import { readSelection, toOptions } from "@/modules/environments/selection";
 import { latestSnapshots } from "@/modules/monitoring/queries";
+import { getPlatformRole } from "@/lib/platform";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -65,7 +66,7 @@ async function AuthenticatedContent({ children }: { children: React.ReactNode })
   if (!user) redirect("/login");
 
   // Ambiente global (seletor do cabeçalho): lista, situação da última coleta e a escolha salva.
-  const [environments, selection] = await Promise.all([listEnvironments().catch(() => []), readSelection()]);
+  const [environments, selection, platformRole] = await Promise.all([listEnvironments().catch(() => []), readSelection(), getPlatformRole()]);
   const overview = await latestSnapshots(environments.filter(hasPortalAccess).map((e) => e.id));
   const options = toOptions(environments, new Map(overview.map((o) => [o.environmentId, o.status])));
 
@@ -74,6 +75,7 @@ async function AuthenticatedContent({ children }: { children: React.ReactNode })
       <AppHeader
         email={user.email ?? ""}
         fullName={typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null}
+        staff={platformRole !== null}
       />
       {/* @container/main: as páginas usam container queries (@2xl/main:, @5xl/main: ...), então o layout
           responde à largura real disponível — que muda ao recolher/expandir a sidebar — e não à da tela. */}

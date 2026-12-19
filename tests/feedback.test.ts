@@ -47,4 +47,7 @@ test("entrada da avaliação e filtros da revisão são validados", () => {
   assert.equal(f.tela, undefined);
   assert.equal(f.nota, "ruim");
   assert.equal(f.pagina, 1);
+  assert.equal(f.status, "novo");
+  assert.equal(ReviewFiltersSchema.parse({ status: "todas" }).status, "todas");
+  assert.equal(ReviewFiltersSchema.parse({ status: "xyz" }).status, "novo");
 });

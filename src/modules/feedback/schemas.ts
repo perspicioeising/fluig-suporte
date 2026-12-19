@@ -46,12 +46,26 @@ export const FeedbackInputSchema = z.object({
 });
 export type FeedbackInput = z.input<typeof FeedbackInputSchema>;
 
-/** Filtros da tela de revisão (?tela=, ?nota=, ?status=, ?motivo=). Valor inválido cai no padrão. */
+export const STATUS_TABS = ["novo", "revisado", "virou_teste", "descartado", "todas"] as const;
+export type StatusTab = (typeof STATUS_TABS)[number];
+export const STATUS_TAB_LABEL: Record<StatusTab, string> = {
+  novo: "Para revisar",
+  revisado: "Revisadas",
+  virou_teste: "Casos de teste",
+  descartado: "Descartadas",
+  todas: "Todas",
+};
+
+/**
+ * Filtros da tela de revisão (?status=, ?tela=, ?nota=, ?motivo=, ?q=, ?pagina=). Sem status, abre
+ * na fila "Para revisar". Valor inválido cai no padrão.
+ */
 export const ReviewFiltersSchema = z.object({
+  status: z.enum(STATUS_TABS).default("novo").catch("novo"),
   tela: z.enum(SURFACES).optional().catch(undefined),
   nota: z.enum(["boa", "ruim"]).optional().catch(undefined),
-  status: z.enum(STATUSES).optional().catch(undefined),
   motivo: z.enum(REASONS).optional().catch(undefined),
+  q: z.string().trim().max(120).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(500).catch(1).default(1),
 });
 export type ReviewFilters = z.infer<typeof ReviewFiltersSchema>;

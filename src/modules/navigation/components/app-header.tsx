@@ -42,7 +42,7 @@ function PageTitle() {
  * Cabeçalho translúcido (o conteúdo passa por trás com desfoque), sem linha divisória.
  * À esquerda, a página e o ambiente em uso; à direita, busca, avisos e o menu da conta (com o tema).
  */
-export function AppHeader({ email, fullName = null }: { email: string; fullName?: string | null }) {
+export function AppHeader({ email, fullName = null, staff = false }: { email: string; fullName?: string | null; staff?: boolean }) {
   const { mobileOpen } = useSidebarState();
 
   return (
@@ -71,7 +71,7 @@ export function AppHeader({ email, fullName = null }: { email: string; fullName?
         </div>
         <NotificationsBell />
         <span aria-hidden className="mx-2 h-5 w-px bg-border" />
-        <UserMenu email={email} fullName={fullName} />
+        <UserMenu email={email} fullName={fullName} staff={staff} />
       </div>
     </header>
   );

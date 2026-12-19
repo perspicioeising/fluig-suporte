@@ -3,21 +3,29 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, ThumbsUp, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
 import { displayName, initialsOf } from "@/modules/profile/display";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 
-const LINKS: { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda"; label: string; hint: string; icon: LucideIcon }[] = [
+type MenuLink = { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda" | "/interno/base-conhecimento" | "/interno/avaliacoes"; label: string; hint: string; icon: LucideIcon };
+
+const LINKS: MenuLink[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
   { href: "/clientes", label: "Membros", hint: "Quem acessa e com qual papel", icon: Users },
   { href: "/conta", label: "Perfil", hint: "Nome, e-mail e senha", icon: UserRound },
   { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
 ];
 
+/** Só para a equipe da plataforma (private.platform_staff). As páginas também conferem o papel. */
+const STAFF_LINKS: MenuLink[] = [
+  { href: "/interno/base-conhecimento", label: "Base de conhecimento", hint: "Documentos que o assistente usa", icon: BookOpenCheck },
+  { href: "/interno/avaliacoes", label: "Avaliações das respostas", hint: "Revisar o 👍/👎 dos usuários", icon: ThumbsUp },
+];
+
 /** Avatar com menu: conta, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
-export function UserMenu({ email, fullName = null }: { email: string; fullName?: string | null }) {
+export function UserMenu({ email, fullName = null, staff = false }: { email: string; fullName?: string | null; staff?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -61,6 +69,34 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
   const item =
     "group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm text-foreground outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2";
 
+  const renderLink = ({ href, label, hint, icon: Icon }: MenuLink) => {
+    const active = pathname === href || pathname.startsWith(`${href}/`);
+    return (
+      <Link
+        key={href}
+        role="menuitem"
+        href={href}
+        onClick={() => setOpen(false)}
+        aria-current={active ? "page" : undefined}
+        className={cn(item, active && "bg-surface-2/70")}
+      >
+        <span
+          className={cn(
+            "grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted transition-colors group-hover:text-accent",
+            active && "text-accent",
+          )}
+        >
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{label}</span>
+          <span className="block truncate text-xs text-muted">{hint}</span>
+        </span>
+        <ChevronRight className="size-3.5 shrink-0 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
+      </Link>
+    );
+  };
+
   return (
     <div ref={ref} className="relative">
       <button
@@ -96,33 +132,7 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
           </div>
 
           <div className="p-1.5">
-            {LINKS.map(({ href, label, hint, icon: Icon }) => {
-              const active = pathname === href || pathname.startsWith(`${href}/`);
-              return (
-                <Link
-                  key={href}
-                  role="menuitem"
-                  href={href}
-                  onClick={() => setOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(item, active && "bg-surface-2/70")}
-                >
-                  <span
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted transition-colors group-hover:text-accent",
-                      active && "text-accent",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{label}</span>
-                    <span className="block truncate text-xs text-muted">{hint}</span>
-                  </span>
-                  <ChevronRight className="size-3.5 shrink-0 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
-                </Link>
-              );
-            })}
+            {LINKS.map((link) => renderLink(link))}
 
             {/* Tema: alterna sem fechar o menu. */}
             <button
@@ -147,6 +157,13 @@ export function UserMenu({ email, fullName = null }: { email: string; fullName?:
               </span>
             </button>
           </div>
+
+          {staff && (
+            <div className="border-t border-border/60 p-1.5">
+              <p className="px-2 pt-1 pb-1.5 text-[10px] font-semibold tracking-wide text-muted uppercase">Equipe da plataforma</p>
+              {STAFF_LINKS.map((link) => renderLink(link))}
+            </div>
+          )}
 
           <div className="flex items-center gap-3 border-t border-border/60 px-4 py-2 text-[11px] text-muted">
             <span>

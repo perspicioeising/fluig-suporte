@@ -1,6 +1,7 @@
 import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getPlatformRole } from "@/lib/platform";
 import { connection } from "next/server";
 import * as z from "zod";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Search } from "lucide-react";
@@ -73,7 +74,7 @@ export async function KbViewer({ searchParams }: { searchParams: Promise<RawSear
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const email = auth.user?.email?.toLowerCase() ?? "";
-  if (!ALLOWED_EMAILS.has(email)) notFound();
+  if (!ALLOWED_EMAILS.has(email) && !(await getPlatformRole())) notFound();
 
   const raw = await searchParams;
   const params = Schema.parse({ q: first(raw.q), origem: first(raw.origem), pagina: first(raw.pagina), doc: first(raw.doc) });
