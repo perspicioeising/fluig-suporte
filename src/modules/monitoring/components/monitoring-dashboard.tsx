@@ -4,32 +4,21 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { Boxes, ChartLine, Check, Copy, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, RefreshCw, Timer } from "lucide-react";
 import { buildCustomerReport } from "../customer-report";
 import { projectDiskFull, type DiskProjection } from "../trend";
-import { Markdown } from "@/modules/assistant/components/markdown";
 import { Panel } from "@/components/ui/panel";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { refreshMonitoring } from "../actions";
 import { buildMonitoringSummary, type MonitoringSnapshot } from "../analysis";
 import { ArtifactsPanel } from "./artifacts-panel";
-import { ServicesPanel } from "./services-panel";
-import { TrendPanel } from "./trend-panel";
+import { OverviewKpis, ServicesSummary, StatusHero } from "./overview-parts";
+import { GaugeGrid, ServerInfoPanel } from "./resources-parts";
+import { SummaryVisual } from "./summary-visual";
+import { clusterNodes, nodeLabels } from "../timeline";
 import { TimelinePanel } from "./timeline-panel";
 import { ScheduleSelect } from "./schedule-select";
 import { ghostField, ghostSelect } from "./field-styles";
 import type { TrendResult } from "../history";
-import {
-  AttentionPanel,
-  DatabasePanel,
-  GaugeGrid,
-  HealthPill,
-  KpiGrid,
-  LicensesPanel,
-  MonitoringSkeleton,
-  PoolsPanel,
-  ServerInfoPanel,
-  StatusBanner,
-  type Series,
-} from "./monitoring-parts";
+import { AttentionPanel, DatabasePanel, HealthPill, LicensesPanel, MonitoringSkeleton, PoolsPanel } from "./monitoring-parts";
 
 import type { MonitoringTab } from "../tabs";
 
@@ -37,9 +26,6 @@ type Environment = { id: string; name: string };
 
 type View = { envId: string; snapshot: MonitoringSnapshot | null; error: string | null };
 
-/** Uma coleta resumida, guardada na sessão da tela para desenhar sparklines e a variação. */
-type Point = { users: number | null; oldGen: number | null; threads: number | null; health: number | null };
-const MAX_POINTS = 30;
 
 const AUTO_OPTIONS = [
   { label: "Tela: manual", seconds: 0 },
@@ -49,18 +35,6 @@ const AUTO_OPTIONS = [
 ];
 
 
-
-function toPoint(s: MonitoringSnapshot): Point {
-  const heap = s.gauges.find((g) => g.id === "old-gen") ?? s.gauges.find((g) => g.id === "heap");
-  return {
-    users: s.connectedUsers,
-    oldGen: heap ? Math.round(heap.pct) : null,
-    threads: s.threads.count,
-    health: s.health ? s.health.durationMs : null,
-  };
-}
-
-const pick = (points: Point[], key: keyof Point) => points.flatMap((p) => (p[key] === null ? [] : [p[key] as number]));
 
 /**
  * Mantém ?aba= na URL (sem recarregar), para o link da tela poder ser compartilhado. O ambiente
@@ -91,7 +65,6 @@ export function MonitoringDashboard({
   const envId = initialEnvId;
   const [tab, setTab] = useState<MonitoringTab>(initialTab);
   const [view, setView] = useState<View>({ envId: "", snapshot: null, error: null });
-  const [history, setHistory] = useState<{ envId: string; points: Point[] }>({ envId: "", points: [] });
   const [trend, setTrend] = useState<{ envId: string; data: TrendResult | null }>({ envId: "", data: null });
   const [auto, setAuto] = useState(0);
   const [pending, startTransition] = useTransition();
@@ -107,10 +80,6 @@ export function MonitoringDashboard({
       );
       if (res.ok) {
         setTrend({ envId: id, data: res.trend ?? null });
-        setHistory((prev) => ({
-          envId: id,
-          points: [...(prev.envId === id ? prev.points : []), toPoint(res.snapshot)].slice(-MAX_POINTS),
-        }));
       }
     });
   }, []);
@@ -131,15 +100,18 @@ export function MonitoringDashboard({
   const snapshot = view.envId === envId ? view.snapshot : null;
   const error = view.envId === envId ? view.error : null;
 
-  const series: Series = useMemo(() => {
-    const points = history.envId === envId ? history.points : [];
-    return {
-      users: pick(points, "users"),
-      oldGen: pick(points, "oldGen"),
-      threads: pick(points, "threads"),
-      health: pick(points, "health"),
-    };
-  }, [history, envId]);
+  // Histórico guardado (até 30 dias): tendência dos indicadores e nós vistos em cluster.
+  const trendPoints = useMemo(() => (trend.envId === envId && trend.data?.available ? trend.data.points : []), [trend, envId]);
+  const nodes = useMemo(() => clusterNodes(trendPoints), [trendPoints]);
+  const labels = useMemo(() => nodeLabels(nodes), [nodes]);
+  const cluster = nodes.length > 1;
+  const kpiNode = cluster && snapshot?.clusterNode ? snapshot.clusterNode : null;
+  const nodeLabel = kpiNode ? (labels[kpiNode] ?? kpiNode) : null;
+  const projection = useMemo(() => {
+    if (!(trend.envId === envId && trend.data?.available)) return null;
+    // Em cluster, o disco de cada nó é outro servidor: projeta só com as coletas do nó desta coleta.
+    return projectDiskFull(kpiNode ? trendPoints.filter((p) => p.clusterNode === kpiNode) : trendPoints);
+  }, [trend, envId, trendPoints, kpiNode]);
 
   const totalArtifacts = snapshot
     ? snapshot.artifacts.apps.length + snapshot.artifacts.core.length + snapshot.artifacts.system.length
@@ -219,19 +191,10 @@ export function MonitoringDashboard({
           <div key={tab} className={cn("space-y-4 animate-fade-in", pending && "opacity-70 transition-opacity")}>
             {snapshot && tab === "geral" && (
               <>
-                <StatusBanner snapshot={snapshot} />
-                <KpiGrid snapshot={snapshot} series={series} />
+                <StatusHero snapshot={snapshot} nodeLabel={nodeLabel} nodeCount={nodes.length} />
+                <OverviewKpis snapshot={snapshot} points={trendPoints} node={kpiNode} nodeLabel={nodeLabel} projection={projection} />
                 <AttentionPanel alerts={snapshot.alerts} />
-                <ServicesPanel services={snapshot.services} error={snapshot.servicesError} />
-                {trend.envId === envId && trend.data && (
-                  <TrendPanel
-                    trend={trend.data}
-                    onOpenTimeline={() => {
-                      setTab("linha-do-tempo");
-                      syncUrl(envId, "linha-do-tempo");
-                    }}
-                  />
-                )}
+                <ServicesSummary services={snapshot.services} error={snapshot.servicesError} />
               </>
             )}
             {snapshot && tab === "linha-do-tempo" && <TimelinePanel trend={trend.envId === envId ? trend.data : null} envName={envName} />}
@@ -253,7 +216,7 @@ export function MonitoringDashboard({
               <SummaryCard
                 snapshot={snapshot}
                 envName={envName}
-                projection={trend.envId === envId && trend.data?.available ? projectDiskFull(trend.data.points) : null}
+                projection={projection}
               />
             )}
           </div>
@@ -354,9 +317,7 @@ function SummaryCard({ snapshot, envName, projection }: { snapshot: MonitoringSn
           className="w-full resize-y rounded-lg bg-surface-2 p-3 font-mono text-xs"
         />
       ) : (
-        <div className="rounded-lg bg-surface-2/50 p-4">
-          <Markdown text={markdown} />
-        </div>
+        <SummaryVisual markdown={markdown} status={snapshot.status} />
       )}
     </Panel>
   );
