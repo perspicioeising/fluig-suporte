@@ -64,3 +64,40 @@ export function parseDiagnosis(text: string): ParsedDiagnosis | null {
     next: parts.next,
   };
 }
+
+export type DiagnosisSection = { title: string; diagnosis: ParsedDiagnosis | null; body: string };
+export type ParsedDiagnoses = { intro: string; sections: DiagnosisSection[] };
+
+const HEADING_LINE = /^(?:#{1,6}\s+(.+)|\s*\*\*(\d+[.)]\s+[^*]+)\*\*\s*)$/;
+
+/** "- **Próximo passo:** texto" vira "**Próximo passo:**\ntexto" (rótulo em item de lista abre o bloco). */
+function liftListLabels(body: string): string {
+  return body.replace(
+    /^\s*[-*]\s+(\*\*\s*(?:Causa prov[aá]vel|Evid[eê]ncias?|Pr[oó]ximos? passos?|Confian[çc]a)\s*:?\s*\*\*\s*:?)\s*/gim,
+    "$1\n",
+  );
+}
+
+/**
+ * Resposta com vários problemas (um título por problema, cada um com Causa provável, Evidências e
+ * Próximo passo): divide por título e reconhece os blocos de cada um. O texto antes do primeiro
+ * problema com blocos (ex.: "## Principais problemas") vira introdução; problema sem blocos (ex.:
+ * "Itens de menor severidade") fica em Markdown. Null se nenhum problema tiver blocos.
+ */
+export function parseDiagnoses(text: string): ParsedDiagnoses | null {
+  const lines = text.split("\n");
+  const chunks: { title: string; body: string[] }[] = [{ title: "", body: [] }];
+  for (const line of lines) {
+    const m = HEADING_LINE.exec(line);
+    if (m) chunks.push({ title: (m[1] ?? m[2] ?? "").trim(), body: [] });
+    else chunks[chunks.length - 1].body.push(line);
+  }
+  const sections = chunks.map((c) => {
+    const body = c.body.join("\n").trim();
+    return { title: c.title, body, diagnosis: body ? parseDiagnosis(liftListLabels(body)) : null };
+  });
+  const firstDiag = sections.findIndex((s) => s.diagnosis);
+  if (firstDiag < 0) return null;
+  const introParts = sections.slice(0, firstDiag).flatMap((s) => [s.title ? `### ${s.title}` : "", s.body].filter(Boolean));
+  return { intro: introParts.join("\n\n").trim(), sections: sections.slice(firstDiag).filter((s) => s.title || s.body) };
+}

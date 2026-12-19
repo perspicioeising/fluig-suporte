@@ -41,3 +41,39 @@ describe("parseDiagnosis", () => {
     assert.equal(d?.confidence, null);
   });
 });
+
+describe("parseDiagnoses (vários problemas)", () => {
+  it("um bloco por problema, com rótulo em item de lista e problema sem blocos em Markdown", async () => {
+    const { parseDiagnoses } = await import("../src/modules/support/chat/diagnosis");
+    const text = [
+      "## Principais problemas no server.log",
+      "",
+      "### 1. Erro no evento customizado",
+      "**Causa provável**",
+      "Script quebrado.",
+      "**Confiança:** Alta",
+      "",
+      "**Evidências**",
+      "- erro [L10]",
+      "",
+      "**Próximo passo**",
+      "1. Corrigir o script",
+      "",
+      "### 2. Dataset executando há 47 horas",
+      "- **Causa provável:** thread do agendador presa.",
+      "- **Próximo passo:** no Explorador, conferir o dataset.",
+      "",
+      "### 3. Itens de menor severidade",
+      "- Template FreeMarker com erro.",
+    ].join("\n");
+    const r = parseDiagnoses(text);
+    assert.ok(r);
+    assert.match(r.intro, /Principais problemas/);
+    assert.deepEqual(r.sections.map((s) => s.title), ["1. Erro no evento customizado", "2. Dataset executando há 47 horas", "3. Itens de menor severidade"]);
+    assert.equal(r.sections[0].diagnosis?.confidence, "alta");
+    assert.match(r.sections[1].diagnosis?.cause ?? "", /thread do agendador presa/);
+    assert.match(r.sections[1].diagnosis?.next ?? "", /no Explorador/);
+    assert.equal(r.sections[2].diagnosis, null);
+    assert.match(r.sections[2].body, /FreeMarker/);
+  });
+});

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { citedLines, linkLogCitations, suggestQuestions } from "../chat/context";
 import type { ChatTurn } from "../chat/use-log-chat";
 import type { EvidencePackage } from "../evidence";
-import { parseDiagnosis, type Confidence } from "../chat/diagnosis";
+import { parseDiagnoses, parseDiagnosis, type Confidence, type ParsedDiagnosis } from "../chat/diagnosis";
 import { formatLogTime } from "../format";
 
 type Chat = {
@@ -213,6 +213,7 @@ export function LogChatPanel({
             const waiting = chat.running && isLast && !t.content && !t.error;
             // Só estrutura em cartões quando a resposta terminou (evita saltos de layout no streaming).
             const diagnosis = !t.error && !(chat.running && isLast) ? parseDiagnosis(t.content) : null;
+            const multi = !diagnosis && !t.error && !(chat.running && isLast) ? parseDiagnoses(t.content) : null;
             return (
               <div key={t.id} className="space-y-2 animate-fade-in">
                 {t.error ? (
@@ -253,38 +254,35 @@ export function LogChatPanel({
                     }}
                   >
                     {diagnosis.intro && <Markdown text={linkLogCitations(diagnosis.intro, knownLines)} sources={t.sources} />}
-                    <section className="space-y-2 rounded-xl bg-surface-2/50 p-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-                          <Target className="size-3.5" aria-hidden />
-                          Causa provável
-                        </span>
-                        {diagnosis.confidence && (
-                          <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[diagnosis.confidence].cls)}>
-                            {CONFIDENCE[diagnosis.confidence].label}
-                          </span>
+                    <DiagnosisBlocks d={diagnosis} sources={t.sources} knownLines={knownLines} />
+                  </div>
+                ) : multi ? (
+                  <div
+                    className="space-y-4"
+                    onClickCapture={(e) => {
+                      const href = (e.target as HTMLElement).closest("a")?.getAttribute("href") ?? "";
+                      const m = /^#log-line-(\d+)$/.exec(href);
+                      if (m) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onOpenLine(Number(m[1]));
+                      }
+                    }}
+                  >
+                    {multi.intro && <Markdown text={linkLogCitations(multi.intro, knownLines)} sources={t.sources} />}
+                    {multi.sections.map((sec, si) => (
+                      <article key={si} className="space-y-2.5">
+                        {sec.title && <h3 className="text-sm font-semibold">{sec.title}</h3>}
+                        {sec.diagnosis ? (
+                          <>
+                            {sec.diagnosis.intro && <Markdown text={linkLogCitations(sec.diagnosis.intro, knownLines)} sources={t.sources} />}
+                            <DiagnosisBlocks d={sec.diagnosis} sources={t.sources} knownLines={knownLines} />
+                          </>
+                        ) : (
+                          <Markdown text={linkLogCitations(sec.body, knownLines)} sources={t.sources} />
                         )}
-                      </div>
-                      <Markdown text={linkLogCitations(diagnosis.cause, knownLines)} sources={t.sources} />
-                    </section>
-                    {diagnosis.evidence && (
-                      <section className="space-y-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-                          <FileSearch className="size-3.5" aria-hidden />
-                          Evidências
-                        </span>
-                        <Markdown text={linkLogCitations(diagnosis.evidence, knownLines)} sources={t.sources} />
-                      </section>
-                    )}
-                    {diagnosis.next && (
-                      <section className="space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
-                          <ListChecks className="size-3.5" aria-hidden />
-                          Próximo passo
-                        </span>
-                        <Markdown text={linkLogCitations(diagnosis.next, knownLines)} sources={t.sources} />
-                      </section>
-                    )}
+                      </article>
+                    ))}
                   </div>
                 ) : (
                   <div
@@ -412,5 +410,45 @@ export function LogChatLauncher({
       count={mode === "restore" ? messages : 0}
       onClick={onClick}
     />
+  );
+}
+
+/** Blocos de um diagnóstico: causa provável (com o selo de confiança), evidências e próximo passo. */
+function DiagnosisBlocks({ d, sources, knownLines }: { d: ParsedDiagnosis; sources: ChatTurn["sources"]; knownLines: Set<number> }) {
+  return (
+    <>
+      <section className="space-y-2 rounded-xl bg-surface-2/50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+            <Target className="size-3.5" aria-hidden />
+            Causa provável
+          </span>
+          {d.confidence && (
+            <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[d.confidence].cls)}>
+              {CONFIDENCE[d.confidence].label}
+            </span>
+          )}
+        </div>
+        <Markdown text={linkLogCitations(d.cause, knownLines)} sources={sources} />
+      </section>
+      {d.evidence && (
+        <section className="space-y-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+            <FileSearch className="size-3.5" aria-hidden />
+            Evidências
+          </span>
+          <Markdown text={linkLogCitations(d.evidence, knownLines)} sources={sources} />
+        </section>
+      )}
+      {d.next && (
+        <section className="space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-accent uppercase">
+            <ListChecks className="size-3.5" aria-hidden />
+            Próximo passo
+          </span>
+          <Markdown text={linkLogCitations(d.next, knownLines)} sources={sources} />
+        </section>
+      )}
+    </>
   );
 }
