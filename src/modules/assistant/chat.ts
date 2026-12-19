@@ -6,6 +6,8 @@ import { markCitedSources } from "./citations";
 import { NO_SOURCES_MESSAGE, SYSTEM_PROMPT, buildUserTurn } from "./prompt";
 import { retrieveSources, type RetrievedSource } from "./retrieve";
 import type { ChatRequest, Source, StreamEvent } from "./types";
+import { recordGap } from "@/modules/feedback/auto";
+import { looksLikeGap } from "@/modules/feedback/gaps";
 
 const HISTORY_LIMIT = 10;
 const MAX_PER_MINUTE = 8;
@@ -124,6 +126,19 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
     async start(controller) {
       const send = (event: StreamEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
 
+      // Lacuna na base (resposta sem informação suficiente): entra na fila de revisão sozinha.
+      const flagGap = async (messageId: string | null, text: string, finalSources: Source[]) => {
+        if (!messageId) return;
+        await recordGap(supabase, {
+          workspaceId: workspace.workspaceId,
+          surface: "assistente",
+          messageKey: messageId,
+          question: input.message,
+          answer: text,
+          sources: finalSources.map((x) => ({ title: x.title ?? "", url: x.url ?? "" })),
+        });
+      };
+
       const persistAnswer = async (text: string, finalSources: Source[]) => {
         const { data } = await supabase
           .from("ai_messages")
@@ -151,6 +166,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
           send({ type: "delta", text: NO_SOURCES_MESSAGE });
           const messageId = await persistAnswer(NO_SOURCES_MESSAGE, []);
           send({ type: "done", messageId, sources: [] });
+          await flagGap(messageId, NO_SOURCES_MESSAGE, []);
           return;
         }
 
@@ -166,6 +182,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
         const finalSources = markCitedSources(text, publicSources(sources));
         const messageId = await persistAnswer(text, finalSources);
         send({ type: "done", messageId, sources: finalSources });
+        if (looksLikeGap(text, sources.length)) await flagGap(messageId, text, finalSources);
       } catch (error) {
         if (!abort.signal.aborted) {
           console.error("[assistente] falha ao gerar resposta:", error instanceof Error ? error.message : error);

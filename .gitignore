@@ -49,3 +49,6 @@ fluig/dist/
 
 # worker da análise de log (gerado por scripts/build-log-worker.mjs)
 /public/workers/
+
+# resultados da avaliação automática (npm run avaliar)
+scripts/eval/resultados/

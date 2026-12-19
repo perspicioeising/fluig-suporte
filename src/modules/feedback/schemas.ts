@@ -1,13 +1,18 @@
 import * as z from "zod";
 
-export const SURFACES = ["assistente", "log", "catalogo"] as const;
+export const SURFACES = ["assistente", "log", "catalogo", "artigo"] as const;
 export type Surface = (typeof SURFACES)[number];
 
 export const SURFACE_LABEL: Record<Surface, string> = {
   assistente: "Assistente IA",
   log: "Análise do log",
   catalogo: "Catálogo",
+  artigo: "Artigo indicado (log)",
 };
+
+export const ORIGINS = ["usuario", "automatico"] as const;
+export type Origin = (typeof ORIGINS)[number];
+export const ORIGIN_LABEL: Record<Origin, string> = { usuario: "Avaliação do usuário", automatico: "Detectada automaticamente" };
 
 export const REASONS = ["incorreta", "incompleta", "fonte", "desatualizada", "nao_respondeu", "outro"] as const;
 export type Reason = (typeof REASONS)[number];
@@ -66,6 +71,7 @@ export const ReviewFiltersSchema = z.object({
   nota: z.enum(["boa", "ruim"]).optional().catch(undefined),
   motivo: z.enum(REASONS).optional().catch(undefined),
   q: z.string().trim().max(120).optional().catch(undefined),
+  origem: z.enum(ORIGINS).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(500).catch(1).default(1),
 });
 export type ReviewFilters = z.infer<typeof ReviewFiltersSchema>;

@@ -23,8 +23,6 @@ const ROOT = path.resolve(__dirname, "..");
 const XLSX_PATH  = path.join(ROOT, "teste hubble", "Testes Funcionais - Assistente AI Suporte - Preenchido v4.xlsx");
 const APP_URL    = "https://fluig-suporte.vercel.app";
 const SB_URL     = "https://xswwgdsoubwhgzbdgxab.supabase.co";
-const EMAIL      = "b.hsantos@totvs.com.br";
-const PASSWORD   = "Qaz@2023.1";
 
 /** Intervalo entre chamadas (ms). 5 s → ~12 req/min, bem abaixo do limite do LYNN. */
 const DELAY_MS   = 5_000;
@@ -43,6 +41,10 @@ const env = Object.fromEntries(
 );
 const ANON_KEY = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 if (!ANON_KEY) throw new Error("NEXT_PUBLIC_SUPABASE_ANON_KEY não encontrado no .env");
+// Credenciais do usuário que faz as perguntas: só no .env (nunca no código).
+const EMAIL    = env.HUBBLE_EVAL_EMAIL;
+const PASSWORD = env.HUBBLE_EVAL_PASSWORD;
+if (!EMAIL || !PASSWORD) throw new Error("Defina HUBBLE_EVAL_EMAIL e HUBBLE_EVAL_PASSWORD no .env");
 
 // ── Utilitários HTTP ──────────────────────────────────────────────────────────
 

@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { REASONS, REASON_LABEL, SURFACES, SURFACE_LABEL, type ReviewFilters } from "../schemas";
+import { ORIGINS, ORIGIN_LABEL, REASONS, REASON_LABEL, SURFACES, SURFACE_LABEL, type ReviewFilters } from "../schemas";
 import { reviewHref } from "../review-href";
 
 const select = (on: boolean) =>
@@ -27,7 +27,7 @@ export function ReviewToolbar({ filters }: { filters: ReviewFilters }) {
     return () => clearTimeout(t);
   }, [text, filters, router]);
 
-  const any = !!(filters.tela || filters.nota || filters.motivo || filters.q);
+  const any = !!(filters.tela || filters.nota || filters.motivo || filters.q || filters.origem);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -59,12 +59,18 @@ export function ReviewToolbar({ filters }: { filters: ReviewFilters }) {
           <option key={r} value={r}>{REASON_LABEL[r]}</option>
         ))}
       </select>
+      <select aria-label="Origem" value={filters.origem ?? ""} onChange={(e) => go({ origem: e.target.value || undefined })} className={select(!!filters.origem)}>
+        <option value="">Usuários e automáticas</option>
+        {ORIGINS.map((o) => (
+          <option key={o} value={o}>{ORIGIN_LABEL[o]}</option>
+        ))}
+      </select>
       {any && (
         <button
           type="button"
           onClick={() => {
             setText("");
-            go({ tela: undefined, nota: undefined, motivo: undefined, q: undefined });
+            go({ tela: undefined, nota: undefined, motivo: undefined, q: undefined, origem: undefined });
           }}
           className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
         >

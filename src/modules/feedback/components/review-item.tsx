@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronDown, Download, ExternalLink, LoaderCircle, MessageSquareText, Sparkles, ThumbsDown, ThumbsUp, UserRound } from "lucide-react";
+import { Bot, ChevronDown, Download, ExternalLink, LoaderCircle, MessageSquareText, Sparkles, ThumbsDown, ThumbsUp, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { exportTestCases, reviewFeedback } from "../actions";
@@ -56,13 +56,18 @@ export function ReviewItem({ item }: { item: FeedbackItem }) {
   return (
     <li className={cn("rounded-xl ring-1 transition-colors", open ? "bg-surface-2/30 ring-border" : "ring-border/50 hover:ring-border")}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-start gap-3 px-4 py-3 text-left">
-        <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full", good ? "bg-success/12 text-success" : "bg-danger/12 text-danger")}>
-          {good ? <ThumbsUp className="size-4" aria-label="Boa" /> : <ThumbsDown className="size-4" aria-label="Ruim" />}
+        <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full", item.origin === "automatico" ? "bg-warning/12 text-warning" : good ? "bg-success/12 text-success" : "bg-danger/12 text-danger")}>
+          {item.origin === "automatico" ? <Bot className="size-4" aria-label="Detectada automaticamente" /> : good ? <ThumbsUp className="size-4" aria-label="Boa" /> : <ThumbsDown className="size-4" aria-label="Ruim" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-medium text-foreground">{SURFACE_LABEL[item.surface]}</span>
-            {item.reason && <span className="rounded-md bg-danger/10 px-1.5 py-0.5 font-medium text-danger">{REASON_LABEL[item.reason]}</span>}
+            {item.origin === "automatico" && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 font-medium text-warning" title="O Hubble respondeu que a documentação importada não tem a informação">
+                <Bot className="size-3" aria-hidden /> Lacuna detectada
+              </span>
+            )}
+            {item.reason && item.origin !== "automatico" && <span className="rounded-md bg-danger/10 px-1.5 py-0.5 font-medium text-danger">{REASON_LABEL[item.reason]}</span>}
             <span>{item.workspace ?? "cliente não identificado"}</span>
             <span aria-hidden>·</span>
             <span>{dateTime(item.created_at)}</span>
@@ -185,6 +190,13 @@ export function ReviewItem({ item }: { item: FeedbackItem }) {
               {saved && !pending && <span role="status" className="text-success">Salvo</span>}
               {error && <span role="alert" className="text-danger">{error}</span>}
             </div>
+            {(item.meta.build || item.meta.prompt || item.meta.kb) && (
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-border/60 pt-2.5 text-[11px] text-muted" title="Configuração do Hubble quando a resposta foi avaliada">
+                {item.meta.build && (<><dt>Versão do app</dt><dd className="truncate font-mono text-foreground/80">{item.meta.build}</dd></>)}
+                {item.meta.prompt && (<><dt>Prompt</dt><dd className="truncate font-mono text-foreground/80">{item.meta.prompt}</dd></>)}
+                {item.meta.kb && (<><dt>Base (LYNN)</dt><dd className="truncate font-mono text-foreground/80" title={item.meta.kb}>{item.meta.kb.slice(0, 8)}</dd></>)}
+              </dl>
+            )}
           </aside>
         </div>
       )}

@@ -10,6 +10,7 @@ import { audit } from "@/lib/security/audit";
 import { anonymize } from "./anonymize";
 import { FeedbackInputSchema, STATUSES, SURFACES, type FeedbackInput } from "./schemas";
 import { testCasesCsv } from "./stats";
+import { configVersion } from "./config-version";
 
 export type FeedbackResult = { ok: true } | { ok: false; error: string };
 
@@ -35,6 +36,9 @@ export async function submitFeedback(input: FeedbackInput): Promise<FeedbackResu
     question: cut(f.question, 4000),
     answer: cut(f.answer, 12_000),
     sources: f.sources.map((s) => ({ title: s.title.slice(0, 300), url: s.url.slice(0, 1000) })),
+    // Quem avaliou foi o usuário (mesmo que a resposta já estivesse na fila como lacuna automática).
+    origin: "usuario" as const,
+    meta: configVersion(f.surface),
   };
   const supabase = await createClient();
   const { data: existing, error: findError } = await supabase
@@ -86,9 +90,11 @@ export async function reviewFeedback(id: string, status: string, note: string | 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const admin = createAdminClient();
+  // Caso de teste não expira (é a referência das próximas rodadas); os demais voltam aos 90 dias.
+  const expires = new Date(Date.now() + (parsed.data.status === "virou_teste" ? 3650 : 90) * 86_400_000).toISOString();
   const { data, error } = await admin
     .from("ai_feedback")
-    .update({ status: parsed.data.status, review_note: parsed.data.note, reviewed_by: auth.user?.id ?? null, reviewed_at: new Date().toISOString() })
+    .update({ status: parsed.data.status, review_note: parsed.data.note, reviewed_by: auth.user?.id ?? null, reviewed_at: new Date().toISOString(), expires_at: expires })
     .eq("id", parsed.data.id)
     .select("workspace_id")
     .maybeSingle();

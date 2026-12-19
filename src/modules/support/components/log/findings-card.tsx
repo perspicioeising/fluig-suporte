@@ -63,7 +63,7 @@ export function FindingsCard({
                       : "Procedimento oficial (Central de Atendimento TOTVS)"}
                   </a>
                 )}
-                {solution && <SolutionLink solution={solution} />}
+                {solution && <SolutionLink solution={solution} issueTitle={f.issue.title} />}
               </li>
             );
           })}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ClipboardCheck, ThumbsDown } from "lucide-react";
+import { Bot, ClipboardCheck, ThumbsDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPlatformRole } from "@/lib/platform";
 import { loadReview, REVIEW_PAGE_SIZE } from "../queries";
@@ -28,6 +28,7 @@ export async function FeedbackReview({ searchParams }: { searchParams: Promise<R
     nota: first(raw.nota),
     motivo: first(raw.motivo),
     q: first(raw.q),
+    origem: first(raw.origem),
     pagina: first(raw.pagina),
   });
   const data = await loadReview(filters);
@@ -52,7 +53,7 @@ export async function FeedbackReview({ searchParams }: { searchParams: Promise<R
 
       {/* Métricas (30 dias) */}
       <div className="grid gap-3 @5xl/main:grid-cols-[2fr_1fr]">
-        <div className="grid gap-3 @md/main:grid-cols-3">
+        <div className="grid gap-3 @md/main:grid-cols-2 @6xl/main:grid-cols-4">
           {data.stats.bySurface.map((s) => (
             <div key={s.surface} className="rounded-xl bg-surface p-4 shadow-sm">
               <p className="text-sm text-muted">{SURFACE_LABEL[s.surface]}</p>
@@ -75,10 +76,20 @@ export async function FeedbackReview({ searchParams }: { searchParams: Promise<R
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <ThumbsDown className="size-4 text-danger" aria-hidden /> Por que foram ruins
             </p>
-            <Link href={reviewHref(filters, { status: "novo", nota: "ruim", motivo: undefined })} className={cn("inline-flex items-center gap-1 text-xs", data.pending > 0 ? "font-medium text-warning" : "text-muted")}>
-              <ClipboardCheck className="size-3.5" aria-hidden />
-              {data.pending} para revisar
-            </Link>
+            <span className="flex flex-wrap items-center gap-3">
+              <Link
+                href={reviewHref(filters, { status: "novo", origem: "automatico", nota: undefined, motivo: undefined })}
+                className={cn("inline-flex items-center gap-1 text-xs", data.gaps > 0 ? "font-medium text-warning" : "text-muted")}
+                title="Respostas em que o Hubble disse que a documentação importada não tem a informação (30 dias)"
+              >
+                <Bot className="size-3.5" aria-hidden />
+                {data.gaps} lacuna(s)
+              </Link>
+              <Link href={reviewHref(filters, { status: "novo", nota: "ruim", motivo: undefined })} className={cn("inline-flex items-center gap-1 text-xs", data.pending > 0 ? "font-medium text-warning" : "text-muted")}>
+                <ClipboardCheck className="size-3.5" aria-hidden />
+                {data.pending} para revisar
+              </Link>
+            </span>
           </div>
           {data.stats.reasons.length === 0 ? (
             <p className="mt-3 text-xs text-muted">Nenhuma resposta ruim com motivo nos últimos 30 dias.</p>

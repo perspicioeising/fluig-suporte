@@ -13,6 +13,8 @@ type Props = {
   question?: string | null;
   answer: string;
   sources?: { title?: string | null; url?: string | null }[];
+  /** Pergunta curta antes dos botões (ex.: "Este artigo resolveu?"). */
+  label?: string;
 };
 
 const btn =
@@ -22,7 +24,7 @@ const btn =
  * 👍/👎 de uma resposta da IA. O 👎 grava na hora e abre motivos e comentário opcionais (que
  * atualizam a mesma avaliação); clicar de novo no botão escolhido retira a avaliação.
  */
-export function FeedbackButtons({ surface, messageKey, question, answer, sources = [] }: Props) {
+export function FeedbackButtons({ surface, messageKey, question, answer, sources = [], label }: Props) {
   const [rating, setRating] = useState<1 | -1 | null>(null);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<Reason | null>(null);
@@ -73,6 +75,7 @@ export function FeedbackButtons({ surface, messageKey, question, answer, sources
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-0.5">
+        {label && <span className="mr-1 text-xs text-muted">{label}</span>}
         <button type="button" className={cn(btn, rating === 1 && "text-success")} aria-pressed={rating === 1} disabled={pending} onClick={() => vote(1)} title="Resposta boa" aria-label="Resposta boa">
           <ThumbsUp className="size-3.5" aria-hidden />
         </button>

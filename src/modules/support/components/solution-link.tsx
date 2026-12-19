@@ -1,5 +1,6 @@
 "use client";
 
+import { FeedbackButtons } from "@/modules/feedback/components/feedback-buttons";
 import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 import type { IssueSolution } from "../solutions-types";
@@ -61,7 +62,11 @@ export function useSolutions(opts: {
   return byIssue;
 }
 
-export function SolutionLink({ solution }: { solution: IssueSolution }) {
+/**
+ * Artigo oficial ligado a um problema conhecido. Com `issueTitle`, pergunta se o artigo resolveu:
+ * a resposta mostra quais ligações problema→artigo acertam (fila de revisão da equipe).
+ */
+export function SolutionLink({ solution, issueTitle }: { solution: IssueSolution; issueTitle?: string }) {
   return (
     <div className="mt-2 rounded-md border border-accent/30 bg-accent/5 p-2.5">
       <p className="flex items-center gap-1.5 text-xs font-medium text-accent">
@@ -77,6 +82,18 @@ export function SolutionLink({ solution }: { solution: IssueSolution }) {
         {solution.title}
       </a>
       {solution.snippet && <p className="mt-1 text-xs text-muted">{solution.snippet}…</p>}
+      {issueTitle && (
+        <div className="mt-1.5">
+          <FeedbackButtons
+            surface="artigo"
+            messageKey={`${solution.issueId}|${solution.url}`.slice(0, 100)}
+            question={`Problema conhecido: ${issueTitle}`}
+            answer={`Artigo indicado: ${solution.title}\n${solution.url}`}
+            sources={[{ title: solution.title, url: solution.url }]}
+            label="Este artigo resolveu?"
+          />
+        </div>
+      )}
     </div>
   );
 }

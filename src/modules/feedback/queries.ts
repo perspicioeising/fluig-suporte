@@ -16,6 +16,8 @@ export type FeedbackItem = {
   answer: string | null;
   sources: { title?: string; url?: string }[];
   status: FeedbackStatus;
+  origin: "usuario" | "automatico";
+  meta: { build?: string | null; prompt?: string | null; kb?: string | null };
   review_note: string | null;
   created_at: string;
   workspace: string | null;
@@ -37,6 +39,7 @@ function withFilters<T>(q: T, f: ReviewFilters): T {
   if (f.tela) out = out.eq("surface", f.tela);
   if (f.nota) out = out.eq("rating", f.nota === "boa" ? 1 : -1);
   if (f.motivo) out = out.eq("reason", f.motivo);
+  if (f.origem) out = out.eq("origin", f.origem);
   const term = searchTerm(f.q);
   if (term) out = out.or(`question.ilike.%${term}%,answer.ilike.%${term}%,comment.ilike.%${term}%`);
   return out as unknown as T;
@@ -48,7 +51,7 @@ function withFilters<T>(q: T, f: ReviewFilters): T {
  * avaliações vencidas (retenção de 90 dias).
  */
 export async function loadReview(filters: ReviewFilters): Promise<
-  | { ok: true; items: FeedbackItem[]; count: number; stats: ReturnType<typeof summarize>; pending: number; counts: Record<StatusTab, number> }
+  | { ok: true; items: FeedbackItem[]; count: number; stats: ReturnType<typeof summarize>; pending: number; gaps: number; counts: Record<StatusTab, number> }
   | { ok: false; reason: string }
 > {
   const now = new Date().toISOString();
@@ -59,7 +62,7 @@ export async function loadReview(filters: ReviewFilters): Promise<
   let q = withFilters(
     supabase
       .from("ai_feedback")
-      .select("id, surface, rating, reason, comment, question, answer, sources, status, review_note, created_at, workspace:workspaces(name)", { count: "exact" })
+      .select("id, surface, rating, reason, comment, question, answer, sources, status, origin, meta, review_note, created_at, workspace:workspaces(name)", { count: "exact" })
       .gt("expires_at", now)
       .order("created_at", { ascending: false }),
     filters,
@@ -70,8 +73,10 @@ export async function loadReview(filters: ReviewFilters): Promise<
   if (error) return { ok: false, reason: /ai_feedback/i.test(error.message) || error.code === "42P01" ? MISSING : "Não foi possível carregar as avaliações." };
 
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [{ data: statRows }, { count: pending }, ...statusCounts] = await Promise.all([
-    supabase.from("ai_feedback").select("surface, rating, reason").gte("created_at", since).limit(10_000),
+  const [{ data: statRows }, { count: gaps }, { count: pending }, ...statusCounts] = await Promise.all([
+    // A % de boas conta só o que o usuário avaliou; as lacunas automáticas são contadas à parte.
+    supabase.from("ai_feedback").select("surface, rating, reason").eq("origin", "usuario").gte("created_at", since).limit(10_000),
+    supabase.from("ai_feedback").select("id", { count: "exact", head: true }).eq("origin", "automatico").gte("created_at", since),
     base().eq("status", "novo").eq("rating", -1),
     ...STATUSES.map((s) => withFilters(base().eq("status", s), filters)),
   ]);
@@ -81,7 +86,9 @@ export async function loadReview(filters: ReviewFilters): Promise<
   const items = ((data ?? []) as unknown as Row[]).map(({ workspace, ...r }) => ({
     ...r,
     sources: Array.isArray(r.sources) ? r.sources : [],
+    origin: (r.origin === "automatico" ? "automatico" : "usuario") as FeedbackItem["origin"],
+    meta: r.meta && typeof r.meta === "object" ? r.meta : {},
     workspace: (Array.isArray(workspace) ? workspace[0]?.name : workspace?.name) ?? null,
   }));
-  return { ok: true, items, count: count ?? 0, stats: summarize((statRows ?? []) as StatRow[]), pending: pending ?? 0, counts };
+  return { ok: true, items, count: count ?? 0, stats: summarize((statRows ?? []) as StatRow[]), pending: pending ?? 0, gaps: gaps ?? 0, counts };
 }

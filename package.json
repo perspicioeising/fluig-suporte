@@ -11,6 +11,7 @@
     "lint": "eslint",
     "test": "node --conditions=react-server --import tsx --test \"tests/**/*.test.ts\"",
     "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts",
+    "avaliar": "node --use-system-ca --env-file=.env --import tsx scripts/eval/avaliar-casos.ts",
     "build:fluig-widget": "node scripts/build-fluig-widget.mjs",
     "build:log-worker": "node scripts/build-log-worker.mjs"
   },
