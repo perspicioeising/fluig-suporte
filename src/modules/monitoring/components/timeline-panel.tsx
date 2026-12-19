@@ -203,8 +203,8 @@ const secondaryBtn =
 /**
  * Linha do tempo do ambiente: um gráfico por indicador, com período de 6 h a 30 dias, pico (valor e
  * horário), média, mínimo e reinícios. Em cluster, cada coleta é atendida por um nó (sufixo do
- * JSESSIONID): "Todos" desenha uma linha por nó; com um nó escolhido, as faixas hachuradas mostram
- * quando as coletas foram para outro nó. O período é o mesmo para todos os nós (termina na última
+ * JSESSIONID): "Todos" compara os nós lado a lado (NodeCompareCard); com um nó escolhido, a faixa
+ * fina embaixo de cada gráfico mostra quando ele foi medido e quando as coletas foram para outro nó. O período é o mesmo para todos os nós (termina na última
  * coleta do ambiente). Exporta o período em CSV ou JSON.
  */
 export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; envName: string }) {
@@ -310,8 +310,9 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
             Em cluster, cada coleta é atendida por um nó (o balanceador escolhe).{" "}
             {activeNode ? (
               <>
-                <span className="font-medium text-foreground">{labels[activeNode]}</span>: as faixas hachuradas são períodos em que as
-                coletas foram para outro nó, ou seja, o valor deste nó não foi medido ali. Isso não indica que ele estava fora.
+                <span className="font-medium text-foreground">{labels[activeNode]}</span>: a faixa fina embaixo de cada gráfico mostra
+                quando este nó foi medido (colorido) e quando as coletas foram para outro nó (cinza). No cinza o valor deste nó não foi
+                medido, o que não indica que ele estava fora.
               </>
             ) : (
 <>Aqui os nós aparecem lado a lado, cada um com as próprias coletas e na mesma escala. Clique num nó para ver os gráficos detalhados dele.</>

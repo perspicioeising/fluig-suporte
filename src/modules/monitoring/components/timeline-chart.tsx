@@ -5,8 +5,10 @@ import { cn } from "@/lib/utils";
 import { formatMetric, niceScale, splitOnGaps, yDomain, type MetricDef, type SeriesValue } from "../timeline";
 
 const W = 640;
-const H = 170;
-const PAD = { top: 14, right: 12, bottom: 24, left: 56 };
+const H = 176;
+const PAD = { top: 14, right: 12, bottom: 30, left: 56 };
+/** Faixa fina de cobertura (nó escolhido): logo abaixo da área do gráfico. */
+const STRIP_H = 4;
 const IW = W - PAD.left - PAD.right;
 const IH = H - PAD.top - PAD.bottom;
 
@@ -72,7 +74,7 @@ function smoothPath(pts: [number, number][]): string {
 
 /**
  * Gráfico da linha do tempo: escala com números redondos, linhas de referência, área em degradê,
- * marcador do pico, faixas em que o nó não foi medido, reinícios e leitura do valor ao passar o
+ * marcador do pico, faixa fina de cobertura do nó (medido x outro nó), reinícios e leitura do valor ao passar o
  * mouse (ou com as setas do teclado). SVG puro, escala pelo container.
  */
 export function TimelineChart({
@@ -152,28 +154,7 @@ export function TimelineChart({
               <stop offset="100%" style={{ stopColor: seriesStyle(s).color, stopOpacity: 0 }} />
             </linearGradient>
           ))}
-          <pattern id={`${uid}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="6" className="stroke-muted/25" strokeWidth="2" />
-          </pattern>
         </defs>
-
-        {/* faixas em que o nó escolhido não foi medido */}
-        {bands.map((b, i) => {
-          const bx = x(b.from);
-          const bw = Math.max(0, x(b.to) - bx);
-          return (
-            <g key={`band${i}`}>
-              <title>{`Sem coleta deste nó entre ${dateTime(b.from)} e ${dateTime(b.to)}: as coletas foram atendidas por outro nó do cluster.`}</title>
-              <rect x={bx} y={PAD.top} width={bw} height={IH} fill={`url(#${uid}-hatch)`} className="fill-surface-2/40" />
-              <rect x={bx} y={PAD.top} width={bw} height={IH} fill={`url(#${uid}-hatch)`} />
-              {bw > 64 && (
-                <text x={bx + bw / 2} y={PAD.top + 10} textAnchor="middle" className="fill-muted text-[9px]">
-                  outro nó
-                </text>
-              )}
-            </g>
-          );
-        })}
 
         {/* grade e eixo Y (números redondos) */}
         {scale.ticks.map((t, i) => (
@@ -253,6 +234,29 @@ export function TimelineChart({
             </g>
           );
         })}
+
+        {/* cobertura do nó escolhido: medido (cor da série) x coletas em outro nó (cinza) */}
+        {bands.length > 0 && (
+          <g>
+            <rect x={PAD.left} y={PAD.top + IH + 3} width={IW} height={STRIP_H} rx={2} className="fill-surface-2" />
+            {bands.map((b, i) => {
+              const bx = x(b.from);
+              return (
+                <rect key={`band${i}`} x={bx} y={PAD.top + IH + 3} width={Math.max(2, x(b.to) - bx)} height={STRIP_H} className="fill-muted/45">
+                  <title>{`Sem coleta deste nó entre ${dateTime(b.from)} e ${dateTime(b.to)}: as coletas foram atendidas por outro nó do cluster.`}</title>
+                </rect>
+              );
+            })}
+            {(mains[0]?.segments ?? []).map((seg, i) => {
+              const sx = x(seg[0].at);
+              return (
+                <rect key={`cov${i}`} x={sx - 1} y={PAD.top + IH + 3} width={Math.max(2, x(seg[seg.length - 1].at) - sx + 2)} height={STRIP_H} rx={1} style={{ fill: seriesStyle(mains[0]).color }}>
+                  <title>{`Medido neste nó de ${dateTime(seg[0].at)} a ${dateTime(seg[seg.length - 1].at)} (${seg.length} coleta(s))`}</title>
+                </rect>
+              );
+            })}
+          </g>
+        )}
 
         {/* reinícios */}
         {restarts.map((r, i) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { formatMetric, seriesStats, seriesValues, yDomain, type MetricDef, type Restart, type SeriesValue } from "../timeline";
+import { STALE_MS, ageLabel, formatMetric, seriesStats, seriesValues, yDomain, type MetricDef, type Restart, type SeriesValue } from "../timeline";
 import type { TrendPoint } from "../trend";
 
 const SW = 300;
@@ -90,7 +90,8 @@ export function NodeCompareCard({
       const values = seriesValues(mine, main.get);
       const stats = seriesStats(values);
       const last = stats ? mine.find((p) => p.at === stats.last.at) : undefined;
-      return { node: n, values, stats, detail: last && metric.detail ? metric.detail(last) : null };
+      const stale = stats ? to - stats.last.at > STALE_MS : false;
+      return { node: n, values, stats, stale, detail: last && metric.detail ? metric.detail(last) : null };
     })
     .filter((r) => r.stats);
   const [lo, hi] = yDomain(
@@ -98,9 +99,11 @@ export function NodeCompareCard({
     metric.unit,
     (metric.thresholds ?? []).map((t) => t.value),
   );
-  // O maior pico aparece em destaque só quando um nó se diferencia (empate não destaca ninguém).
-  const max = rows.reduce<number | null>((m, r) => (m === null || r.stats!.peak.value > m ? r.stats!.peak.value : m), null);
-  const top = rows.length > 1 && rows.filter((r) => r.stats!.peak.value === max).length === 1 ? max : null;
+  // O maior pico aparece em destaque só quando um nó com leitura atual se diferencia (empate ou
+  // nó desatualizado não destaca ninguém: o pico de ontem não é o problema de agora).
+  const fresh = rows.filter((r) => !r.stale);
+  const max = fresh.reduce<number | null>((m, r) => (m === null || r.stats!.peak.value > m ? r.stats!.peak.value : m), null);
+  const top = fresh.length > 1 && fresh.filter((r) => r.stats!.peak.value === max).length === 1 ? max : null;
 
   return (
     <section className="rounded-xl bg-surface px-4 pb-3 pt-3.5 shadow-sm" aria-label={`${metric.title} por nó`}>
@@ -125,8 +128,12 @@ export function NodeCompareCard({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ node, values, stats, detail }) => (
-              <tr key={node.id} className="border-t border-border/50">
+            {rows.map(({ node, values, stats, stale, detail }) => (
+              <tr
+                key={node.id}
+                className={stale ? "border-t border-border/50 opacity-55" : "border-t border-border/50"}
+                title={stale ? `Última coleta deste nó ${ageLabel(to - stats!.last.at)} (${dateTime(stats!.last.at)}): os valores não são atuais.` : undefined}
+              >
                 <td className="py-1.5 pr-2">
                   <button
                     type="button"
@@ -138,7 +145,10 @@ export function NodeCompareCard({
                     <span className="size-2 shrink-0 rounded-full" style={{ background: node.color }} aria-hidden />
                     <span className="truncate">{node.label}</span>
                   </button>
-                  <p className="pl-4.5 text-[10px] text-muted">{stats!.count} coleta(s)</p>
+                  <p className="pl-4.5 text-[10px] text-muted">
+                    {stats!.count} coleta(s)
+                    {stale && <span className="text-warning"> · desatualizado</span>}
+                  </p>
                 </td>
                 <td className="py-1.5">
                   <Sparkline
@@ -155,10 +165,14 @@ export function NodeCompareCard({
                 </td>
                 <td className="py-1.5 text-right" title={`Coleta de ${dateTime(stats!.last.at)}`}>
                   <p className="font-semibold">{formatMetric(stats!.last.value, metric.unit)}</p>
-                  {detail && <p className="truncate text-[10px] text-muted" title={detail}>{detail.split(" · ")[0]}</p>}
+                  {stale ? (
+                    <p className="text-[10px] font-medium text-warning">{ageLabel(to - stats!.last.at)}</p>
+                  ) : (
+                    detail && <p className="truncate text-[10px] text-muted" title={detail}>{detail.split(" · ")[0]}</p>
+                  )}
                 </td>
                 <td className="py-1.5 text-right" title={`Pico em ${dateTime(stats!.peak.at)}`}>
-                  <span className={stats!.peak.value === top ? "font-semibold text-danger" : ""}>{formatMetric(stats!.peak.value, metric.unit)}</span>
+                  <span className={!stale && stats!.peak.value === top ? "font-semibold text-danger" : ""}>{formatMetric(stats!.peak.value, metric.unit)}</span>
                 </td>
                 <td className="py-1.5 text-right">{formatMetric(stats!.avg, metric.unit)}</td>
               </tr>

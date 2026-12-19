@@ -469,3 +469,15 @@ export function niceScale(lo: number, hi: number, unit: MetricUnit): { lo: numbe
   for (let t = nlo; t <= nhi + step / 2; t += step) ticks.push(Number(t.toPrecision(12)));
   return { lo: nlo, hi: nhi, ticks };
 }
+
+/** Leitura de um nó mais antiga que isto (em relação à última coleta do ambiente) não é "atual". */
+export const STALE_MS = 2 * 3_600_000;
+
+/** "há 25 min", "há 21 h", "há 3 dias". */
+export function ageLabel(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `há ${Math.max(1, min)} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `há ${h} h`;
+  return `há ${Math.round(h / 24)} dias`;
+}

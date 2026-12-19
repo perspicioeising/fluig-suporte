@@ -90,3 +90,11 @@ test("escala com números redondos", () => {
   assert.equal(ms.lo, 0);
   assert.ok(ms.hi >= 10_200 && ms.ticks.length <= 6);
 });
+
+test("idade da leitura de um nó", async () => {
+  const { ageLabel, STALE_MS } = await import("../src/modules/monitoring/timeline");
+  assert.equal(ageLabel(20 * M), "há 20 min");
+  assert.equal(ageLabel(21 * 3600_000), "há 21 h");
+  assert.equal(ageLabel(3 * 86400_000), "há 3 dias");
+  assert.equal(STALE_MS, 2 * 3600_000);
+});
