@@ -5,6 +5,7 @@ import { ArrowUp, CheckCircle2, FileSearch, ListChecks, Minus, RotateCcw, Shield
 import { FloatingChatButton } from "@/components/ui/floating-chat-button";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { SourcesList } from "@/modules/assistant/components/sources-list";
+import { FeedbackButtons } from "@/modules/feedback/components/feedback-buttons";
 import { cn } from "@/lib/utils";
 import { citedLines, linkLogCitations, suggestQuestions } from "../chat/context";
 import type { ChatTurn } from "../chat/use-log-chat";
@@ -318,6 +319,15 @@ export function LogChatPanel({
                       </button>
                     ))}
                   </div>
+                )}
+                {!(chat.running && isLast) && !t.error && t.content && (
+                  <FeedbackButtons
+                    surface="log"
+                    messageKey={t.id}
+                    question={chat.turns.slice(0, i).findLast((x) => x.role === "user")?.content}
+                    answer={t.content}
+                    sources={t.sources}
+                  />
                 )}
                 {!chat.running && t.sources.some((s) => s.cited) && <SourcesList sources={t.sources} />}
               </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUp, BookOpen, Check, CheckCircle2, Code2, Copy, KeyRound, ListTree, MessageSquarePlus, PanelLeft, Search, Sparkles, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteConversation } from "../actions";
+import { FeedbackButtons } from "@/modules/feedback/components/feedback-buttons";
 import { useChatStream } from "../use-chat";
 import type { ChatMessage, ConversationSummary } from "../types";
 import { Markdown } from "./markdown";
@@ -282,7 +283,7 @@ export function AssistantChat({
                 </div>
               </div>
             ) : (
-              messages.map((m) =>
+              messages.map((m, i) =>
                 m.role === "user" ? (
                   <div key={m.id} className="flex justify-end animate-fade-in">
                     <p className="max-w-[85%] rounded-2xl rounded-br-md bg-accent/15 px-4 py-2.5 text-sm break-words whitespace-pre-wrap">{m.content}</p>
@@ -295,8 +296,17 @@ export function AssistantChat({
                     <div className="min-w-0 flex-1 space-y-2">
                       {m.content ? <Markdown text={m.content} sources={m.citations} /> : <ThinkingSteps />}
                       {!m.pending && m.content && (
-                        <div className="flex flex-wrap items-center gap-1">
+                        <div className="flex flex-wrap items-start gap-1">
                           <CopyButton text={m.content} />
+                          <div className="min-w-0 flex-1">
+                            <FeedbackButtons
+                              surface="assistente"
+                              messageKey={m.id}
+                              question={messages.slice(0, i).findLast((x) => x.role === "user")?.content}
+                              answer={m.content}
+                              sources={m.citations}
+                            />
+                          </div>
                         </div>
                       )}
                       {!m.pending && <SourcesList sources={m.citations} />}

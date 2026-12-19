@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Loader2, Send, Sparkles, Square } from "lucide-react";
 import { useChatStream } from "../use-chat";
 import { Markdown } from "./markdown";
+import { FeedbackButtons } from "@/modules/feedback/components/feedback-buttons";
 import { SourcesList } from "./sources-list";
 
 /**
@@ -65,7 +66,7 @@ export function InlineAssistant({
             </div>
           </div>
         ) : (
-          messages.map((m) =>
+          messages.map((m, i) =>
             m.role === "user" ? (
               <div key={m.id} className="flex justify-end">
                 <p className="max-w-[90%] rounded-lg bg-accent/15 px-3 py-2 text-sm whitespace-pre-wrap">{m.content}</p>
@@ -79,6 +80,15 @@ export function InlineAssistant({
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                     Consultando a documentação...
                   </p>
+                )}
+                {!m.pending && m.content && (
+                  <FeedbackButtons
+                    surface="catalogo"
+                    messageKey={m.id}
+                    question={messages.slice(0, i).findLast((x) => x.role === "user")?.content}
+                    answer={m.content}
+                    sources={m.citations}
+                  />
                 )}
                 {!m.pending && <SourcesList sources={m.citations} />}
               </div>

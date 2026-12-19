@@ -28,7 +28,8 @@ export type AuditAction =
   | "member.role"
   | "member.remove"
   | "widget_token.create"
-  | "widget_token.revoke";
+  | "widget_token.revoke"
+  | "feedback.review";
 
 const SECRET_KEY = /pass|senha|secret|token|key|cookie|authorization/i;
 
