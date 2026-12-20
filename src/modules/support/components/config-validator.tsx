@@ -7,6 +7,8 @@ import {
   Database,
   FileCode2,
   FilePlus2,
+  GitCompareArrows,
+  Layers,
   Info,
   ListTree,
   OctagonAlert,
@@ -21,10 +23,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KIND_INFO, maskConfigSecrets, parseConfig, type ParsedConfig } from "../config-parser";
-import { CATEGORY_LABEL, validateConfig, type ConfigCategory, type ConfigIssue } from "../config-validation";
+import { CATEGORY_LABEL, validateConfig, validateConfigSet, type ConfigCategory, type ConfigIssue } from "../config-validation";
 import { PLATFORM_DATASOURCES, describeJdbc, formatBytes, formatMemory, logLevelTone } from "../config-format";
 import type { Severity } from "../known-issues";
 import { SolutionLink, useSolutions } from "./solution-link";
+import { ConfigCompare } from "./config-compare";
 
 const SEVERITY_ORDER: Severity[] = ["alta", "media", "baixa"];
 const SEVERITY = {
@@ -37,7 +40,7 @@ const TONE_TEXT = { danger: "text-danger", warning: "text-warning", accent: "tex
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-type Analyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[] };
+type Analyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string };
 
 /**
  * Validador de configurações do Fluig. Lê o arquivo no navegador (não envia a servidor),
@@ -55,8 +58,10 @@ export function ConfigValidator({
   /** Configs restauradas (sessionStorage) para reexibir ao voltar à tela. */
   initialFiles?: Analyzed[];
 } = {}) {
-  const [files, setFiles] = useState<Analyzed[]>(initialFiles);
+  // Análise restaurada: as regras são reaplicadas, para valerem as da versão atual.
+  const [files, setFiles] = useState<Analyzed[]>(() => initialFiles.map((f) => ({ ...f, issues: validateConfig(f.parsed) })));
   const [selected, setSelected] = useState(0);
+  const [mode, setMode] = useState<"validacao" | "comparar">("validacao");
   const [error, setError] = useState<string | null>(null);
 
   async function handleFiles(list: FileList | null) {
@@ -70,7 +75,7 @@ export function ConfigValidator({
       }
       const text = maskConfigSecrets(await file.text()); // mascara ANTES de guardar/exibir
       const parsed = parseConfig(text, file.name);
-      analyzed.push({ fileName: file.name, parsed, issues: validateConfig(parsed) });
+      analyzed.push({ fileName: file.name, parsed, issues: validateConfig(parsed), text });
     }
     if (analyzed.length === 0) return;
     setSelected(files.length); // abre o primeiro arquivo recém-enviado
@@ -88,7 +93,8 @@ export function ConfigValidator({
   }
 
   const current = files[Math.min(selected, files.length - 1)];
-  const all = files.flatMap((f) => f.issues);
+  const setIssues = validateConfigSet(files);
+  const all = [...files.flatMap((f) => f.issues), ...setIssues];
   const count = (s: Severity) => all.filter((i) => i.severity === s).length;
 
   return (
@@ -121,6 +127,34 @@ export function ConfigValidator({
       )}
 
       {files.length > 0 && (
+        <div role="tablist" aria-label="Modo" className="flex gap-1 border-b border-border">
+          {(
+            [
+              ["validacao", "Validação", ShieldCheck],
+              ["comparar", "Comparar dois arquivos", GitCompareArrows],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              onClick={() => setMode(id)}
+              className={cn(
+                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors",
+                mode === id ? "border-accent font-medium text-foreground" : "border-transparent text-muted hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {files.length > 0 && mode === "comparar" && <ConfigCompare files={files} />}
+
+      {files.length > 0 && mode === "validacao" && (
         <>
           <div className="grid gap-3 @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
             <Kpi label="Arquivos" value={files.length} icon={FileCode2} tone="accent" hint={kindsSummary(files)} />
@@ -128,6 +162,8 @@ export function ConfigValidator({
             <Kpi label="Atenção" value={count("media")} icon={TriangleAlert} tone="warning" hint="Podem causar lentidão ou falha sob carga" />
             <Kpi label="Informativos" value={count("baixa")} icon={Info} tone="muted" hint="Boas práticas para avaliar" />
           </div>
+
+          {setIssues.length > 0 && <FindingsCard issues={setIssues} title="Entre os arquivos enviados" icon={Layers} />}
 
           {files.length > 1 && (
             <div role="tablist" aria-label="Arquivos analisados" className="flex flex-wrap gap-2">
@@ -428,7 +464,17 @@ function summaryTiles(parsed: ParsedConfig): TileData[] {
   return out;
 }
 
-function FindingsCard({ issues, solutions }: { issues: ConfigIssue[]; solutions: ReturnType<typeof useSolutions> }) {
+function FindingsCard({
+  issues,
+  solutions,
+  title = "Conformidade com a documentação",
+  icon = ShieldCheck,
+}: {
+  issues: ConfigIssue[];
+  solutions?: ReturnType<typeof useSolutions>;
+  title?: string;
+  icon?: LucideIcon;
+}) {
   const groups = CATEGORY_ORDER.map((c) => ({
     category: c,
     items: issues
@@ -437,7 +483,7 @@ function FindingsCard({ issues, solutions }: { issues: ConfigIssue[]; solutions:
   })).filter((g) => g.items.length > 0);
 
   return (
-    <Card title="Conformidade com a documentação" icon={ShieldCheck} aside={issues.length > 0 ? <SeverityCounts issues={issues} /> : null}>
+    <Card title={title} icon={icon} aside={issues.length > 0 ? <SeverityCounts issues={issues} /> : null}>
       {issues.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2.5 text-sm text-success">
           <CircleCheck className="size-4 shrink-0" aria-hidden />
@@ -452,7 +498,7 @@ function FindingsCard({ issues, solutions }: { issues: ConfigIssue[]; solutions:
               </p>
               <ul className="space-y-2">
                 {g.items.map((i) => (
-                  <IssueItem key={i.id} issue={i} solution={solutions.get(i.id)} />
+                  <IssueItem key={i.id} issue={i} solution={solutions?.get(i.id)} />
                 ))}
               </ul>
             </div>

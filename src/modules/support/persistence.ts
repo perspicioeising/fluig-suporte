@@ -18,7 +18,8 @@ import { removeStoredLogs } from "./log-file-store";
  * - O sessionStorage guarda só os padrões de erro mais frequentes, lidos de forma síncrona pela
  *   busca Ctrl+K.
  */
-export type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[] };
+/** `text`: conteúdo já mascarado, para a comparação linha a linha (análises antigas não têm). */
+export type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string };
 
 export type StoredAnalysis = {
   logResult: AnalysisResult | null;

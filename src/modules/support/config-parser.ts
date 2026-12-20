@@ -30,6 +30,11 @@ export type Datasource = {
   jta: boolean;
   /** Variáveis de ambiente que podem sobrescrever os valores acima (ex.: env.FLUIG_DATABASE_URL). */
   envVars?: string[];
+  /** Há <password> no arquivo (senha não encriptada via security-domain). */
+  hasPassword?: boolean;
+  securityDomain?: string | null;
+  /** Há validação de conexão (valid-connection-checker ou check-valid-connection-sql). */
+  hasValidation?: boolean;
 };
 
 export type LoggerConfig = { category: string; level: string };
@@ -67,6 +72,10 @@ export type ConfigFacts = {
   /** Tempo de transação em segundos (coordinator-environment default-timeout). */
   transactionTimeout: number | null;
   wsdlHost: string | null;
+  /** <wsdl-uri-scheme> (https quando os WSDLs devem sair com https). */
+  wsdlUriScheme?: string | null;
+  /** Valor do header Access-Control-Allow-Origin configurado (CORS), quando houver. */
+  corsAllowOrigin?: string | null;
   systemProperties: { name: string; value: string }[];
   logHandlers: LogHandler[];
   /** Quantos valores vêm de `${...:padrão}` (o valor real pode vir de variável de ambiente). */
@@ -205,6 +214,14 @@ function parseFacts(tree: unknown, xml: string): ConfigFacts {
     })),
     transactionTimeout: num(attr(findAll(tree, "coordinator-environment")[0], "default-timeout")),
     wsdlHost: wsdl !== undefined ? resolveExpression(String(wsdl)).value : null,
+    wsdlUriScheme: (() => {
+      const v = findAll(tree, "subsystem").map((s) => s["wsdl-uri-scheme"]).find((x) => x !== undefined && typeof x !== "object");
+      return v !== undefined ? resolveExpression(String(v)).value : null;
+    })(),
+    corsAllowOrigin: attr(
+      findAll(tree, "response-header").find((h) => String(h["@_header-name"] ?? "").toLowerCase() === "access-control-allow-origin"),
+      "header-value",
+    ),
     systemProperties: findAll(tree, "system-properties")
       .flatMap((sp) => asArray(sp["property"]) as Record<string, unknown>[])
       .filter((p) => p && typeof p === "object")
@@ -286,6 +303,9 @@ function parseDatasources(tree: unknown, warnings: string[]): Datasource[] {
       enabled: String(ds["@_enabled"] ?? "true") !== "false",
       jta: String(ds["@_jta"] ?? "false") === "true",
       envVars: [...new Set(envVars)],
+      hasPassword: security ? security["password"] !== undefined : false,
+      securityDomain: security?.["security-domain"] != null ? String(security["security-domain"]) : null,
+      hasValidation: findAll(ds, "validation").some((v) => v["valid-connection-checker"] !== undefined || v["check-valid-connection-sql"] !== undefined),
     });
   }
   if (nodes.length === 0) warnings.push("Nenhum datasource encontrado no arquivo.");
