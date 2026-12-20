@@ -26,11 +26,11 @@ declare
 begin
   for r in
     select * from (values
-      ('saved_requests',  'collection_id',   'collections',        'on delete cascade',                     'saved_requests_collection_ws_fkey'),
-      ('saved_requests',  'environment_id',  'fluig_environments', 'on delete set null (environment_id)',   'saved_requests_env_ws_fkey'),
-      ('request_history', 'environment_id',  'fluig_environments', 'on delete set null (environment_id)',   'request_history_env_ws_fkey'),
-      ('soap_operations', 'wsdl_id',         'soap_wsdls',         'on delete cascade',                     'soap_operations_wsdl_ws_fkey'),
-      ('ai_messages',     'conversation_id', 'ai_conversations',   'on delete cascade',                     'ai_messages_conversation_ws_fkey')
+      ('saved_requests',  'collection_id',   'collections',        'on delete cascade on update cascade deferrable initially immediate', 'saved_requests_collection_ws_fkey'),
+      ('saved_requests',  'environment_id',  'fluig_environments', 'on delete set null (environment_id) on update cascade', 'saved_requests_env_ws_fkey'),
+      ('request_history', 'environment_id',  'fluig_environments', 'on delete set null (environment_id) on update cascade', 'request_history_env_ws_fkey'),
+      ('soap_operations', 'wsdl_id',         'soap_wsdls',         'on delete cascade on update cascade', 'soap_operations_wsdl_ws_fkey'),
+      ('ai_messages',     'conversation_id', 'ai_conversations',   'on delete cascade on update cascade', 'ai_messages_conversation_ws_fkey')
     ) as t(child, col, parent, on_delete, fk_name)
   loop
     -- Remove a FK composta atual (qualquer nome) do filho para o pai nas colunas (col, workspace_id).
@@ -48,7 +48,7 @@ begin
       execute format('alter table public.%I drop constraint %I', r.child, c);
     end loop;
     execute format(
-      'alter table public.%I add constraint %I foreign key (%I, workspace_id) references public.%I (id, workspace_id) %s on update cascade',
+      'alter table public.%I add constraint %I foreign key (%I, workspace_id) references public.%I (id, workspace_id) %s',
       r.child, r.fk_name, r.col, r.parent, r.on_delete
     );
   end loop;
@@ -129,24 +129,18 @@ begin
   update public.request_history set environment_id = null
     where workspace_id = p_from and user_id = p_user and environment_id is not null and not (environment_id = any (v_envs));
 
-  -- Requisições salvas das coleções da pessoa ligadas aos ambientes dela: guarda o vínculo, solta
-  -- durante a troca (coleção e ambiente mudam em comandos separados) e devolve no fim.
-  create temporary table if not exists pg_temp.tm_saved_env (id uuid primary key, environment_id uuid) on commit drop;
-  delete from pg_temp.tm_saved_env;
-  insert into pg_temp.tm_saved_env (id, environment_id)
-    select id, environment_id from public.saved_requests
-    where workspace_id = p_from and collection_id = any (v_cols) and environment_id = any (v_envs);
-  update public.saved_requests s set environment_id = null from pg_temp.tm_saved_env t where s.id = t.id;
+  -- Ambiente e coleção mudam em comandos separados: as requisições salvas das coleções da pessoa
+  -- ligadas aos ambientes dela vão com o ambiente e a checagem da coleção fica para o fim.
+  set constraints public.saved_requests_collection_ws_fkey deferred;
 
   -- Ambientes (coletas, avisos e o histórico da pessoa neles vão pela FK em cascata).
   update public.widget_tokens set workspace_id = p_to where environment_id = any (v_envs);
   update public.fluig_environments set workspace_id = p_to where id = any (v_envs);
   get diagnostics n = row_count; v_count := v_count || jsonb_build_object('ambientes', n);
 
-  -- Coleções (requisições salvas em cascata) e o vínculo devolvido.
+  -- Coleções (requisições salvas em cascata).
   update public.collections set workspace_id = p_to where id = any (v_cols);
   get diagnostics n = row_count; v_count := v_count || jsonb_build_object('colecoes', n);
-  update public.saved_requests s set environment_id = t.environment_id from pg_temp.tm_saved_env t where s.id = t.id;
 
   update public.soap_wsdls set workspace_id = p_to where workspace_id = p_from and created_by = p_user;
   get diagnostics n = row_count; v_count := v_count || jsonb_build_object('wsdls', n);

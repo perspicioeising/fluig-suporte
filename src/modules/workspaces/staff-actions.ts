@@ -98,7 +98,9 @@ export async function transferMember(_s: StaffState, formData: FormData): Promis
     if (/única owner/i.test(error.message)) return { message: "A pessoa é a única owner da origem, que tem outros membros. Promova outro owner antes de mover." };
     if (/mesmo nome/i.test(error.message)) return { message: "O destino já tem um ambiente com o mesmo nome de um ambiente da pessoa. Renomeie antes de mover." };
     if (/não está no workspace de origem/i.test(error.message)) return { message: "A pessoa não está no workspace de origem." };
-    return { message: "Não foi possível mover a pessoa. Nada foi alterado." };
+    // Só a equipe chega aqui: mostrar o motivo do banco ajuda a resolver (não há segredo nele).
+    console.error("[staff] transfer_member falhou", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+    return { message: `Não foi possível mover a pessoa. Nada foi alterado. Motivo: ${error.message}${error.code ? ` (${error.code})` : ""}` };
   }
   const counts = (data ?? {}) as Record<string, number>;
   const detail = { member: userId, from: from ?? null, to, role, mode, with_environments: withEnvironments, moved: counts };
@@ -125,7 +127,8 @@ export async function moveEnvironment(_s: StaffState, formData: FormData): Promi
   if (error) {
     if (isMissingSchema(error) || error.code === "PGRST202") return MIGRATION;
     if (/mesmo nome|nome no workspace/i.test(error.message)) return { message: "Já existe um ambiente com esse nome no destino. Renomeie antes de mover." };
-    return { message: "Não foi possível mover o ambiente." };
+    console.error("[staff] move_environment falhou", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+    return { message: `Não foi possível mover o ambiente. Motivo: ${error.message}${error.code ? ` (${error.code})` : ""}` };
   }
   const detail = { name: env.name, from: env.workspace_id, to: parsed.data.to };
   await audit({ workspaceId: env.workspace_id as string, userId: who.uid, environmentId: env.id as string, action: "environment.move", detail });
