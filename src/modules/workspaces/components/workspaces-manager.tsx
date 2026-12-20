@@ -554,7 +554,7 @@ export function WorkspacesManager({
                         className="size-4 accent-[var(--color-accent)]"
                       />
                     )}
-                    Quem tem acesso
+                    Selecionar todos
                   </h3>
                   {roleCounts.length > 0 && (
                     <p className="text-xs text-muted">{roleCounts.map(([r, n]) => `${n} ${n === 1 ? ROLE_LABEL[r].toLowerCase() : ROLE_PLURAL[r]}`).join(" · ")}</p>
