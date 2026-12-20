@@ -78,6 +78,12 @@ export type ConfigFacts = {
   corsAllowOrigin?: string | null;
   systemProperties: { name: string; value: string }[];
   logHandlers: LogHandler[];
+  /** standalone.conf(.bat): variáveis FLUIG_*, JAVA_HOME e JBOSS_HOME já resolvidas. */
+  confVariables?: Record<string, string>;
+  /** standalone.conf: "sh" (Linux) ou "bat" (Windows), pela sintaxe. */
+  confFormat?: "sh" | "bat";
+  /** host.xml: variáveis de ambiente que podem trocar a memória (ex.: env.FLUIG_SERVER_MEMORY_MAX). */
+  heapVars?: { initial: string[]; max: string[] };
   /** Quantos valores vêm de `${...:padrão}` (o valor real pode vir de variável de ambiente). */
   envExpressions: number;
 };
@@ -191,7 +197,12 @@ function parseFacts(tree: unknown, xml: string): ConfigFacts {
     }
   }
 
+  const exprVars = (name: string) => {
+    const v = heap?.[`@_${name}`];
+    return v === undefined || v === null ? [] : resolveExpression(String(v)).vars;
+  };
   return {
+    heapVars: { initial: exprVars("size"), max: exprVars("max-size") },
     heapInitial: attr(heap, "size"),
     heapMax: attr(heap, "max-size"),
     maxMetaspace,
@@ -322,24 +333,58 @@ function parseLoggers(tree: unknown): { loggers: LoggerConfig[]; rootLevel: stri
   return { loggers: loggers.filter((l) => l.category && l.level), rootLevel: rootLevel || null };
 }
 
-/** standalone.conf: shell script — extrai por regex (não é XML). */
+/**
+ * standalone.conf (Linux, shell) e standalone.conf.bat (Windows, batch): não são XML. Lê as
+ * atribuições em ordem, ignora comentários (#, rem, ::), respeita os padrões condicionais
+ * (`if "x%VAR%" == "x" ( set "VAR=4G" )` / `if [ "x$VAR" = "x" ]; then VAR=4G`), junta os
+ * pedaços do JAVA_OPTS e expande %VAR%, $VAR e ${VAR}.
+ */
 function parseConf(text: string): ParsedConfig {
-  const pick = (re: RegExp) => re.exec(text)?.[1]?.trim() ?? null;
-  // Linhas comentadas (#) não valem: o .conf padrão traz exemplos comentados.
-  const active = text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-  const javaOpts = active.match(/JAVA_OPTS="([^"]*)"/g)?.join(" ") ?? "";
-  const options = javaOpts
-    .replace(/JAVA_OPTS="|"/g, " ")
-    .split(/\s+/)
-    .filter((o) => o.startsWith("-"))
-    .map(maskOption);
-  const xms = /-Xms([^\s"]+)/.exec(javaOpts)?.[1] ?? null;
-  const xmx = /-Xmx([^\s"]+)/.exec(javaOpts)?.[1] ?? null;
+  const vars = new Map<string, string>();
+  const optParts: string[] = [];
+  // Variável cujo bloco "if vazio" está aberto: dentro dele, a atribuição só vale se ainda não houver valor.
+  let fallbackVar: string | null = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || /^(#|rem\b|::|@?echo\b)/i.test(line)) continue;
+    const cond = /^if\s+(?:\[\s*)?"x[%$]\{?(\w+)\}?%?"\s*==?\s*"x"/i.exec(line);
+    if (cond) {
+      fallbackVar = cond[1];
+      continue;
+    }
+    if (/^(\)|fi\b)/i.test(line)) {
+      fallbackVar = null;
+      continue;
+    }
+    if (/^if\b|^goto\b|^:/i.test(line)) continue;
+    const m = /^(?:set\s+|export\s+)?"?([A-Za-z_]\w*)=(.*)$/i.exec(line);
+    if (!m) continue;
+    const name = m[1];
+    const value = m[2].trim().replace(/^"|"$/g, "").replace(/"\s*$/, "");
+    if (name.toUpperCase() === "JAVA_OPTS") {
+      optParts.push(value);
+      continue;
+    }
+    if (fallbackVar === name && vars.has(name)) continue;
+    vars.set(name, value);
+  }
+  const expand = (s: string) =>
+    s.replace(/%(\w+)%|\$\{(\w+)\}|\$(\w+)/g, (all, a, b, c) => {
+      const n = (a ?? b ?? c) as string;
+      if (n.toUpperCase() === "JAVA_OPTS") return "";
+      return vars.get(n) ?? all;
+    });
+  const javaOpts = optParts.map(expand).join(" ");
+  const options = [...new Set(javaOpts.split(/\s+/).filter((o) => o.startsWith("-")).map(maskOption))];
+  const flag = (re: RegExp) => re.exec(javaOpts)?.[1] ?? null;
+  const xms = flag(/-Xms(\S+)/);
+  const xmx = flag(/-Xmx(\S+)/);
+  const maxMetaspace = flag(/-XX:MaxMetaspaceSize=(\S+)/);
   const facts: ConfigFacts = {
     heapInitial: xms,
     heapMax: xmx,
-    maxMetaspace: /-XX:MaxMetaspaceSize=([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
-    jvmOptions: [...new Set(options)],
+    maxMetaspace,
+    jvmOptions: options,
     serverName: null,
     httpListeners: [],
     httpsListeners: [],
@@ -349,6 +394,8 @@ function parseConf(text: string): ParsedConfig {
     systemProperties: [],
     logHandlers: [],
     envExpressions: 0,
+    confFormat: /^\s*(set\s|rem\b|::|@?echo\s+off)/im.test(text) || /%\w+%/.test(text) ? "bat" : "sh",
+    confVariables: Object.fromEntries([...vars].filter(([k]) => /^FLUIG_|^JAVA_HOME$|^JBOSS_HOME$/.test(k))),
   };
   return {
     facts,
@@ -358,17 +405,16 @@ function parseConf(text: string): ParsedConfig {
     loggers: [],
     rootLoggerLevel: null,
     jvm: {
-      memoryMin: pick(/FLUIG_SERVER_MEMORY_MIN="?([^"\n]+)"?/),
-      memoryMax: pick(/FLUIG_SERVER_MEMORY_MAX="?([^"\n]+)"?/),
-      // [^\s"] para não capturar a aspa de fechamento do JAVA_OPTS quando a flag é o último token.
-      xms: /-Xms([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
-      xmx: /-Xmx([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
-      metaspace: /-XX:MetaspaceSize=([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
-      maxMetaspace: /-XX:MaxMetaspaceSize=([^\s"]+)/.exec(javaOpts)?.[1] ?? null,
-      javaHome: pick(/JAVA_HOME="?([^"\n]+)"?/),
-      jbossHome: pick(/JBOSS_HOME="?([^"\n]+)"?/),
+      memoryMin: vars.get("FLUIG_SERVER_MEMORY_MIN") ?? null,
+      memoryMax: vars.get("FLUIG_SERVER_MEMORY_MAX") ?? null,
+      xms,
+      xmx,
+      metaspace: flag(/-XX:MetaspaceSize=(\S+)/),
+      maxMetaspace,
+      javaHome: vars.get("JAVA_HOME") ?? null,
+      jbossHome: vars.get("JBOSS_HOME") ?? null,
     },
-    warnings: [],
+    warnings: optParts.length === 0 ? ["Nenhum JAVA_OPTS ativo encontrado (todas as linhas estão comentadas?)."] : [],
   };
 }
 
@@ -376,7 +422,7 @@ function parseConf(text: string): ParsedConfig {
 export function parseConfig(content: string, fileName = ""): ParsedConfig {
   const text = content.trim();
   const looksXml = text.startsWith("<") || /\.(xml)$/i.test(fileName);
-  if (!looksXml || /\.conf$/i.test(fileName)) {
+  if (!looksXml || /\.conf(\.bat)?$/i.test(fileName)) {
     if (/JAVA_OPTS|JBOSS_HOME|FLUIG_SERVER_MEMORY/.test(text)) return parseConf(text);
   }
 

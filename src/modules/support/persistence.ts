@@ -19,7 +19,7 @@ import { removeStoredLogs } from "./log-file-store";
  *   busca Ctrl+K.
  */
 /** `text`: conteúdo já mascarado, para a comparação linha a linha (análises antigas não têm). */
-export type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string };
+export type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string; label?: string };
 
 export type StoredAnalysis = {
   logResult: AnalysisResult | null;

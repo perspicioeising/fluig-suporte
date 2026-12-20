@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, Columns2, FileDiff, Rows3 } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Columns2, FileDiff, Rows3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KIND_INFO, type ParsedConfig } from "../config-parser";
-import { compareConfigs, diffLines, diffSummary, type DiffRow } from "../config-diff";
+import { compareConfigs, diffLines, diffSummary, type DiffRow, type LineOp } from "../config-diff";
 
-type FileItem = { fileName: string; parsed: ParsedConfig; text?: string };
+type FileItem = { fileName: string; parsed: ParsedConfig; text?: string; label?: string; displayName?: string };
 
 /** Primeiro par do mesmo tipo (ex.: dois domain.xml); senão, os dois primeiros. */
 function defaultPair(files: FileItem[]): [number, number] {
@@ -48,9 +48,14 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
       </div>
     );
   }
-  const nameA = labels[0].trim() || "A";
-  const nameB = labels[1].trim() || "B";
-  const option = (f: FileItem, i: number) => `${i + 1}. ${f.fileName} (${KIND_INFO[f.parsed.kind].label})`;
+  // Nome do lado: o digitado aqui, senão a identificação do arquivo, senão A/B.
+  const nameA = labels[0].trim() || a?.label?.trim() || "A";
+  const nameB = labels[1].trim() || b?.label?.trim() || "B";
+  const option = (f: FileItem, i: number) => {
+    const name = f.displayName ?? f.fileName;
+    const kind = KIND_INFO[f.parsed.kind].label;
+    return `${i + 1}. ${name}${name === kind ? "" : ` (${kind})`}`;
+  };
 
   return (
     <div className="space-y-4">
@@ -68,7 +73,7 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
                   onChange={(e) => setLabels((l) => (side === 0 ? [e.target.value, l[1]] : [l[0], e.target.value]))}
                   maxLength={40}
                   aria-label={`Nome do lado ${side === 0 ? "A" : "B"}`}
-                  placeholder={side === 0 ? "Ex.: Produção" : "Ex.: Homologação"}
+                  placeholder={(side === 0 ? a : b)?.label?.trim() || (side === 0 ? "Ex.: Produção" : "Ex.: Homologação")}
                   className="h-7 min-w-0 flex-1 rounded-md bg-surface-2/60 px-2 text-xs font-medium focus:ring-2 focus:ring-accent focus:outline-none"
                 />
               </div>
@@ -222,6 +227,22 @@ function CompareRow({ r }: { r: DiffRow }) {
   );
 }
 
+/** Linha sem IPs e números: duas linhas iguais assim só mudam endereço ou identificador. */
+const onlyNumbers = (t: string) =>
+  t
+    .replace(/\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}(?:%[\w.]+)?/gi, "#") // IPv6 (ex.: fe80:0:0:0:250:56ff:fe85:44ff%ens192)
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "#")
+    .replace(/\d+/g, "#");
+
+/** Trecho cujas mudanças, pareadas (removida × adicionada), só diferem em IPs/números. */
+function isNumericOnly(lines: LineOp[]): boolean {
+  const removed = lines.filter((l) => l.kind === "removida");
+  const added = lines.filter((l) => l.kind === "adicionada");
+  return removed.length > 0 && removed.length === added.length && removed.every((r, i) => onlyNumbers(r.text) === onlyNumbers(added[i].text));
+}
+
+const HUNKS_PAGE = 15;
+
 function TextDiff({
   hunks,
   nameA,
@@ -233,6 +254,9 @@ function TextDiff({
   nameB: string;
   missingText: boolean;
 }) {
+  const [hideNumeric, setHideNumeric] = useState(true);
+  const [limit, setLimit] = useState(HUNKS_PAGE);
+  const [openAll, setOpenAll] = useState<{ open: boolean; nonce: number }>({ open: true, nonce: 0 });
   if (missingText) {
     return <p className="rounded-xl bg-surface p-4 text-sm text-muted shadow-sm">Esta análise foi salva antes da comparação por texto. Envie os arquivos de novo para ver a diferença linha a linha.</p>;
   }
@@ -242,38 +266,79 @@ function TextDiff({
   if (!hunks || hunks.length === 0) {
     return <p className="rounded-xl bg-success/10 p-4 text-sm text-success">Os textos são iguais (desconsiderando linhas em branco e espaços nas pontas).</p>;
   }
-  const removed = hunks.flatMap((h) => h.lines).filter((l) => l.kind === "removida").length;
-  const added = hunks.flatMap((h) => h.lines).filter((l) => l.kind === "adicionada").length;
+  const numeric = hunks.filter((h) => isNumericOnly(h.lines)).length;
+  const visible = hideNumeric ? hunks.filter((h) => !isNumericOnly(h.lines)) : hunks;
+  const lines = visible.flatMap((h) => h.lines);
+  const removed = lines.filter((l) => l.kind === "removida").length;
+  const added = lines.filter((l) => l.kind === "adicionada").length;
   return (
     <section className="rounded-xl bg-surface p-4 shadow-sm">
-      <h3 className="mb-2 flex flex-wrap items-center gap-3 text-sm font-semibold">
-        <FileDiff className="size-4 text-accent" aria-hidden />
-        {hunks.length} {hunks.length === 1 ? "trecho diferente" : "trechos diferentes"}
-        <span className="text-xs font-normal text-danger">− {removed} só em {nameA}</span>
-        <span className="text-xs font-normal text-success">+ {added} só em {nameB}</span>
-      </h3>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+          <FileDiff className="size-4 text-accent" aria-hidden />
+          {visible.length} {visible.length === 1 ? "trecho diferente" : "trechos diferentes"}
+          <span className="text-xs font-normal text-danger">− {removed} só em {nameA}</span>
+          <span className="text-xs font-normal text-success">+ {added} só em {nameB}</span>
+        </h3>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+          {numeric > 0 && (
+            <label className="inline-flex items-center gap-1.5">
+              <input type="checkbox" checked={hideNumeric} onChange={(e) => setHideNumeric(e.target.checked)} className="accent-[var(--accent)]" />
+              Ocultar {numeric} {numeric === 1 ? "trecho" : "trechos"} que só mudam IP ou números
+            </label>
+          )}
+          <button type="button" onClick={() => setOpenAll((o) => ({ open: !o.open, nonce: o.nonce + 1 }))} className="font-medium text-accent hover:underline">
+            {openAll.open ? "Recolher todos" : "Expandir todos"}
+          </button>
+        </div>
+      </div>
       <p className="mb-3 text-xs text-muted">Linhas em branco e espaços nas pontas são ignorados. Os números são as linhas originais de cada arquivo.</p>
-      <div className="space-y-3">
-        {hunks.map((h, i) => (
-          <div key={i} className="overflow-x-auto rounded-lg border border-border font-mono text-[11px] leading-5">
-            {h.lines.map((l, k) => (
-              <div
-                key={k}
-                className={cn(
-                  "grid grid-cols-[3rem_3rem_1rem_1fr]",
-                  l.kind === "removida" && "bg-danger/10 text-danger",
-                  l.kind === "adicionada" && "bg-success/10 text-success",
-                )}
-              >
-                <span className="pr-2 text-right text-muted select-none">{l.a ?? ""}</span>
-                <span className="pr-2 text-right text-muted select-none">{l.b ?? ""}</span>
-                <span className="select-none">{l.kind === "removida" ? "−" : l.kind === "adicionada" ? "+" : ""}</span>
-                <span className="pr-3 whitespace-pre">{l.text}</span>
-              </div>
-            ))}
+      {visible.length === 0 && <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">Só há diferenças de IP ou números entre os arquivos.</p>}
+      <div className="space-y-2">
+        {visible.slice(0, limit).map((h, i) => (
+          <Hunk key={`${openAll.nonce}-${i}`} lines={h.lines} defaultOpen={openAll.open} />
+        ))}
+      </div>
+      {visible.length > limit && (
+        <button type="button" onClick={() => setLimit((l) => l + HUNKS_PAGE)} className="mt-3 h-8 w-full rounded-lg text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground">
+          Mostrar mais {Math.min(HUNKS_PAGE, visible.length - limit)} de {visible.length - limit} trechos restantes
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Hunk({ lines, defaultOpen }: { lines: LineOp[]; defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const aLines = lines.map((l) => l.a).filter((n): n is number => n !== null);
+  const bLines = lines.map((l) => l.b).filter((n): n is number => n !== null);
+  const range = (ns: number[]) => (ns.length ? `${ns[0]}–${ns[ns.length - 1]}` : "—");
+  const removed = lines.filter((l) => l.kind === "removida").length;
+  const added = lines.filter((l) => l.kind === "adicionada").length;
+  // Primeira linha alterada: dá uma ideia do assunto do trecho com ele recolhido.
+  const first = lines.find((l) => l.kind !== "igual")?.text ?? "";
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="overflow-hidden rounded-lg border border-border">
+      <summary className="flex cursor-pointer list-none items-center gap-3 bg-surface-2/50 px-3 py-1.5 text-[11px] [&::-webkit-details-marker]:hidden">
+        <ChevronRight className={cn("size-3.5 shrink-0 text-muted transition-transform", open && "rotate-90")} aria-hidden />
+        <span className="shrink-0 font-medium tabular-nums">linhas {range(aLines)} × {range(bLines)}</span>
+        <span className="shrink-0 text-danger tabular-nums">−{removed}</span>
+        <span className="shrink-0 text-success tabular-nums">+{added}</span>
+        {!open && <span className="min-w-0 truncate font-mono text-muted">{first}</span>}
+      </summary>
+      <div className="overflow-x-auto font-mono text-[11px] leading-5">
+        {lines.map((l, k) => (
+          <div
+            key={k}
+            className={cn("grid grid-cols-[3rem_3rem_1rem_1fr]", l.kind === "removida" && "bg-danger/10 text-danger", l.kind === "adicionada" && "bg-success/10 text-success")}
+          >
+            <span className="pr-2 text-right text-muted select-none">{l.a ?? ""}</span>
+            <span className="pr-2 text-right text-muted select-none">{l.b ?? ""}</span>
+            <span className="select-none">{l.kind === "removida" ? "−" : l.kind === "adicionada" ? "+" : ""}</span>
+            <span className="pr-3 whitespace-pre">{l.text}</span>
           </div>
         ))}
       </div>
-    </section>
+    </details>
   );
 }

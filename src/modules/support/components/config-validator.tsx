@@ -16,6 +16,7 @@ import {
   Settings2,
   ShieldCheck,
   Trash2,
+  X,
   TriangleAlert,
   Upload,
   Variable,
@@ -24,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { KIND_INFO, maskConfigSecrets, parseConfig, type ParsedConfig } from "../config-parser";
 import { CATEGORY_LABEL, validateConfig, validateConfigSet, type ConfigCategory, type ConfigIssue } from "../config-validation";
-import { PLATFORM_DATASOURCES, describeJdbc, formatBytes, formatMemory, logLevelTone } from "../config-format";
+import { PLATFORM_DATASOURCES, describeJdbc, displayNames, formatBytes, formatMemory, logLevelTone } from "../config-format";
 import type { Severity } from "../known-issues";
 import { SolutionLink, useSolutions } from "./solution-link";
 import { ConfigCompare } from "./config-compare";
@@ -40,7 +41,8 @@ const TONE_TEXT = { danger: "text-danger", warning: "text-warning", accent: "tex
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-type Analyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string };
+type Analyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[]; text?: string; label?: string };
+
 
 /**
  * Validador de configurações do Fluig. Lê o arquivo no navegador (não envia a servidor),
@@ -86,13 +88,27 @@ export function ConfigValidator({
     });
   }
 
+  function update(next: Analyzed[]) {
+    setFiles(next);
+    onResults?.(next);
+  }
+  function remove(index: number) {
+    update(files.filter((_, i) => i !== index));
+    setSelected((s) => (s >= index ? Math.max(0, s - 1) : s));
+  }
+  function rename(index: number, label: string) {
+    update(files.map((f, i) => (i === index ? { ...f, label: label.slice(0, 40) } : f)));
+  }
+
   function clear() {
     setFiles([]);
     setSelected(0);
     onResults?.([]);
   }
 
-  const current = files[Math.min(selected, files.length - 1)];
+  const currentIndex = Math.min(selected, files.length - 1);
+  const current = files[currentIndex];
+  const names = displayNames(files);
   const setIssues = validateConfigSet(files);
   const all = [...files.flatMap((f) => f.issues), ...setIssues];
   const count = (s: Severity) => all.filter((i) => i.severity === s).length;
@@ -152,7 +168,7 @@ export function ConfigValidator({
         </div>
       )}
 
-      {files.length > 0 && mode === "comparar" && <ConfigCompare files={files} />}
+      {files.length > 0 && mode === "comparar" && <ConfigCompare files={files.map((f, i) => ({ ...f, displayName: names[i] }))} />}
 
       {files.length > 0 && mode === "validacao" && (
         <>
@@ -171,29 +187,45 @@ export function ConfigValidator({
                 const worst = worstSeverity(f.issues);
                 const active = f === current;
                 return (
-                  <button
+                  <div
                     key={`${f.fileName}-${i}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelected(i)}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors",
+                      "inline-flex items-center rounded-lg border text-xs transition-colors",
                       active ? "border-accent/60 bg-accent/10 font-medium text-foreground" : "border-border bg-surface text-muted hover:text-foreground",
                     )}
                   >
-                    <span className="font-mono">{f.fileName}</span>
-                    {KIND_INFO[f.parsed.kind].label !== f.fileName && <span className="text-muted">{KIND_INFO[f.parsed.kind].label}</span>}
-                    {f.issues.length > 0 && (
-                      <span className={cn("rounded-full border px-1.5 text-[10px] tabular-nums", worst ? SEVERITY[worst].chip : "")}>{f.issues.length}</span>
-                    )}
-                  </button>
+                    <button type="button" role="tab" aria-selected={active} onClick={() => setSelected(i)} className="inline-flex items-center gap-2 py-1.5 pr-1.5 pl-3">
+                      <span className={cn(!f.label && "font-mono")}>{names[i]}</span>
+                      {(f.label || KIND_INFO[f.parsed.kind].label !== f.fileName) && (
+                        <span className="font-mono text-[10px] text-muted">{f.label ? f.fileName : KIND_INFO[f.parsed.kind].label}</span>
+                      )}
+                      {f.issues.length > 0 && (
+                        <span className={cn("rounded-full border px-1.5 text-[10px] tabular-nums", worst ? SEVERITY[worst].chip : "")}>{f.issues.length}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remove(i)}
+                      aria-label={`Remover ${names[i]}`}
+                      title="Remover este arquivo"
+                      className="mr-1 rounded p-0.5 text-muted transition-colors hover:bg-surface-2 hover:text-danger"
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </div>
                 );
               })}
             </div>
           )}
 
-          {current && <FileView key={`${current.fileName}-${files.indexOf(current)}`} analyzed={current} />}
+          {current && (
+            <FileView
+              key={`${current.fileName}-${currentIndex}`}
+              analyzed={current}
+              onRename={(label) => rename(currentIndex, label)}
+              onRemove={files.length === 1 ? undefined : () => remove(currentIndex)}
+            />
+          )}
         </>
       )}
     </div>
@@ -326,7 +358,7 @@ function Tile({ label, value, sub, title, tone }: { label: string; value: string
   );
 }
 
-function FileView({ analyzed }: { analyzed: Analyzed }) {
+function FileView({ analyzed, onRename, onRemove }: { analyzed: Analyzed; onRename: (label: string) => void; onRemove?: () => void }) {
   const { fileName, parsed, issues } = analyzed;
   const info = KIND_INFO[parsed.kind];
   const facts = parsed.facts;
@@ -344,15 +376,42 @@ function FileView({ analyzed }: { analyzed: Analyzed }) {
           <span className="grid size-9 place-items-center rounded-lg bg-accent/12 text-accent">
             <FileCode2 className="size-5" aria-hidden />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate font-mono text-sm font-semibold">{fileName}</p>
             <p className="text-xs text-muted">
-              {info.label}
+              {parsed.kind === "conf" && parsed.facts?.confFormat
+                ? parsed.facts.confFormat === "bat"
+                  ? "standalone.conf.bat (Windows)"
+                  : "standalone.conf (Linux)"
+                : info.label}
               {info.versionHint ? ` · Fluig ${info.versionHint}` : ""}
               {parsed.rootNamespace ? ` · ${parsed.rootNamespace}` : ""}
               {facts?.serverName ? ` · servidor ${facts.serverName}` : ""}
             </p>
           </div>
+          <label className="flex items-center gap-2 text-xs text-muted">
+            Identificação
+            <input
+              defaultValue={analyzed.label ?? ""}
+              onBlur={(e) => onRename(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              maxLength={40}
+              placeholder="Ex.: Produção · nó core"
+              className="h-8 w-48 rounded-lg border border-border bg-surface px-2 text-xs text-foreground focus:ring-2 focus:ring-accent focus:outline-none"
+            />
+          </label>
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-danger"
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              Remover
+            </button>
+          )}
         </div>
         {parsed.warnings.length > 0 && (
           <ul className="mt-3 space-y-1">
@@ -405,11 +464,18 @@ function summaryTiles(parsed: ParsedConfig): TileData[] {
       label: "Memória da JVM",
       value: `${formatMemory(heapMax) ?? "?"} máx.`,
       sub: heapInitial ? `inicial ${formatMemory(heapInitial)}` : null,
-      title: parsed.kind === "host" ? "<heap max-size> do servidor no host.xml" : "-Xmx / -Xms do JAVA_OPTS",
+      title:
+        parsed.kind === "host"
+          ? "<heap max-size> do servidor no host.xml"
+          : f?.confVariables?.FLUIG_SERVER_MEMORY_MAX
+            ? "-Xmx / -Xms do JAVA_OPTS, vindos de FLUIG_SERVER_MEMORY_MAX / FLUIG_SERVER_MEMORY_MIN"
+            : "-Xmx / -Xms do JAVA_OPTS",
     });
   }
   if (metaspace) out.push({ label: "Metaspace máximo", value: formatMemory(metaspace) ?? metaspace, title: "-XX:MaxMetaspaceSize" });
   if (!f) return out;
+  const cv = f.confVariables ?? {};
+  if (cv.JAVA_HOME) out.push({ label: "JAVA_HOME", value: cv.JAVA_HOME, title: cv.JAVA_HOME });
 
   const http = f.httpListeners[0];
   if (http) {

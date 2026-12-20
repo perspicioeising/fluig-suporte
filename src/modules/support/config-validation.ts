@@ -392,6 +392,27 @@ function validateFacts(config: ParsedConfig, f: ConfigFacts, v2: boolean | null,
         kbQuery: "caracteres especiais na publicação em ambiente Linux",
       });
     }
+    const javaHome = f.confVariables?.JAVA_HOME;
+    if (javaHome && f.confFormat === "bat" && javaHome.startsWith("/")) {
+      add({
+        id: "conf-javahome-linux-path",
+        severity: "media",
+        category: "versao",
+        current: `JAVA_HOME=${javaHome}`,
+        title: "JAVA_HOME com caminho de Linux em arquivo de Windows",
+        detail: "O standalone.conf.bat é do Windows, mas o JAVA_HOME aponta para um caminho no formato Linux (começa com /). Se o serviço usar esse valor, a JVM não é encontrada. Confira se o arquivo veio do servidor certo.",
+      });
+    }
+    if (javaHome && f.confFormat === "sh" && /^[A-Za-z]:\\|\\/.test(javaHome)) {
+      add({
+        id: "conf-javahome-windows-path",
+        severity: "media",
+        category: "versao",
+        current: `JAVA_HOME=${javaHome}`,
+        title: "JAVA_HOME com caminho de Windows em arquivo de Linux",
+        detail: "O standalone.conf é do Linux, mas o JAVA_HOME tem caminho no formato Windows. Se o serviço usar esse valor, a JVM não é encontrada.",
+      });
+    }
     if (f.jvmOptions.includes("-Djsse.enableSNIExtension=false")) {
       add({
         id: "jvm-sni-off",
@@ -625,13 +646,13 @@ function validateFacts(config: ParsedConfig, f: ConfigFacts, v2: boolean | null,
 export function validateConfigSet(files: { fileName: string; parsed: ParsedConfig }[]): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const kinds = new Set(files.map((f) => f.parsed.kind));
-  if (kinds.has("domain") && !kinds.has("host")) {
+  if (kinds.has("domain") && !kinds.has("host") && !kinds.has("conf")) {
     issues.push({
       id: "set-domain-without-host",
       severity: "baixa",
       category: "versao",
       title: "domain.xml sem o host.xml",
-      detail: "Até a 1.8.2, a memória da JVM fica no host.xml. Envie também o host.xml para validar memória, Metaspace e opções da JVM.",
+      detail: "A memória da JVM fica no host.xml (ou no standalone.conf / standalone.conf.bat). Envie um deles para validar memória, Metaspace e opções da JVM.",
     });
   }
   if (kinds.has("host") && !kinds.has("domain")) {
@@ -660,6 +681,28 @@ export function validateConfigSet(files: { fileName: string; parsed: ParsedConfi
       title: "Arquivos de versões diferentes na mesma análise",
       detail: "standalone.xml é da 2.0 em diante e domain.xml/host.xml são até a 1.8.2. Confira se todos vêm do mesmo ambiente.",
     });
+  }
+  // host.xml com ${env.FLUIG_SERVER_MEMORY_MAX:4g} e o conf definindo a variável com outro valor.
+  const host = files.find((f) => f.parsed.kind === "host");
+  const confVars = files.find((f) => f.parsed.kind === "conf")?.parsed.facts?.confVariables;
+  if (host?.parsed.facts?.heapVars && confVars) {
+    const hf = host.parsed.facts;
+    for (const [which, vars, fileValue] of [
+      ["máxima", hf.heapVars!.max, hf.heapMax],
+      ["inicial", hf.heapVars!.initial, hf.heapInitial],
+    ] as const) {
+      const v = vars.map((x) => x.replace(/^env\./, "")).find((x) => confVars[x] !== undefined);
+      if (v && confVars[v] !== fileValue) {
+        issues.push({
+          id: `set-heap-env-${which === "máxima" ? "max" : "initial"}`,
+          severity: "baixa",
+          category: "memoria",
+          current: `host.xml ${fileValue ?? "?"} · conf ${v}=${confVars[v]}`,
+          title: `Memória ${which}: o host.xml e o standalone.conf divergem`,
+          detail: `O host.xml usa \${env.${v}:${fileValue ?? ""}}: o padrão ${fileValue} só vale se a variável ${v} não existir. O standalone.conf define ${v}=${confVars[v]}; se essa variável chegar ao serviço, é esse o valor usado.`,
+        });
+      }
+    }
   }
   const withHttps = files.find((f) => (f.parsed.facts?.httpsListeners.length ?? 0) > 0 && f.parsed.kind === "standalone");
   const conf = files.find((f) => f.parsed.kind === "conf");

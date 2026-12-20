@@ -59,3 +59,19 @@ export function logLevelTone(level: string | null | undefined): "danger" | "warn
   if (l === "DEBUG" || l === "TRACE" || l === "ALL" || l === "FINE" || l === "FINEST") return "accent";
   return "muted";
 }
+
+/**
+ * Nome exibido de cada arquivo: a identificação dada pelo analista ou o nome do arquivo, com
+ * "(2)", "(3)" quando há nomes repetidos (ex.: o domain.xml de produção e o de homologação).
+ */
+export function displayNames(files: { fileName: string; label?: string }[]): string[] {
+  const seen = new Map<string, number>();
+  const total = new Map<string, number>();
+  for (const f of files) total.set(f.fileName, (total.get(f.fileName) ?? 0) + 1);
+  return files.map((f) => {
+    const n = (seen.get(f.fileName) ?? 0) + 1;
+    seen.set(f.fileName, n);
+    if (f.label?.trim()) return f.label.trim();
+    return (total.get(f.fileName) ?? 0) > 1 ? `${f.fileName} (${n})` : f.fileName;
+  });
+}
