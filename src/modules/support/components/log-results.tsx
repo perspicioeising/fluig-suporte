@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LayoutDashboard, Search, Server, type LucideIcon } from "lucide-react";
 import { AlertTriangle, Bug, Power, TriangleAlert } from "lucide-react";
 import { Sparkline } from "@/components/ui/sparkline";
@@ -12,7 +12,8 @@ import { SLOW_SOLUTION_ID } from "../solutions-types";
 import { formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
 import { useLogCitations } from "../log-citations-client";
-import { CitedMessagesCard } from "./log/cited-messages-card";
+import { documentedMessages } from "../documented-messages";
+import { issueMatches, KNOWN_ISSUES } from "../known-issues";
 import { AvailabilityCard } from "./log/availability-card";
 import { CollapsibleGroup, ExpandAllToggle } from "@/components/ui/collapsible-panel";
 import { EventsExplorer, type FocusRequest, type PresetRequest } from "./log/events-explorer";
@@ -105,6 +106,12 @@ export function LogResults({
     hasSlow: result.slowOperations.length > 0,
   });
   const citations = useLogCitations();
+  // Mensagens iguais às citadas em artigos oficiais que nenhuma regra cobre: entram em Problemas conhecidos.
+  const documented = useMemo(
+    () => documentedMessages(summary.errorGroups, result.citedInfo, citations, (sample) => KNOWN_ISSUES.some((k) => issueMatches(k, sample))),
+    [summary.errorGroups, result.citedInfo, citations],
+  );
+  const documentedKeys = useMemo(() => new Set(documented.map((d) => d.key)), [documented]);
 
   const [tab, setTab] = useState<Tab>("geral");
   const [seenNonce, setSeenNonce] = useState(0);
@@ -136,7 +143,7 @@ export function LogResults({
   }
 
   const tabs: TabItem<Tab>[] = [
-    { id: "geral", label: "Visão geral", icon: LayoutDashboard, count: findings.length + result.slowOperations.length || undefined },
+    { id: "geral", label: "Visão geral", icon: LayoutDashboard, count: findings.length + documented.length + result.slowOperations.length || undefined },
     { id: "explorador", label: "Explorador", icon: Search, count: result.keptErrorEvents.length || undefined },
     ...(summary.environment.length > 0 ? [{ id: "ambiente" as const, label: "Ambiente", icon: Server }] : []),
   ];
@@ -157,7 +164,7 @@ export function LogResults({
         <Kpi label="Erros" value={errorTotal} hint="Ver no explorador" icon={Bug} tone="danger" series={summary.timeline.map((b) => b.errors)} onClick={() => openExplorer("erros")} />
         <Kpi label="Avisos" value={counts.WARN} hint="Ver no explorador" icon={TriangleAlert} tone="warning" series={summary.timeline.map((b) => b.warns)} onClick={() => openExplorer("avisos")} />
         <Kpi label="Reinícios" value={restartCount} hint={summary.availability.crashLoop ? "Possível crash loop" : "Ver disponibilidade"} icon={Power} tone="accent" onClick={() => openOverview()} />
-        <Kpi label="Problemas Conhecidos" value={findings.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => openOverview()} />
+        <Kpi label="Problemas Conhecidos" value={findings.length + documented.length} hint="Ver causas e soluções" icon={AlertTriangle} tone="warning" onClick={() => openOverview()} />
       </div>
       {result.truncatedEvents && (
         <p className="text-xs text-muted">
@@ -185,11 +192,10 @@ export function LogResults({
         {tab === "geral" && (
           <CollapsibleGroup key={expand.nonce} open={expand.open}>
             <AvailabilityCard result={result} />
-            <FindingsCard findings={findings} solutions={solutions} />
-            <CitedMessagesCard
-              groups={summary.errorGroups}
-              citedInfo={result.citedInfo}
-              citations={citations}
+            <FindingsCard
+              findings={findings}
+              solutions={solutions}
+              documented={documented}
               onOpen={(term, level) => {
                 setPreset((p) => ({ mode: level === "WARN" ? "avisos" : "erros", term, nonce: (p?.nonce ?? 0) + 1 }));
                 setTab("explorador");
@@ -197,6 +203,7 @@ export function LogResults({
             />
             <UnclassifiedCard
               groups={summary.errorGroups}
+              exclude={documentedKeys}
               onOpen={(term) => {
                 setPreset((p) => ({ mode: "erros", term, nonce: (p?.nonce ?? 0) + 1 }));
                 setTab("explorador");

@@ -199,3 +199,23 @@ describe("linhas INFO citadas", () => {
     assert.equal(res.citedInfo, undefined);
   });
 });
+
+describe("mensagens documentadas em Problemas conhecidos", () => {
+  test("lista o que casa com artigo e deixa de fora o que uma regra já cobre", async () => {
+    const { documentedMessages } = await import("@/modules/support/documented-messages");
+    const msgA = "ORA-01536: cota de espaço excedida para o tablespace 'FLUIG' ao gravar o documento";
+    const msgB = "IJ000604: Throwable while attempting to get a new connection: null: javax.resource.ResourceException: Could not create connection";
+    const citation = (text: string, url: string) => ({ level: "ERROR", text, norm: normalizeLogMessage(text), infoOk: true, docs: [{ title: `Artigo ${url}`, url }] });
+    const groups = [
+      { signature: "a", level: "ERROR" as const, count: 3, sample: msgA, category: "x", exception: null, firstEpochMs: 1, lastEpochMs: 2, firstLine: 10 },
+      { signature: "b", level: "ERROR" as const, count: 9, sample: msgB, category: "y", exception: null, firstEpochMs: 1, lastEpochMs: 2, firstLine: 20 },
+    ];
+    const citations = [citation(msgA, "https://tdn/a"), citation(msgB, "https://tdn/b")];
+    const all = documentedMessages(groups, undefined, citations, () => false);
+    assert.deepEqual(all.map((d) => d.key), ["b", "a"], "ordenado por ocorrências");
+    assert.equal(all[0].docs[0].url, "https://tdn/b");
+    const semB = documentedMessages(groups, undefined, citations, (s) => s.startsWith("IJ000604"));
+    assert.deepEqual(semB.map((d) => d.key), ["a"], "o que já é problema conhecido não repete");
+    assert.deepEqual(documentedMessages(groups, undefined, [], () => false), []);
+  });
+});

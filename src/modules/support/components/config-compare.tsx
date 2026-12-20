@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, ChevronRight, Columns2, FileDiff, Rows3 } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Columns2, FileDiff, ListTree, Rows3 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CollapsibleGroup, CollapsiblePanel, ExpandAllToggle } from "@/components/ui/collapsible-panel";
+import { Tabs } from "@/components/ui/tabs";
 import { KIND_INFO, type ParsedConfig } from "../config-parser";
 import { compareConfigs, diffLines, diffSummary, type DiffHunk, type DiffRow, type LineOp } from "../config-diff";
 
@@ -32,6 +34,8 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
   const [view, setView] = useState<"assunto" | "texto">(initialView);
   const [showExpected, setShowExpected] = useState(false);
   const [showEqual, setShowEqual] = useState(false);
+  // Assuntos em acordeão: abrem os que têm diferença; "Expandir/Recolher todos" força o grupo.
+  const [expand, setExpand] = useState<{ open: boolean; nonce: number } | null>(null);
 
   const ia = Math.min(pair[0], files.length - 1);
   const ib = Math.min(pair[1], files.length - 1);
@@ -120,7 +124,7 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
       <div className="flex flex-wrap items-center justify-between gap-3">
         {view === "assunto" ? (
         <div className="flex flex-wrap gap-2 text-xs">
-          <Count n={summary.different} label={summary.different === 1 ? "diferença" : "diferenças"} cls={STATUS.diferente.chip} />
+          <Count n={summary.different} label={summary.different === 1 ? "diferente" : "diferentes"} cls={STATUS.diferente.chip} />
           <Count n={summary.onlyA} label={`só em ${nameA}`} cls={STATUS["so-a"].chip} />
           <Count n={summary.onlyB} label={`só em ${nameB}`} cls={STATUS["so-b"].chip} />
           <Count n={summary.expected} label="esperadas (IP, servidor, banco)" cls="border-border bg-surface text-muted" />
@@ -129,25 +133,20 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
         ) : (
           <span />
         )}
-        <div role="tablist" aria-label="Visão da comparação" className="inline-flex rounded-lg bg-surface-2/70 p-0.5 text-xs">
-          {(
-            [
-              ["assunto", "Por assunto", Rows3],
-              ["texto", "Texto (linha a linha)", Columns2],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={view === id}
-              onClick={() => setView(id)}
-              className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors", view === id ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-foreground")}
-            >
-              <Icon className="size-3.5" aria-hidden />
-              {label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          {view === "assunto" && (
+            <ExpandAllToggle open={expand?.open ?? false} onChange={(open) => setExpand((e) => ({ open, nonce: (e?.nonce ?? 0) + 1 }))} />
+          )}
+          <Tabs
+            label="Visão da comparação"
+            variant="segment"
+            items={[
+              { id: "assunto" as const, label: "Por assunto", icon: Rows3 },
+              { id: "texto" as const, label: "Texto (linha a linha)", icon: Columns2 },
+            ]}
+            value={view}
+            onChange={setView}
+          />
         </div>
       </div>
 
@@ -172,16 +171,26 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
               Nenhuma diferença de configuração{summary.expected > 0 ? "; só as esperadas entre ambientes ou nós (endereços, servidor, banco)." : "."}
             </p>
           )}
-          {sections.map((s) => {
+          {(() => {
+            const panels = sections.map((s) => {
             const rows = s.rows.filter((r) => (r.status === "igual" ? showEqual : !r.expected || showExpected));
             if (rows.length === 0) return null;
             const changed = s.rows.filter((r) => r.status !== "igual" && !r.expected).length;
+            const expected = rows.filter((r) => r.expected && r.status !== "igual").length;
             return (
-              <section key={s.id} className="rounded-xl bg-surface p-4 shadow-sm">
-                <h3 className="mb-2 flex items-center justify-between text-sm font-semibold">
-                  {s.title}
-                  {changed > 0 && <span className="text-xs font-normal text-warning">{changed} {changed === 1 ? "diferença" : "diferenças"}</span>}
-                </h3>
+              <CollapsiblePanel
+                key={s.id}
+                title={s.title}
+                icon={ListTree}
+                defaultOpen={changed > 0}
+                aside={
+                  <span className="flex items-center gap-1.5 text-[11px]">
+                    {changed > 0 && <span className={cn("rounded-full border px-2 py-0.5 font-medium tabular-nums", STATUS.diferente.chip)}>{changed} {changed === 1 ? "diferença" : "diferenças"}</span>}
+                    {expected > 0 && <span className="rounded-full border border-border px-2 py-0.5 text-muted tabular-nums">{expected} esperada{expected > 1 ? "s" : ""}</span>}
+                    {changed === 0 && expected === 0 && <span className="text-muted">sem diferenças</span>}
+                  </span>
+                }
+              >
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[36rem] table-fixed text-left text-xs">
                     <thead className="text-[11px] tracking-wide text-muted uppercase">
@@ -198,9 +207,17 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </CollapsiblePanel>
             );
-          })}
+            });
+            return expand ? (
+              <CollapsibleGroup key={expand.nonce} open={expand.open}>
+                <div className="space-y-4">{panels}</div>
+              </CollapsibleGroup>
+            ) : (
+              <div className="space-y-4">{panels}</div>
+            );
+          })()}
         </>
       ) : (
         <TextDiff hunks={hunks} nameA={nameA} nameB={nameB} missingText={!a?.text || !b?.text} />

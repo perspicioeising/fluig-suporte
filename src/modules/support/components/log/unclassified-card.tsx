@@ -12,10 +12,19 @@ const MAX = 8;
  * que a lista de problemas conhecidos não cobre tudo: o que não foi classificado aparece aqui,
  * com atalho para o Explorador.
  */
-export function UnclassifiedCard({ groups, onOpen }: { groups: ErrorGroup[]; onOpen: (term: string) => void }) {
+export function UnclassifiedCard({
+  groups,
+  onOpen,
+  exclude,
+}: {
+  groups: ErrorGroup[];
+  onOpen: (term: string) => void;
+  /** Padrões já listados em Problemas conhecidos como mensagem documentada. */
+  exclude?: Set<string>;
+}) {
   const errors = groups.filter((g) => g.level !== "WARN" && !isSlowMonitorLine(g.category));
   const total = errors.reduce((a, g) => a + g.count, 0);
-  const unclassified = errors.filter((g) => !KNOWN_ISSUES.some((k) => issueMatches(k, g.sample)));
+  const unclassified = errors.filter((g) => !exclude?.has(g.signature) && !KNOWN_ISSUES.some((k) => issueMatches(k, g.sample)));
   if (unclassified.length === 0) return null;
   const uncoveredCount = unclassified.reduce((a, g) => a + g.count, 0);
 

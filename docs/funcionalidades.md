@@ -61,7 +61,7 @@ Quatro abas: **Logs**, **Configurações**, **Diagnóstico** e **DevTools**. O d
 **Logs (server.log)**
 - Arraste o arquivo ou use **Baixar do ambiente** (log completo do Controle de log do Fluig, em zip). Leitura em paralelo no navegador; arquivos de vários GB (testado com 13,5 GB).
 - **KPIs** clicáveis (erros, avisos, reinícios, problemas conhecidos) com mini gráfico.
-- **Visão geral:** leitura rápida no topo ("Há problemas graves neste log" + **Por onde começar**, com atalhos) e acordeões com gravidade visível fechados: Disponibilidade e reinícios (crash loop), Problemas conhecidos (causa, passos e artigo oficial, "Este artigo resolveu?"), Mensagens citadas na documentação, Erros sem regra conhecida e Operações lentas (JSChronos, com o artigo de datasets avançados quando envolve dataset).
+- **Visão geral:** leitura rápida no topo ("Há problemas graves neste log" + **Por onde começar**, com atalhos) e acordeões com gravidade visível fechados: Disponibilidade e reinícios (crash loop), Problemas conhecidos (causa, passos e artigo oficial, "Este artigo resolveu?"; inclui as mensagens Documentadas, iguais às citadas em artigos oficiais e sem regra própria), Erros sem regra conhecida e Operações lentas (JSChronos, com o artigo de datasets avançados quando envolve dataset).
 - **Explorador:** histograma com reinícios, agrupamento por padrão (URLs e números normalizados), filtros, detalhe fixo ao rolar, mensagem longa recolhida, Ver contexto, Copiar para ticket, atalhos de teclado.
 - **Ambiente:** versão do Fluig em destaque e blocos (plataforma, Java, sistema, servidor), com **Copiar ambiente**.
 - **Perguntar à IA:** chat sobre o log com evidências `[L123]` clicáveis e blocos por problema (confiança, próximo passo).

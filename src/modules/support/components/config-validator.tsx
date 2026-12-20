@@ -23,6 +23,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CollapsibleGroup, CollapsiblePanel, ExpandAllToggle } from "@/components/ui/collapsible-panel";
+import { Tabs } from "@/components/ui/tabs";
 import { KIND_INFO, maskConfigSecrets, parseConfig, type ParsedConfig } from "../config-parser";
 import { CATEGORY_LABEL, validateConfig, validateConfigSet, type ConfigCategory, type ConfigIssue } from "../config-validation";
 import { PLATFORM_DATASOURCES, describeJdbc, displayNames, formatBytes, formatMemory, logLevelTone } from "../config-format";
@@ -64,6 +66,16 @@ export function ConfigValidator({
   const [files, setFiles] = useState<Analyzed[]>(() => initialFiles.map((f) => ({ ...f, issues: validateConfig(f.parsed) })));
   const [selected, setSelected] = useState(0);
   const [mode, setMode] = useState<"validacao" | "comparar">("validacao");
+  // Acordeões: cada cartão abre como o padrão dele; "Expandir/Recolher todos" força o grupo inteiro.
+  const [expand, setExpand] = useState<{ open: boolean; nonce: number } | null>(null);
+  const grouped = (node: ReactNode) =>
+    expand ? (
+      <CollapsibleGroup key={expand.nonce} open={expand.open}>
+        {node}
+      </CollapsibleGroup>
+    ) : (
+      node
+    );
   const [error, setError] = useState<string | null>(null);
 
   async function handleFiles(list: FileList | null) {
@@ -143,28 +155,20 @@ export function ConfigValidator({
       )}
 
       {files.length > 0 && (
-        <div role="tablist" aria-label="Modo" className="flex gap-1 border-b border-border">
-          {(
-            [
-              ["validacao", "Validação", ShieldCheck],
-              ["comparar", "Comparar dois arquivos", GitCompareArrows],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={mode === id}
-              onClick={() => setMode(id)}
-              className={cn(
-                "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors",
-                mode === id ? "border-accent font-medium text-foreground" : "border-transparent text-muted hover:text-foreground",
-              )}
-            >
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60">
+          <Tabs
+            label="Modo"
+            items={[
+              { id: "validacao" as const, label: "Validação", icon: ShieldCheck },
+              { id: "comparar" as const, label: "Comparar dois arquivos", icon: GitCompareArrows },
+            ]}
+            value={mode}
+            onChange={setMode}
+            className="min-w-0 flex-1"
+          />
+          {mode === "validacao" && (
+            <ExpandAllToggle open={expand?.open ?? false} onChange={(open) => setExpand((e) => ({ open, nonce: (e?.nonce ?? 0) + 1 }))} />
+          )}
         </div>
       )}
 
@@ -179,7 +183,7 @@ export function ConfigValidator({
             <Kpi label="Informativos" value={count("baixa")} icon={Info} tone="muted" hint="Boas práticas para avaliar" />
           </div>
 
-          {setIssues.length > 0 && <FindingsCard issues={setIssues} title="Entre os arquivos enviados" icon={Layers} />}
+          {setIssues.length > 0 && grouped(<FindingsCard issues={setIssues} title="Entre os arquivos enviados" icon={Layers} />)}
 
           {files.length > 1 && (
             <div role="tablist" aria-label="Arquivos analisados" className="flex flex-wrap gap-2">
@@ -218,14 +222,15 @@ export function ConfigValidator({
             </div>
           )}
 
-          {current && (
+          {current &&
+            grouped(
             <FileView
               key={`${current.fileName}-${currentIndex}`}
               analyzed={current}
               onRename={(label) => rename(currentIndex, label)}
               onRemove={files.length === 1 ? undefined : () => remove(currentIndex)}
-            />
-          )}
+            />,
+            )}
         </>
       )}
     </div>
@@ -331,20 +336,12 @@ function Kpi({ label, value, icon: Icon, tone, hint }: { label: string; value: n
   );
 }
 
-function Card({ title, icon: Icon, aside, children }: { title: string; icon: LucideIcon; aside?: ReactNode; children: ReactNode }) {
+/** Cartão recolhível (acordeão) do padrão do app; achados abrem por padrão, detalhes ficam fechados. */
+function Card({ title, icon, aside, defaultOpen = false, children }: { title: string; icon: LucideIcon; aside?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
   return (
-    <section className="rounded-xl bg-surface p-5 shadow-sm">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <span className="grid size-7 place-items-center rounded-lg bg-accent/12 text-accent">
-            <Icon className="size-4" aria-hidden />
-          </span>
-          {title}
-        </h2>
-        {aside}
-      </div>
+    <CollapsiblePanel title={title} icon={icon} aside={aside} defaultOpen={defaultOpen}>
       {children}
-    </section>
+    </CollapsiblePanel>
   );
 }
 
@@ -549,7 +546,7 @@ function FindingsCard({
   })).filter((g) => g.items.length > 0);
 
   return (
-    <Card title={title} icon={icon} aside={issues.length > 0 ? <SeverityCounts issues={issues} /> : null}>
+    <Card title={title} icon={icon} aside={issues.length > 0 ? <SeverityCounts issues={issues} /> : null} defaultOpen>
       {issues.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2.5 text-sm text-success">
           <CircleCheck className="size-4 shrink-0" aria-hidden />

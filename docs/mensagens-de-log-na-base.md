@@ -1,6 +1,6 @@
 # Mensagens de log citadas na base de conhecimento
 
-Levantamento automático na base importada (TDN + Central de Atendimento): **130 artigos** citam **264 mensagens** de erro/aviso. 47 delas já são reconhecidas por um problema conhecido do catálogo (`known-issues.ts`); as demais são ligadas ao artigo pela citação automática ("Mensagens citadas na documentação oficial"), que exige a mesma mensagem no log.
+Levantamento automático na base importada (TDN + Central de Atendimento): **130 artigos** citam **264 mensagens** de erro/aviso. 47 delas já são reconhecidas por um problema conhecido do catálogo (`known-issues.ts`); as demais entram na mesma lista de **Problemas conhecidos** da Análise como **Documentadas** (citação automática, que exige a mesma mensagem no log), com o artigo como referência.
 
 Use esta lista para escolher quais viram **problema conhecido** (com causa, gravidade e passos de investigação): vale a pena para as mensagens que variam muito entre ambientes (URLs, ids, nomes) e por isso não casam pela citação, como o caso do Solr.
 
