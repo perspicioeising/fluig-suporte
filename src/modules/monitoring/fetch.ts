@@ -139,11 +139,15 @@ export async function collectReport(
       licenseRes = license;
       reportJson = parseJson(report);
       if (reportJson === undefined) {
-        if (report.status === 401 || report.status === 403) {
+        // Usuário sem perfil de administrador: o Fluig responde 401/403 ou manda de volta para uma
+        // página (redirecionamento ou HTML) em vez do JSON do relatório.
+        const html = /text\/html/i.test(report.headers["content-type"] ?? "");
+        if (report.status === 401 || report.status === 403 || (report.status >= 300 && report.status < 400) || (report.status === 200 && html)) {
           return {
             ok: false,
-            status: report.status,
-            error: "O usuário do ambiente não tem permissão para ver o monitoramento. Use um usuário administrador do Fluig.",
+            status: 403,
+            error:
+              "O login no portal funcionou, mas o usuário cadastrado não tem permissão para ver o monitoramento (/monitoring/api/v1/statistics/report). Use um usuário administrador do Fluig em Ambientes › Credenciais.",
           };
         }
         if (report.status === 404) {
