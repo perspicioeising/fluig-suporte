@@ -100,7 +100,8 @@ export function LogResults({
   const { summary, findings } = result;
   const counts = summary.counts;
   const solutions = useSolutions({
-    issueIds: findings.map((f) => f.issue.id),
+    // Problema com procedimento oficial na regra não busca artigo na base (ver officialSolution).
+    issueIds: findings.filter((f) => !f.issue.reference).map((f) => f.issue.id),
     hasSlow: result.slowOperations.length > 0,
   });
   const citations = useLogCitations();

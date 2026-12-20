@@ -24,6 +24,8 @@ export type KnownIssue = {
   hint: string;
   /** Procedimento oficial (Central de Atendimento TOTVS). */
   reference?: string;
+  /** Título do procedimento, quando a URL não traz o nome da página (ex.: TDN com pageId). */
+  referenceTitle?: string;
   /**
    * Termos de busca (pt-BR) usados para localizar a página oficial correspondente na base
    * de conhecimento (search_kb_chunks). Curados para casar com os títulos do TDN já ingeridos.
@@ -99,7 +101,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     // Erros de SQL (constraint, sintaxe) são tratados à parte.
     pattern: /IJ000453.*(?:FluigDS|jdbc)|IJ031084.*Unable to create connection|Communications link failure|CannotGetJdbcConnection|No operations allowed after connection closed|Could not open (?:JDBC |JPA )?connection|Could not (?:open|get) .*(?:JDBC|hibernate|datasource).*connection|JDBCConnectionException|The connection is closed|ORA-12(?:17|70|05)|Connection (?:refused|timed out|reset).*(?:jdbc|sqlserver|oracle|postgres|datasource|FluigDS)/i,
     hint: "O pool de conexões do WildFly (IronJacamar) não consegue entregar ou criar conexões com o banco (datasource FluigDS/FluigDSRO). Causa mais comum: banco parado ou inacessível por rede/firewall. Verifique a disponibilidade do banco e a conectividade do servidor do Fluig até o host/porta do datasource.",
-    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27663436384663",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56867178113683-Fluig-Plataforma-CON-Perda-de-conex%C3%A3o-com-o-banco-de-dados",
     kbQuery: "could not open connection pool de conexões",
     checks: [
       "Confirme que o serviço do banco está no ar e aceitando conexões a partir do próprio servidor do Fluig (não só da sua máquina).",
@@ -149,7 +151,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "alta",
     pattern: /Address already in use|bind.*(?:failed|in use)|BindException/i,
     hint: "Uma porta necessária já está em uso. Verifique se há outra instância do Fluig ou outro serviço ocupando a porta.",
-    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27663524686871",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56867223598867-Fluig-Plataforma-CON-Mensagem-Address-already-in-use-no-log",
     kbQuery: "portas e endereços",
   },
   {
@@ -158,7 +160,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "alta",
     pattern: /Update \d+ Failed|ERROR EXECUTING UPDATES|EXECUTION FAIL/i,
     hint: "Um update de banco falhou durante a inicialização. A inicialização pode ter sido interrompida; verifique o update indicado.",
-    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27664869385879",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891239427219-Fluig-Plataforma-ARQ-Como-resolver-os-erros-Update-10007-Failed-ERROR-EXECUTING-UPDATES",
   },
   {
     id: "rest-client-500",
@@ -166,7 +168,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "media",
     pattern: /FLUIG_REST_CLIENT_500/i,
     hint: "Serviço interno ainda não disponível no momento da chamada. Comum durante a subida; só é problema se persistir após a inicialização completa.",
-    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27663215539991",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891201322003-Fluig-Plataforma-CON-Mensagem-FLUIG-REST-CLIENT-500-no-log-antes-da-inicializa%C3%A7%C3%A3o-da-plataforma",
   },
   {
     id: "rest-client-401",
@@ -174,7 +176,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "media",
     pattern: /FLUIG_REST_CLIENT_401|401 Unauthorized/i,
     hint: "Chamada interna recusada por autorização. Verifique se o servidor alcança a própria URL do Fluig e as credenciais internas.",
-    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/27663617045783",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56890651225619-Fluig-Plataforma-CON-Erro-401-Unauthorized-ao-tentar-acessar-recursos-do-menu-Solu%C3%A7%C3%B5es",
   },
   {
     id: "out-of-memory",
@@ -464,6 +466,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     pattern: /Usu[áa]rio sem permiss[ãa]o para consultar esse dataset/i,
     hint: "O usuário não tem permissão no formulário ligado ao dataset. A documentação cita dois cenários: consulta pelo webservice ECMDatasetService e tarefas em pool assumidas por usuários comuns. A partir da 1.7.0-200714 também existe o controle de permissões para datasets, webservices e APIs.",
     reference: "https://tdn.totvs.com/pages/viewpage.action?pageId=198955678",
+    referenceTitle: "CON - Por que ocorre erro (Usuário sem Permissão) na consulta de WebService de Dataset?",
     kbQuery: "usuário sem permissão para consultar esse dataset",
     checks: [
       "Descubra qual usuário fez a consulta (thread e linhas próximas no Explorador).",

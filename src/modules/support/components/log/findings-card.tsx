@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import type { IssueFinding } from "../../known-issues";
-import type { IssueSolution } from "../../solutions-types";
+import { officialSolution, type IssueSolution } from "../../solutions-types";
 import { formatLogTime } from "../../format";
 import { SolutionLink } from "../solution-link";
 import { SEVERITY_LABEL, SEVERITY_STYLE } from "./log-styles";
@@ -43,7 +43,8 @@ export function FindingsCard({
       ) : (
         <ul className="space-y-2">
           {findings.map((f) => {
-            const solution = solutions.get(f.issue.id);
+            // Procedimento oficial da regra tem prioridade sobre o artigo achado pela busca na base.
+            const solution = officialSolution(f.issue) ?? solutions.get(f.issue.id);
             return (
               <li key={f.issue.id} className={cn("rounded-lg border-l-4 bg-surface-2 p-3", BORDER[f.issue.severity])}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -68,18 +69,6 @@ export function FindingsCard({
                       ))}
                     </ol>
                   </details>
-                )}
-                {f.issue.reference && (
-                  <a
-                    href={f.issue.reference}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-block text-xs text-accent hover:underline"
-                  >
-                    {f.issue.reference.includes("github.com/totvs/")
-                      ? "Regra oficial (Agent Skills Fluig, TOTVS)"
-                      : "Procedimento oficial (Central de Atendimento TOTVS)"}
-                  </a>
                 )}
                 {solution && <SolutionLink solution={solution} issueTitle={f.issue.title} />}
               </li>
