@@ -28,7 +28,13 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: "Visão geral",
     summary: "O que é o Hubble e como as partes se encaixam.",
     body: md`
-O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham com integrações com o **TOTVS Fluig**. Ele reúne, no mesmo lugar, a documentação das APIs, geradores de código, um cliente para testar chamadas, um laboratório de Web Services SOAP, um assistente de IA e um diagnóstico de erros.
+O **Hubble** é a ferramenta do suporte TOTVS para acompanhar e investigar ambientes **TOTVS Fluig**. Ele se apoia em três frentes:
+
+- **Monitoramento:** coleta a saúde de cada ambiente a cada 15 minutos, mesmo sem ninguém com a tela aberta (memória da JVM, disco, diretório de logs, serviços de apoio, banco, pools e licenças) e avisa no sino e no Google Chat quando algo passa do limite.
+- **Análise de logs e configurações:** lê o server.log no próprio navegador e aponta reinícios, problemas conhecidos com o artigo oficial, erros sem regra e operações lentas; valida e compara standalone.xml, domain.xml, host.xml e standalone.conf.
+- **Assistente de IA:** responde com base na documentação oficial (TDN, Central de Atendimento, API e SDK), citando as fontes, e conversa sobre o log analisado.
+
+Em volta dessas frentes ficam as ferramentas de apoio do atendimento: o DevTools (solicitações e datasets direto no ambiente), o diagnóstico de erros, o catálogo das APIs REST e SOAP com o teste das chamadas e o histórico.
 
 ### Para que serve cada módulo
 
@@ -47,7 +53,7 @@ O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham co
 ### Princípios que valem para o app inteiro
 
 - **Documentação oficial como fonte.** O catálogo, a base do assistente e as regras do log e da configuração vêm de api.fluig.com, do Javadoc do SDK, do TDN e da Central de Atendimento TOTVS. O que a documentação não informa **não é inventado**: aparece como marcador ou como "informação insuficiente".
-- **Nada é alterado automaticamente.** O app só executa uma chamada quando **você** clica em enviar. Por padrão, os ambientes são **somente leitura**.
+- **Nada é alterado automaticamente.** O app só executa uma chamada quando **você** clica em enviar. Métodos que alteram dados só rodam em ambientes com **Permitir métodos que alteram dados** marcado; desmarcada, a opção deixa o ambiente **somente leitura**.
 - **Segredos protegidos.** As credenciais dos ambientes ficam cifradas no servidor e nunca voltam para o navegador.
 `,
   },
@@ -85,7 +91,7 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 | **URL base** | Só o endereço do servidor (e o contexto, se houver). Ex.: ‵https://200qa.fluig.io‵. Sem barra final, sem usuário/senha na URL, sem query string. |
 | **Autenticação** | Como o app se identifica no Fluig. Veja abaixo. |
 | **Ambiente ativo** | Ambientes inativos não executam chamadas. |
-| **Permitir métodos que alteram dados** | Libera POST, PUT, PATCH e DELETE (e operações SOAP que não são consultas). **Desligado por padrão.** |
+| **Permitir métodos que alteram dados** | Libera POST, PUT, PATCH e DELETE (e operações SOAP que não são consultas). **Já vem marcado no cadastro**; desmarque para deixar o ambiente somente leitura (GET, HEAD, OPTIONS e consultas SOAP). |
 
 **Regras da URL base:** precisa começar com ‵https://‵ quando o ambiente usa qualquer autenticação (credenciais não trafegam em texto aberto). Endereços internos (‵localhost‵, ‵*.local‵, ‵*.internal‵, IPs privados) são recusados.
 
@@ -244,7 +250,7 @@ Marcadores ‵{param}‵ no caminho bloqueiam o envio até serem trocados pelo v
 
 ### Regras de segurança
 
-- **Somente leitura por padrão:** POST, PUT, PATCH e DELETE só funcionam em ambientes com "Permitir métodos que alteram dados" ligado.
+- **Escrita só com liberação no ambiente:** POST, PUT, PATCH e DELETE só funcionam em ambientes com "Permitir métodos que alteram dados" ligado.
 - O caminho **não pode sair da URL base** do ambiente (caminhos como ‵//outro-host‵ são recusados).
 - Destinos internos e redirecionamentos não são seguidos. O tempo limite é de **30 segundos** por chamada.
 - O servidor lê até 2 MB da resposta e envia até 1 MB para a tela.
@@ -682,7 +688,7 @@ O app registra quem criou, alterou ou excluiu ambientes, quem salvou ou removeu 
 - Você informa apenas o **caminho**; a URL final é sempre montada a partir da URL base do ambiente. Não existe chamada para URL arbitrária.
 - Faixas de IP **internas, de loopback, de metadados de nuvem e reservadas** são bloqueadas, inclusive quando um nome de domínio resolve para elas.
 - **Redirecionamentos não são seguidos.**
-- **Somente leitura por padrão.** Operações que alteram dados exigem liberação explícita no ambiente.
+- **Escrita só com liberação no ambiente.** Operações que alteram dados exigem a opção "Permitir métodos que alteram dados" marcada no ambiente.
 - Limites de tempo (30 s REST, 45 s SOAP) e de tamanho de resposta.
 
 ### O que vai para a IA
