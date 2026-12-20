@@ -40,8 +40,11 @@ export function normalizeBaseUrl(raw: string, authType: AuthType): string {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
 
+// Caixa desmarcada não vai no formulário: a chave fica ausente. No Zod 4, z.undefined() dentro da
+// união não torna a chave opcional (dava "expected nonoptional" e o cadastro falhava calado).
 const checkbox = z
-  .union([z.literal("on"), z.literal("true"), z.literal("false"), z.null(), z.undefined()])
+  .union([z.literal("on"), z.literal("true"), z.literal("false"), z.null()])
+  .optional()
   .transform((v) => v === "on" || v === "true");
 
 export const EnvironmentSchema = z.object({

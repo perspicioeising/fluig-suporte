@@ -37,6 +37,16 @@ function isMissingColumn(error: { code?: string; message?: string }): boolean {
   return error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? "");
 }
 
+/**
+ * Erro de validação do cadastro/edição. Nome e URL mostram o erro no próprio campo; para os demais
+ * campos (autenticação, caixas, intervalo) a mensagem geral evita o "não aconteceu nada".
+ */
+function invalidEnvironment(error: z.ZodError): EnvFormState {
+  const errors = fieldErrors(error);
+  const hidden = error.issues.find((i) => !["name", "base_url"].includes(String(i.path[0])));
+  return hidden ? { errors, message: `Não foi possível salvar: confira o campo "${String(hidden.path[0] ?? "formulário")}".` } : { errors };
+}
+
 function formObject(formData: FormData) {
   const out: Record<string, FormDataEntryValue> = {};
   for (const [key, value] of formData.entries()) {
@@ -66,7 +76,7 @@ export async function createEnvironment(
   if (limitedCreate) return limitedCreate;
 
   const parsed = EnvironmentSchema.safeParse(formObject(formData));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  if (!parsed.success) return invalidEnvironment(parsed.error);
 
   let baseUrl: string;
   try {
@@ -128,7 +138,7 @@ export async function updateEnvironment(
   if (!id.success) return { message: "Ambiente inválido." };
 
   const parsed = EnvironmentSchema.safeParse(formObject(formData));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  if (!parsed.success) return invalidEnvironment(parsed.error);
 
   let baseUrl: string;
   try {

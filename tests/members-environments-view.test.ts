@@ -89,3 +89,15 @@ describe("tela de Ambientes", () => {
     assert.equal(groupByClient(list, "QA")[0].name, "Cliente B");
   });
 });
+
+test("cadastro de ambiente: caixas desmarcadas (ausentes no formulário) valem false", async () => {
+  const { EnvironmentSchema } = await import("@/modules/environments/schemas");
+  const base = { name: "x", base_url: "https://cliente.fluig.cloudtotvs.com.br", auth_type: "basic", monitoring_interval_minutes: "15" };
+  const off = EnvironmentSchema.safeParse(base);
+  assert.ok(off.success, "sem as caixas o formulário precisa passar");
+  assert.equal(off.data?.allow_write_methods, false);
+  assert.equal(off.data?.is_active, false);
+  const on = EnvironmentSchema.safeParse({ ...base, allow_write_methods: "on", is_active: "on" });
+  assert.equal(on.data?.allow_write_methods, true);
+  assert.equal(on.data?.is_active, true);
+});

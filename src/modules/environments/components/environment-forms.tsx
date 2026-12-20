@@ -95,6 +95,7 @@ export function CreateEnvironmentForm({ onDone, workspaces = [] }: { onDone?: ()
           name="allow_write_methods"
           label="Permitir métodos que alteram dados"
           hint="Desligado, o ambiente fica somente leitura (GET, HEAD, OPTIONS e consultas SOAP)."
+          defaultChecked
         />
       </div>
       <FormMessage ok={state?.ok} message={state?.message} />
