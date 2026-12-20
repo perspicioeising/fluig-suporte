@@ -1,19 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BookOpenCheck, ChevronRight, LifeBuoy, LogOut, Moon, Server, Sun, ThumbsUp, UserRound, Users, type LucideIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookOpenCheck, Check, ChevronRight, LifeBuoy, LoaderCircle, LogOut, Moon, Server, Sun, ThumbsUp, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
 import { displayName, initialsOf } from "@/modules/profile/display";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
+import { selectWorkspace } from "@/modules/workspaces/actions";
+import { KIND_LABEL, type WorkspaceKind } from "@/modules/workspaces/active";
 
-type MenuLink = { href: "/ambientes" | "/clientes" | "/conta" | "/ajuda" | "/interno/base-conhecimento" | "/interno/avaliacoes"; label: string; hint: string; icon: LucideIcon };
+/** Workspace no seletor do menu (só id, nome e tipo). */
+export type WorkspaceChoice = { id: string; name: string; kind: WorkspaceKind };
+
+type MenuLink = {
+  href: "/ambientes" | "/clientes" | "/conta" | "/ajuda" | "/interno/base-conhecimento" | "/interno/avaliacoes" | "/interno/usuarios";
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+};
 
 const LINKS: MenuLink[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
-  { href: "/clientes", label: "Membros", hint: "Quem acessa e com qual papel", icon: Users },
+  { href: "/clientes", label: "Workspaces", hint: "Membros, papéis e links de convite", icon: Users },
   { href: "/conta", label: "Perfil", hint: "Nome, e-mail e senha", icon: UserRound },
   { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
 ];
@@ -22,11 +32,27 @@ const LINKS: MenuLink[] = [
 const STAFF_LINKS: MenuLink[] = [
   { href: "/interno/base-conhecimento", label: "Base de conhecimento", hint: "Documentos que o assistente usa", icon: BookOpenCheck },
   { href: "/interno/avaliacoes", label: "Avaliações das respostas", hint: "Revisar o 👍/👎 dos usuários", icon: ThumbsUp },
+  { href: "/interno/usuarios", label: "Usuários e workspaces", hint: "Transferir pessoas e ambientes", icon: UserCog },
 ];
 
 /** Avatar com menu: conta, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
-export function UserMenu({ email, fullName = null, staff = false }: { email: string; fullName?: string | null; staff?: boolean }) {
+export function UserMenu({
+  email,
+  fullName = null,
+  staff = false,
+  workspaces = [],
+  activeWorkspaceId = null,
+}: {
+  email: string;
+  fullName?: string | null;
+  staff?: boolean;
+  workspaces?: WorkspaceChoice[];
+  activeWorkspaceId?: string | null;
+}) {
   const [open, setOpen] = useState(false);
+  const [switching, startSwitch] = useTransition();
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -130,6 +156,51 @@ export function UserMenu({ email, fullName = null, staff = false }: { email: str
               <span className="block truncate text-xs text-muted" title={email}>{email}</span>
             </span>
           </div>
+
+          {workspaces.length > 0 && (
+            <div className="border-b border-border/60 p-1.5">
+              <p className="px-2 pt-1 pb-1.5 text-[10px] font-semibold tracking-wide text-muted uppercase">
+                {workspaces.length > 1 ? "Workspace ativo" : "Workspace"}
+              </p>
+              <div className="max-h-48 overflow-y-auto">
+                {workspaces.map((w) => {
+                  const active = w.id === activeWorkspaceId;
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      disabled={switching || workspaces.length === 1}
+                      onClick={() => {
+                        if (active) return;
+                        setPendingId(w.id);
+                        startSwitch(async () => {
+                          await selectWorkspace(w.id);
+                          router.refresh();
+                        });
+                      }}
+                      className={cn(item, "py-1 disabled:cursor-default", active && "bg-surface-2/70")}
+                    >
+                      <span className="grid size-5 shrink-0 place-items-center">
+                        {switching && pendingId === w.id ? (
+                          <LoaderCircle className="size-3.5 animate-spin text-muted motion-reduce:animate-none" aria-hidden />
+                        ) : active ? (
+                          <Check className="size-3.5 text-accent" aria-hidden />
+                        ) : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm" title={w.name}>
+                          {w.name}
+                        </span>
+                        <span className="block text-[11px] text-muted">{KIND_LABEL[w.kind]}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="p-1.5">
             {LINKS.map((link) => renderLink(link))}

@@ -7,7 +7,7 @@ fileMatchPattern: ['supabase/migrations/**', 'src/modules/**/queries.ts', 'src/m
 
 Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado manualmente** pelo usuário no SQL Editor (nesta ordem). Validação local pode usar PGlite num diretório temporário.
 
-## Migrations (`20261104000001` a `20261219000024`)
+## Migrations (`20261104000001` a `20261220000025`)
 
 1. `core_workspaces` — `profiles`, `workspaces`, `workspace_members` (papéis), RLS e helpers `is_workspace_member(uuid)` e `has_workspace_role(uuid, text[])`.
 2. `catalog` — `catalog_sources`; `catalog_entries` (`kind`: `rest_new|rest_old|soap|sdk`); `catalog_parameters`. Índices: `kind`, `tags` (GIN), `name` (trigram).
@@ -33,6 +33,7 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 22. `monitoring_interval_default_15` — intervalo padrão de 15 min.
 23. `ai_feedback` — avaliações 👍/👎 e fila de revisão (RLS: quem avalia grava; a equipe revisa).
 24. `ai_feedback_auto_meta` — origem automática (lacunas) e versão da configuração de cada resposta.
+25. `workspace_teams` — `workspaces.kind` (`time|cliente|pessoal`) e `archived_at`; `private.is_totvs_email` e novo `handle_new_user` (sem workspace pessoal para e-mail TOTVS, convite por e-mail ou cadastro com `invite` nos metadados); `workspace_invites` (só hash do token; RLS sem policies, só service role); FKs de `monitoring_snapshots`/`notifications` com `ON UPDATE CASCADE` e `move_environment(env, target)` (só service_role).
 
 Aplicadas pelo usuário até a 24.
 

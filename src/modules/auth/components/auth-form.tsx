@@ -13,7 +13,7 @@ const inputClass =
   "h-12 w-full rounded-xl bg-surface pl-10 pr-3.5 text-[15px] text-foreground shadow-sm ring-1 ring-border transition placeholder:text-muted/80 hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none aria-invalid:ring-danger";
 
 /** Alternância Entrar / Criar conta (links reais, para o voltar do navegador funcionar). */
-function ModeSwitch({ mode }: { mode: Mode }) {
+function ModeSwitch({ mode, hrefs = { login: "/login", signup: "/signup" } }: { mode: Mode; hrefs?: Record<Mode, string> }) {
   const item = (m: Mode, href: string, label: string) => (
     <Link
       href={href}
@@ -28,28 +28,37 @@ function ModeSwitch({ mode }: { mode: Mode }) {
   );
   return (
     <nav aria-label="Acesso" className="flex gap-1 rounded-xl bg-foreground/[0.06] p-1">
-      {item("login", "/login", "Entrar")}
-      {item("signup", "/signup", "Criar conta")}
+      {item("login", hrefs.login, "Entrar")}
+      {item("signup", hrefs.signup, "Criar conta")}
     </nav>
   );
 }
 
-export function AuthForm({ mode }: { mode: Mode }) {
+/** Vindo de um link de convite: o formulário volta para o link e o cadastro leva a marca do convite. */
+export type InviteContext = { token: string; workspaceName: string; domain: string | null };
+
+export function AuthForm({ mode, invite = null }: { mode: Mode; invite?: InviteContext | null }) {
   const isSignup = mode === "signup";
+  const hrefs = invite ? { login: `/convite/${invite.token}?modo=entrar`, signup: `/convite/${invite.token}?modo=cadastro` } : undefined;
   const [state, action, pending] = useActionState(isSignup ? signup : login, undefined);
 
   return (
     <div className="space-y-8 animate-fade-in">
-      <ModeSwitch mode={mode} />
+      <ModeSwitch mode={mode} hrefs={hrefs} />
 
       <div className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">{isSignup ? "Crie sua conta" : "Bem-vindo de volta"}</h1>
         <p className="text-sm text-muted">
-          {isSignup ? "Use seu e-mail corporativo. Cada conta começa com um workspace próprio." : "Entre para continuar suas investigações."}
+          {invite
+            ? `${isSignup ? "Crie a conta" : "Entre"} para participar de ${invite.workspaceName}${invite.domain ? ` (só e-mails @${invite.domain})` : ""}.`
+            : isSignup
+              ? "Use seu e-mail corporativo. Quem é da TOTVS entra no workspace do time pelo link de convite."
+              : "Entre para continuar suas investigações."}
         </p>
       </div>
 
       <form action={action} className="space-y-4" noValidate>
+        {invite && (isSignup ? <input type="hidden" name="invite" value={invite.token} /> : <input type="hidden" name="next" value={`/convite/${invite.token}`} />)}
         {isSignup && <Field id="name" label="Nome" icon={User} autoComplete="name" placeholder="Seu nome" errors={state?.errors?.name} />}
         <Field id="email" label="E-mail" type="email" icon={Mail} autoComplete="email" placeholder="nome@totvs.com.br" errors={state?.errors?.email} />
         <PasswordField

@@ -7,7 +7,7 @@ import { NAV_ITEMS } from "../nav-items";
 import { toggleMobileOpen, useSidebarState } from "../sidebar-store";
 import { SIDEBAR_ID } from "./sidebar";
 import { CommandPalette } from "./command-palette";
-import { UserMenu } from "./user-menu";
+import { UserMenu, type WorkspaceChoice } from "./user-menu";
 import { NotificationsBell } from "@/modules/notifications/components/notifications-bell";
 import { EnvironmentSwitcher } from "@/modules/environments/components/environment-switcher";
 import { useCatalogBackHref } from "@/modules/catalog/components/catalog-back-link";
@@ -42,7 +42,19 @@ function PageTitle() {
  * Cabeçalho translúcido (o conteúdo passa por trás com desfoque), sem linha divisória.
  * À esquerda, a página e o ambiente em uso; à direita, busca, avisos e o menu da conta (com o tema).
  */
-export function AppHeader({ email, fullName = null, staff = false }: { email: string; fullName?: string | null; staff?: boolean }) {
+export function AppHeader({
+  email,
+  fullName = null,
+  staff = false,
+  workspaces = [],
+  activeWorkspaceId = null,
+}: {
+  email: string;
+  fullName?: string | null;
+  staff?: boolean;
+  workspaces?: WorkspaceChoice[];
+  activeWorkspaceId?: string | null;
+}) {
   const { mobileOpen } = useSidebarState();
 
   return (
@@ -71,7 +83,7 @@ export function AppHeader({ email, fullName = null, staff = false }: { email: st
         </div>
         <NotificationsBell />
         <span aria-hidden className="mx-2 h-5 w-px bg-border" />
-        <UserMenu email={email} fullName={fullName} staff={staff} />
+        <UserMenu email={email} fullName={fullName} staff={staff} workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} />
       </div>
     </header>
   );

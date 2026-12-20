@@ -31,7 +31,7 @@ export default function SettingsPage() {
 
 async function EnvironmentList() {
   const [environments, { workspaces }] = await Promise.all([listEnvironments(), listWorkspaces()]);
-  const adminWorkspaces = workspaces.filter((w) => w.myRole === "owner" || w.myRole === "admin").map((w) => ({ id: w.id, name: w.name }));
+  const adminWorkspaces = workspaces.filter((w) => !w.archived && (w.myRole === "owner" || w.myRole === "admin")).map((w) => ({ id: w.id, name: w.name }));
   return <EnvironmentsManager environments={environments} adminWorkspaces={adminWorkspaces} />;
 }
 

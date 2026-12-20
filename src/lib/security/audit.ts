@@ -27,6 +27,12 @@ export type AuditAction =
   | "member.add"
   | "member.role"
   | "member.remove"
+  | "member.transfer"
+  | "invite.create"
+  | "invite.revoke"
+  | "invite.accept"
+  | "environment.move"
+  | "workspace.update"
   | "widget_token.create"
   | "widget_token.revoke"
   | "feedback.review";

@@ -53,11 +53,14 @@ Execuções REST/SOAP do workspace (25/página), busca + filtros, detalhe mascar
 ## Conta e administração
 
 - **Ambientes (`/ambientes`)** — cadastro, credenciais (owner/admin; cifradas via admin client), acesso ao portal, Ativo/Inativo, intervalo de coleta. Tipos de auth em `environments/constants.ts` (`none`, `basic`, `bearer`, `header`, `oauth1`).
-- **Membros (`/clientes`)** — workspaces e membros (`workspaces/`).
+- **Workspaces (`/clientes`)** — workspaces (`kind`: time/cliente/pessoal; arquivados somem para quem não é staff), membros e **links de convite** (`workspaces/`: `invite-token.ts` puro com hash/domínio/estado, `invites.ts` leitura com service role, `actions.ts` com `createInvite`/`revokeInvite`/`acceptInvite`/`selectWorkspace`). Link público em `/convite/[token]` (em `PUBLIC_PATHS`): logado aceita por POST; sem conta, login/cadastro voltam ao link (cadastro leva `invite` nos metadados e não cria workspace pessoal).
+- **Workspace ativo** — `lib/workspace.ts`: cookie `fis-ws` validado contra as participações, ignorando arquivados (`pickActiveWorkspace` em `workspaces/active.ts`); senão o mais antigo. `selectEnvironment` grava o workspace do ambiente; o menu da conta troca o workspace. Sem nenhum workspace, o layout mostra `NoWorkspaceNotice`.
 - **Perfil (`/conta`)** — dados do usuário e avatar (`profile/`).
 - **Widget do Fluig** — tokens `hbw_` (`widget-api/`), rotas `/api/widget/v1/*`; pacote gerado por `npm run build:fluig-widget`.
 
 ## Área interna (`/interno`, só equipe da plataforma)
+
+- **Usuários e workspaces (`/interno/usuarios`)** — `workspaces/staff-queries.ts` (service role após `getPlatformRole()`) e `staff-actions.ts`: `transferMember` (mover/adicionar; não deixa origem com outros membros sem owner), `moveEnvironment` (rpc `move_environment`, só service_role) e `updateWorkspaceKind` (nome, tipo, arquivar). Auditoria `member.transfer`, `environment.move`, `workspace.update`.
 
 - **Avaliações (`/interno/avaliacoes`)** — fila de 👍/👎 e lacunas (`feedback/`): filtros por superfície, motivo, origem e status; revisão (Revisado, Virou caso de teste, Descartado) com anotação; exportação CSV dos casos de teste; métricas por superfície e motivo; versão da configuração de cada resposta (`config-version.ts`). `npm run avaliar` usa os casos de teste.
 - **Base de conhecimento (`/interno/base-conhecimento`)** — visualizador dos documentos e trechos ingeridos (`kb-viewer/`).

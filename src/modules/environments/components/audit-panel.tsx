@@ -19,10 +19,16 @@ const LABEL: Record<string, string> = {
   "log.download": "Baixou o log do servidor",
   "staff.access": "Analista TOTVS acessou o ambiente",
   "staff.join": "Analista TOTVS entrou como admin",
-  "workspace.create": "Criou o cliente",
+  "workspace.create": "Criou o workspace",
+  "workspace.update": "Alterou o workspace",
   "member.add": "Adicionou membro",
   "member.role": "Mudou o papel de um membro",
   "member.remove": "Removeu membro",
+  "member.transfer": "Staff transferiu um membro",
+  "invite.create": "Criou link de convite",
+  "invite.revoke": "Cancelou link de convite",
+  "invite.accept": "Entrou por link de convite",
+  "environment.move": "Staff moveu o ambiente de workspace",
 };
 
 function summary(r: AuditRow): string {

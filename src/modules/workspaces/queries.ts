@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlatformRole } from "@/lib/platform";
+import { isMissingSchema, type WorkspaceKind } from "./active";
 
 export type MemberRole = "owner" | "admin" | "member" | "viewer";
 
@@ -9,6 +10,10 @@ export type WorkspaceSummary = {
   id: string;
   name: string;
   createdAt: string;
+  /** Time TOTVS, cliente ou pessoal (migration 0025; sem ela, "cliente"). */
+  kind: WorkspaceKind;
+  /** Arquivado: some das listas de quem não é da equipe da plataforma. */
+  archived: boolean;
   /** Papel do usuário neste cliente (null: analista TOTVS sem participação). */
   myRole: MemberRole | null;
   members: number;
@@ -20,28 +25,38 @@ export type WorkspaceSummary = {
 export type MemberRow = { userId: string; email: string | null; name: string | null; role: MemberRole; since: string };
 
 /**
- * Clientes (workspaces) visíveis: os do usuário (RLS) ou todos, para analista TOTVS. Sem dados de
+ * Workspaces visíveis: os do usuário (RLS) ou todos, para analista TOTVS. Sem dados de
  * credenciais. A contagem de membros e ambientes respeita o mesmo RLS.
  */
 export async function listWorkspaces(): Promise<{ platformRole: Awaited<ReturnType<typeof getPlatformRole>>; workspaces: WorkspaceSummary[] }> {
   const supabase = await createClient();
   const [{ data: auth }, platformRole] = await Promise.all([supabase.auth.getUser(), getPlatformRole()]);
   const uid = auth.user?.id;
-  const [{ data: ws }, { data: members }, { data: envs }] = await Promise.all([
-    supabase.from("workspaces").select("id, name, created_at").order("name"),
+  const [wsResult, { data: members }, { data: envs }] = await Promise.all([
+    supabase.from("workspaces").select("id, name, created_at, kind, archived_at").order("name"),
     supabase.from("workspace_members").select("workspace_id, user_id, role"),
     supabase.from("fluig_environments").select("workspace_id"),
   ]);
+  // Sem a migration 0025 (colunas kind/archived_at), lê só o básico.
+  const ws = !wsResult.error
+    ? wsResult.data
+    : isMissingSchema(wsResult.error)
+      ? (await supabase.from("workspaces").select("id, name, created_at").order("name")).data
+      : [];
   const count = (rows: { workspace_id: string }[] | null, id: string) => (rows ?? []).filter((r) => r.workspace_id === id).length;
   return {
     platformRole,
-    workspaces: (ws ?? []).map((w) => {
+    workspaces: ((ws ?? []) as { id: string; name: string; created_at: string; kind?: WorkspaceKind; archived_at?: string | null }[])
+      .filter((w) => platformRole !== null || !w.archived_at)
+      .map((w) => {
       const mine = (members ?? []).find((m) => m.workspace_id === w.id && m.user_id === uid);
       const myRole = (mine?.role as MemberRole | undefined) ?? null;
       return {
         id: w.id as string,
         name: w.name as string,
         createdAt: w.created_at as string,
+        kind: w.kind ?? "cliente",
+        archived: Boolean(w.archived_at),
         myRole,
         members: count(members as { workspace_id: string }[] | null, w.id as string),
         environments: count(envs as { workspace_id: string }[] | null, w.id as string),

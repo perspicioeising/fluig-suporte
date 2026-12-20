@@ -23,6 +23,10 @@ import { Avatar } from "@/modules/profile/components/avatar";
 import { addMember, createWorkspace, joinAsAdmin, removeMember, updateMemberRole } from "../actions";
 import { ROLE_HINT, ROLE_LABEL, ROLE_ORDER, ROLE_PLURAL, canRemoveMember, sortMembers, splitClients, type MemberRole } from "../members-view";
 import type { MemberRow, WorkspaceSummary } from "../queries";
+import type { InviteListItem } from "../invites";
+import { KIND_LABEL, type WorkspaceKind } from "../active";
+import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
+import { InviteLinks } from "./invite-links";
 
 const field =
   "h-10 rounded-lg bg-surface px-3 text-sm ring-1 ring-border transition placeholder:text-muted hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none";
@@ -62,7 +66,7 @@ function Stat({ icon: Icon, children }: { icon: LucideIcon; children: React.Reac
   );
 }
 
-/** Novo cliente (só admin TOTVS): fica recolhido atrás de um botão na lista de clientes. */
+/** Novo workspace (só admin TOTVS): fica recolhido atrás de um botão na lista. */
 function CreateWorkspace({ onClose }: { onClose: () => void }) {
   const [state, action, pending] = useActionState(createWorkspace, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -72,10 +76,10 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
   return (
     <form ref={ref} action={action} className="space-y-2 rounded-xl bg-surface-2/40 p-3 ring-1 ring-accent/30">
       <label htmlFor="new-client" className="text-xs font-medium">
-        Nome do novo cliente (empresa)
+        Nome do novo workspace
       </label>
       <div className="flex gap-2">
-        <input id="new-client" name="name" autoFocus placeholder="Ex.: Empresa S.A." className={cn(field, "min-w-0 flex-1")} />
+        <input id="new-client" name="name" autoFocus placeholder="Ex.: Suporte Prime ou Empresa S.A." className={cn(field, "min-w-0 flex-1")} />
         <button type="submit" disabled={pending} className={primary}>
           {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Plus className="size-4" aria-hidden />}
           Criar
@@ -84,7 +88,18 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <p className="text-[11px] text-muted">Depois de criar, convide o responsável pelo cliente como owner.</p>
+      <fieldset className="flex flex-wrap gap-3 text-xs">
+        <legend className="sr-only">Tipo</legend>
+        <label className="inline-flex items-center gap-1.5">
+          <input type="radio" name="kind" value="time" defaultChecked className="accent-[var(--color-accent)]" />
+          Time TOTVS
+        </label>
+        <label className="inline-flex items-center gap-1.5">
+          <input type="radio" name="kind" value="cliente" className="accent-[var(--color-accent)]" />
+          Cliente
+        </label>
+      </fieldset>
+      <p className="text-[11px] text-muted">Depois de criar, convide as pessoas por e-mail ou por link.</p>
       <Message state={state} />
     </form>
   );
@@ -162,7 +177,7 @@ function MemberRoleSelect({ workspaceId, member, canGrantOwner }: { workspaceId:
         disabled={pending || locked}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
         aria-label={`Papel de ${member.name ?? member.email ?? "membro"}`}
-        title={locked ? "Só o owner do cliente ou um admin TOTVS mexe no papel de owner" : ROLE_HINT[member.role]}
+        title={locked ? "Só o owner do workspace ou um admin TOTVS mexe no papel de owner" : ROLE_HINT[member.role]}
         className="h-8 cursor-pointer rounded-lg bg-surface px-2 text-xs ring-1 ring-border transition hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none disabled:cursor-default disabled:opacity-70"
       >
         {ROLE_ORDER.filter((r) => r !== "owner" || canGrantOwner || member.role === "owner").map((r) => (
@@ -193,7 +208,7 @@ function RemoveMember({ workspaceId, member, isMe }: { workspaceId: string; memb
         type="button"
         onClick={() => setConfirming(true)}
         aria-label={`Remover ${who}`}
-        title="Remover do cliente"
+        title="Remover do workspace"
         className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-danger/10 hover:text-danger"
       >
         <Trash2 className="size-4" aria-hidden />
@@ -231,6 +246,7 @@ function ClientRow({ client, selected }: { client: WorkspaceSummary; selected: b
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{client.name}</span>
           <span className="block truncate text-[11px] text-muted">
+            {client.archived ? "Arquivado · " : `${KIND_LABEL[client.kind]} · `}
             {countLabel(client.environments, "ambiente", "ambientes")} · {countLabel(client.members, "membro", "membros")}
           </span>
         </span>
@@ -241,7 +257,8 @@ function ClientRow({ client, selected }: { client: WorkspaceSummary; selected: b
 }
 
 /**
- * Clientes (empresas) e quem tem acesso a cada um. Cliente vê só os dele; analista TOTVS vê todos.
+ * Workspaces (times TOTVS e clientes) e quem tem acesso a cada um. Cada pessoa vê só os dela; a
+ * equipe da plataforma vê todos.
  * Owner/admin do cliente e admin TOTVS convidam e gerenciam membros; analista TOTVS pode entrar
  * no cliente como admin (fica na auditoria) quando precisar alterar algo.
  */
@@ -249,12 +266,15 @@ export function WorkspacesManager({
   workspaces,
   selectedId,
   members,
+  invites = null,
   platformRole,
   currentUserId = null,
 }: {
   workspaces: WorkspaceSummary[];
   selectedId: string | null;
   members: MemberRow[];
+  /** Links de convite do workspace escolhido (null: sem a migration 0025 ou sem permissão). */
+  invites?: InviteListItem[] | null;
   platformRole: "analyst" | "admin" | null;
   /** Para marcar "você" na lista de membros. */
   currentUserId?: string | null;
@@ -288,8 +308,9 @@ export function WorkspacesManager({
         <p className="flex items-start gap-2 rounded-xl bg-accent/8 px-3.5 py-2.5 text-xs">
           <ShieldCheck className="mt-px size-4 shrink-0 text-accent" aria-hidden />
           <span>
-            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os clientes em modo leitura.
-            Para alterar ambientes de um cliente, entre nele como admin (fica registrado na auditoria do cliente).
+            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os workspaces em modo leitura.
+            Para alterar ambientes de um workspace, entre nele como admin (fica registrado na auditoria). Transferir pessoas e ambientes fica em
+            Usuários e workspaces, no menu da conta.
           </span>
         </p>
       )}
@@ -301,12 +322,12 @@ export function WorkspacesManager({
             <div className="space-y-3 border-b border-border/60 p-4">
               <div className="flex h-8 items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">
-                  Clientes <span className="font-normal text-muted">{workspaces.length.toLocaleString("pt-BR")}</span>
+                  Workspaces <span className="font-normal text-muted">{workspaces.length.toLocaleString("pt-BR")}</span>
                 </h2>
                 {platformRole === "admin" && !creating && (
                   <button type="button" onClick={() => setCreating(true)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-accent hover:bg-accent/10">
                     <Plus className="size-3.5" aria-hidden />
-                    Novo cliente
+                    Novo workspace
                   </button>
                 )}
               </div>
@@ -317,18 +338,18 @@ export function WorkspacesManager({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar cliente…"
-                  aria-label="Buscar cliente"
+                  placeholder="Buscar workspace…"
+                  aria-label="Buscar workspace"
                   className={cn(field, "h-9 w-full bg-surface-2/40 pl-9")}
                 />
               </div>
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2 @max-4xl/main:max-h-96">
-              {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">Nenhum cliente com esse nome.</p>}
+              {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">Nenhum workspace com esse nome.</p>}
               {platformRole && mine.length > 0 && others.length > 0 ? (
                 <>
                   <ClientGroup title="Você participa" clients={mine} selectedId={selectedId} />
-                  <ClientGroup title="Demais clientes" clients={others} selectedId={selectedId} />
+                  <ClientGroup title="Demais workspaces" clients={others} selectedId={selectedId} />
                 </>
               ) : (
                 <ul className="space-y-0.5">
@@ -345,7 +366,7 @@ export function WorkspacesManager({
           {!selected ? (
             <div className="p-10 text-center">
               <Building2 className="mx-auto size-8 text-muted" aria-hidden />
-              <p className="mt-3 text-sm text-muted">Escolha um cliente para ver quem tem acesso.</p>
+              <p className="mt-3 text-sm text-muted">Escolha um workspace para ver quem tem acesso.</p>
             </div>
           ) : (
             <>
@@ -358,6 +379,7 @@ export function WorkspacesManager({
                   <div className="flex flex-wrap gap-1.5">
                     <Stat icon={Server}>{countLabel(selected.environments, "ambiente", "ambientes")}</Stat>
                     <Stat icon={Users}>{countLabel(selected.members, "membro", "membros")}</Stat>
+                    <Stat icon={Building2}>{selected.archived ? "Arquivado" : KIND_LABEL[selected.kind as WorkspaceKind]}</Stat>
                     {selected.myRole && <Stat icon={ShieldCheck}>Você: {ROLE_LABEL[selected.myRole]}</Stat>}
                   </div>
                 </div>
@@ -365,7 +387,7 @@ export function WorkspacesManager({
                   {platformRole && !selected.myRole && (
                     <form action={joinAsAdmin}>
                       <input type="hidden" name="workspaceId" value={selected.id} />
-                      <button type="submit" className={secondary} title="Fica registrado na auditoria do cliente">
+                      <button type="submit" className={secondary} title="Fica registrado na auditoria do workspace">
                         <LogIn className="size-4" aria-hidden />
                         Entrar como admin
                       </button>
@@ -391,7 +413,7 @@ export function WorkspacesManager({
                 </div>
 
                 {sorted.length === 0 ? (
-                  <p className="rounded-xl bg-surface-2/50 py-8 text-center text-sm text-muted">Ninguém ainda. Convide o responsável pelo cliente como owner.</p>
+                  <p className="rounded-xl bg-surface-2/50 py-8 text-center text-sm text-muted">Ninguém ainda. Convide o responsável pelo workspace como owner.</p>
                 ) : (
                   <ul className="divide-y divide-border/60 rounded-xl ring-1 ring-border/60">
                     {sorted.map((m) => {
@@ -425,6 +447,15 @@ export function WorkspacesManager({
                       );
                     })}
                   </ul>
+                )}
+
+                {selected.canManage && (
+                  <InviteLinks
+                    key={selected.id}
+                    workspaceId={selected.id}
+                    invites={invites}
+                    defaultDomain={selected.kind === "time" ? TEAM_DEFAULT_DOMAIN : ""}
+                  />
                 )}
 
                 <details className="group rounded-xl bg-surface-2/40 px-3.5 py-2.5 text-sm">

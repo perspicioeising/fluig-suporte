@@ -107,8 +107,8 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/clientes",
     accountMenu: true,
-    label: "Membros",
-    description: "Quem tem acesso aos ambientes e o papel de cada um (convites por e-mail).",
+    label: "Workspaces",
+    description: "Times e clientes: quem tem acesso aos ambientes, o papel de cada um e os convites (e-mail ou link).",
     icon: Building2,
   },
   {

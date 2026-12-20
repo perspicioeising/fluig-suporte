@@ -62,7 +62,7 @@ O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham co
     body: md`
 Siga esta ordem na primeira vez. Leva poucos minutos.
 
-1. **Crie sua conta ou entre.** Na tela inicial use e-mail e senha (mínimo de 8 caracteres, com ao menos uma letra e um número). Dependendo da configuração, você receberá um e-mail de confirmação. Ao criar a conta, o app cria automaticamente o seu **workspace pessoal**, onde você é o proprietário.
+1. **Crie sua conta ou entre.** Na tela inicial use e-mail e senha (mínimo de 8 caracteres, com ao menos uma letra e um número). Dependendo da configuração, você receberá um e-mail de confirmação. Quem é de um time TOTVS ou de um cliente entra pelo **link de convite** do workspace (ou pelo convite por e-mail). Sem convite, e-mails de fora da TOTVS ganham um **workspace pessoal**, onde a pessoa é a proprietária; e-mails da TOTVS entram sem workspace e pedem o link ao admin do time.
 2. **Cadastre um ambiente** em **Ambientes** (menu do avatar). Informe um nome (por exemplo "QA"), a URL base (por exemplo ‵https://meu-ambiente.fluig.com‵) e o tipo de autenticação. Veja [Ambientes e credenciais](#ambientes-credenciais) para escolher o tipo certo.
 3. **Cadastre as credenciais** do ambiente (no cartão do ambiente, abra "Credenciais"). Elas são cifradas e nunca mais exibidas.
 4. **Explore o catálogo** em **APIs Fluig**. Busque por um método (ex.: ‵getAvailableDatasets‵), serviço (‵ECMDatasetService‵) ou caminho.
@@ -661,9 +661,18 @@ O login usa **Supabase Auth**. Os dados são isolados por **workspace** com **Ro
 | **Membro** | Usar API Tester, Laboratório SOAP, Construtor, Assistente e Diagnóstico; salvar coleções. |
 | **Leitor** | Apenas consultar dados; não executa chamadas nem usa a IA. |
 
-### Clientes e analistas TOTVS
+### Workspaces: times, clientes e analistas TOTVS
 
-Cada **cliente** (empresa) é um workspace, e os ambientes dele (por exemplo HML e PRD) ficam lá. Quem é do cliente só enxerga o próprio cliente. Em **Membros** (menu do avatar), owner e admin do cliente convidam pessoas por e-mail e definem o papel; quem ainda não tem conta recebe um convite, define a senha no primeiro acesso e entra direto no cliente.
+Cada **time TOTVS** (Suporte padrão, Prime, Cloud, Consultoria...) e cada **cliente** (empresa) é um workspace, e os ambientes dele (por exemplo HML e PRD) ficam lá. Cada pessoa só enxerga os workspaces de que participa. Em **Workspaces** (menu do avatar), owner e admin convidam pessoas e definem o papel de duas formas:
+
+- **Por e-mail:** quem ainda não tem conta recebe um convite, define a senha no primeiro acesso e entra direto no workspace.
+- **Por link:** em **Links de convite**, gere um link com o papel, a validade (1, 7 ou 30 dias), um limite de usos opcional e, se quiser, um domínio de e-mail aceito (por exemplo ‵totvs.com.br‵, que vale também para subdomínios como ‵ext.totvs.com.br‵). O link aparece **uma vez só**, na criação; copie e envie. Quem abre o link entra na conta (ou cria uma) e clica em **Entrar no workspace**. Um link pode ser cancelado a qualquer momento.
+
+Quem participa de mais de um workspace escolhe o **workspace ativo** no menu do avatar; escolher um ambiente no cabeçalho também ativa o workspace dele. Coleções, conversas e avisos seguem o workspace ativo.
+
+No cadastro sem convite, só e-mails de fora da TOTVS ganham um **workspace pessoal**. Quem é da TOTVS (‵totvs.com.br‵ e subdomínios, ‵totvs.com‵, ‵fluig.com‵) entra sem workspace e pede ao admin do time o link de convite.
+
+A **equipe da plataforma** organiza os workspaces em **Usuários e workspaces** (menu do avatar): transfere pessoas (mover, saindo da origem, ou adicionar, ficando nos dois), move ambientes de um workspace para outro (as coletas do Monitoramento, os avisos e os tokens do widget vão junto; histórico e requisições salvas ficam onde estavam, sem o vínculo com o ambiente), define o tipo (time, cliente ou pessoal) e arquiva workspaces que ficaram vazios. Nada é apagado e tudo fica na auditoria.
 
 **Analistas TOTVS** têm um papel de plataforma, gravado só pelo servidor: veem **todos os clientes**, mas em **modo leitura** (Monitoramento, DevTools, consultas no Tester e no SOAP). Para alterar ambientes ou credenciais de um cliente, o analista usa **Entrar como admin** no cliente; o acesso aos ambientes do cliente e a entrada ficam registrados na **auditoria do cliente**. Administradores TOTVS também criam clientes e gerenciam membros de qualquer cliente. Com vários clientes visíveis, o seletor de ambiente e as listas mostram e buscam pelo nome do cliente.
 
@@ -861,7 +870,7 @@ Esta seção é para quem mantém a instalação do app.
 4. **Busca semântica (opcional):** rode ‵npm run ingest -- --source=lynn-kb‵ na máquina do administrador. O script copia a base de conhecimento do Hubble para uma base própria no LYNN ("Hubble – documentação Fluig"), treina, publica e mostra o ‵LYNN_KB_ID‵. Coloque esse id no ‵.env‵ e na Vercel. Rode de novo depois de cada importação: só o que mudou é reenviado. A chave do app precisa do escopo ‵kb:run‵.
 5. Faça uma pergunta no Assistente. Se algo estiver errado, a mensagem indica o motivo: chave recusada (401), sem permissão para o agente (403), projeto ou agente inexistente (404) ou limite de requisições (429).
 
-Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL Configuration**, defina o **Site URL** do app e inclua ‵/auth/callback‵ nas **Redirect URLs**.
+Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL Configuration**, defina o **Site URL** do app e inclua ‵/auth/callback**‵ nas **Redirect URLs** (com os asteriscos: o cadastro por link de convite volta com ‵?next=/convite/...‵).
 
 ### Migrations (SQL Editor do Supabase, nesta ordem)
 
@@ -872,6 +881,7 @@ Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL
 5. ‵20261104000005_parameter_argument_location.sql‵ (argumentos de métodos SOAP/SDK)
 6. ‵20261104000006_kb_fulltext_search.sql‵ (busca do assistente)
 7. ‵20261104000007_catalog_topics.sql‵ (assuntos do catálogo); depois rode ‵npm run ingest -- --source=topics‵ para classificar as entradas já importadas
+8. As demais, na ordem do nome do arquivo, até ‵20261220000025_workspace_teams.sql‵ (times, links de convite e transferência pelo staff)
 
 Todas são idempotentes.
 

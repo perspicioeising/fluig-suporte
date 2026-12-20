@@ -16,7 +16,7 @@ export const ROLE_PLURAL: Record<MemberRole, string> = { owner: "owners", admin:
 export const ROLE_HINT: Record<MemberRole, string> = {
   owner: "Tudo, inclusive conceder e retirar o papel de owner.",
   admin: "Gerencia ambientes, credenciais e membros.",
-  member: "Usa as ferramentas nos ambientes do cliente.",
+  member: "Usa as ferramentas nos ambientes do workspace.",
   viewer: "Só consulta, sem alterar nada.",
 };
 

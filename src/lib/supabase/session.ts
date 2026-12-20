@@ -4,7 +4,8 @@ import { getSupabaseEnv } from "./env";
 
 // /definir-senha: o link do convite chega com a sessão no fragmento da URL, aplicada pela própria página.
 // /esqueci-senha: pedido do link de redefinição, feito por quem não consegue entrar.
-const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/definir-senha", "/esqueci-senha"];
+// /convite: link de convite para um workspace; quem não tem conta entra ou se cadastra por ele.
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/definir-senha", "/esqueci-senha", "/convite"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some(

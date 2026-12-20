@@ -4,6 +4,9 @@ import * as z from "zod";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { appOrigin } from "@/lib/app-origin";
+import { findInvite } from "@/modules/workspaces/invites";
+import { INVITE_STATE_MESSAGE, emailMatchesDomain, inviteState, inviteTokenPrefix } from "@/modules/workspaces/invite-token";
+import { safeNextPath } from "./redirect";
 import { describeChangePasswordError, describeResetError, describeSignupError } from "./errors";
 import {
   ChangePasswordSchema,
@@ -37,7 +40,8 @@ export async function login(
     return { message: "E-mail ou senha inválidos." };
   }
 
-  redirect("/dashboard");
+  // Vindo de um link de convite, volta para ele (só caminho interno).
+  redirect(safeNextPath(str(formData.get("next")), "/dashboard") ?? "/dashboard");
 }
 
 export async function signup(
@@ -55,14 +59,30 @@ export async function signup(
   }
 
   const { name, email, password } = parsed.data;
+
+  // Cadastro pelo link de convite: confere o link e o domínio antes de criar a conta. A marca
+  // "invite" faz o banco não criar workspace pessoal (migration 0025); o aceite é feito no link.
+  const inviteToken = str(formData.get("invite")).trim();
+  let invite: { prefix: string; next: string } | null = null;
+  if (inviteToken) {
+    const found = await findInvite(inviteToken);
+    if (!found) return { message: "Link de convite inválido." };
+    const state = inviteState(found.invite);
+    if (state !== "ativo") return { message: INVITE_STATE_MESSAGE[state] };
+    if (!emailMatchesDomain(email, found.invite.allowed_domain)) {
+      return { errors: { email: [`Este convite é só para e-mails @${found.invite.allowed_domain}.`] } };
+    }
+    invite = { prefix: inviteTokenPrefix(inviteToken), next: `/convite/${inviteToken}` };
+  }
+
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      data: { full_name: name },
-      emailRedirectTo: `${await appOrigin()}/auth/callback`,
+      data: invite ? { full_name: name, invite: invite.prefix } : { full_name: name },
+      emailRedirectTo: `${await appOrigin()}/auth/callback${invite ? `?next=${encodeURIComponent(invite.next)}` : ""}`,
     },
   });
 
@@ -76,11 +96,13 @@ export async function signup(
   if (!data.session) {
     return {
       ok: true,
-      message: "Conta criada. Enviamos um e-mail para confirmar o cadastro: abra o link para entrar.",
+      message: invite
+        ? "Conta criada. Enviamos um e-mail para confirmar o cadastro: abra o link e aceite o convite."
+        : "Conta criada. Enviamos um e-mail para confirmar o cadastro: abra o link para entrar.",
     };
   }
 
-  redirect("/dashboard");
+  redirect(invite?.next ?? "/dashboard");
 }
 
 /**

@@ -22,7 +22,7 @@ Produção: `https://fluig-suporte.vercel.app` · Guia detalhado de Análise de 
 | Análises | server.log, configurações, diagnóstico e DevTools | `/analise` |
 | Monitoramento | Saúde, linha do tempo, recursos, banco, licenças e artefatos de um ambiente | `/monitoramento` |
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
-| Ambientes · Membros · Perfil (menu da conta) | Cadastro e credenciais · workspaces e membros · dados do usuário | `/ambientes`, `/clientes`, `/conta` |
+| Ambientes · Workspaces · Perfil (menu da conta) | Cadastro e credenciais · workspaces, membros e links de convite · dados do usuário | `/ambientes`, `/clientes`, `/conta` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
 | Ferramentas avançadas | Construtor, API Tester, SOAP e Diagnóstico completos (menu recolhível e Ctrl+K) | `/construtor`, `/tester`, `/soap`, `/diagnostico` |
 | Área interna (equipe) | Fila de avaliações e visualizador da base de conhecimento | `/interno/avaliacoes`, `/interno/base-conhecimento` |
@@ -94,7 +94,10 @@ Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, re
 ## 8. Ambientes, membros e widget
 
 - **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais.
-- **Membros (`/clientes`):** workspaces e papéis (owner, admin, member, viewer).
+- **Workspaces (`/clientes`):** times TOTVS, clientes e workspaces pessoais; papéis (owner, admin, member, viewer); convite por e-mail ou por **link** (papel, validade de 1/7/30 dias, limite de usos e domínio aceito opcionais; só o hash do token fica no banco). Página pública do link: `/convite/[token]`.
+- **Workspace ativo:** escolhido no menu da conta (cookie `fis-ws`) ou pelo ambiente selecionado no cabeçalho; vale para coleções, conversas e avisos.
+- **Cadastro:** sem convite, só e-mail de fora da TOTVS ganha workspace pessoal; e-mail TOTVS (`totvs.com.br` e subdomínios, `totvs.com`, `fluig.com`) e cadastro por link não ganham.
+- **Usuários e workspaces (`/interno/usuarios`, equipe):** transferir pessoas (mover ou adicionar), mover ambientes entre workspaces (coletas, avisos e tokens do widget vão junto), definir o tipo e arquivar. Tudo auditado.
 - **Widget do Fluig:** o pacote `hubble_painel` (`npm run build:fluig-widget`) leva o painel para dentro do portal; o widget chama `/api/widget/v1/*` com token `hbw_`.
 
 ## 9. Avaliações e qualidade das respostas
