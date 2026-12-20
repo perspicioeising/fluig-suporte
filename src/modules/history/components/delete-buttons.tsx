@@ -34,7 +34,7 @@ export function DeleteHistoryItemButton({ id, closeHref }: { id: string; closeHr
           if (!window.confirm("Excluir este registro do histórico? A ação não pode ser desfeita.")) return;
           run(() => deleteHistoryItem(id), () => router.replace(closeHref, { scroll: false }));
         }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-danger/40 px-3 py-1.5 text-sm text-danger hover:bg-danger/10 disabled:opacity-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
       >
         <Trash2 className="size-4" aria-hidden />
         {pending ? "Excluindo..." : "Excluir"}
@@ -61,9 +61,9 @@ export function DeleteFilteredButton({ filter, filtered }: { filter: HistoryFilt
           if (!window.confirm(text)) return;
           run(() => deleteFilteredHistory(filter));
         }}
-        className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-danger hover:bg-danger/10 disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-50"
       >
-        <Trash2 className="size-4" aria-hidden />
+        <Trash2 className="size-3.5" aria-hidden />
         {pending ? "Excluindo..." : label}
       </button>
       {message && (

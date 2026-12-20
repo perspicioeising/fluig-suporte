@@ -559,9 +559,11 @@ No SOAP, o histórico guarda o envelope **com os marcadores** ‵{{ENV_USERNAME}
 
 ### Tela Histórico
 
+Abre pelo botão discreto **Histórico** ao lado da busca do Catálogo (ou pelo Ctrl+K). No topo ficam os números das chamadas com os filtros atuais: total, taxa de sucesso, com erro e a divisão REST · SOAP.
+
 1. **Buscar:** digite parte da URL, do método, da operação SOAP ou da mensagem de erro. A lista atualiza enquanto você digita e não diferencia maiúsculas de minúsculas.
-2. **Filtrar** por tipo (REST ou SOAP), resultado (**Sucesso 2xx** ou **Erro ou sem resposta**), período (24 horas, 7 ou 30 dias), ambiente e **Somente as minhas**.
-3. **Clique em um registro** para ver o detalhe: headers e corpo da requisição e da resposta (com valores sensíveis mascarados).
+2. **Filtrar:** as abas **Todas**, **Sucesso** (2xx) e **Com erro** (fora de 2xx ou sem resposta) mostram quantas há em cada uma; ao lado da busca, tipo (REST ou SOAP), período (24 horas, 7 ou 30 dias), ambiente e **Só as minhas**.
+3. **Clique em um registro** para abrir o detalhe num painel lateral (Esc fecha): headers e corpo da requisição e da resposta (com valores sensíveis mascarados).
 4. No detalhe:
    - **Abrir no catálogo** (REST): abre a **Chamada livre** do catálogo com ambiente, método, caminho, parâmetros, headers e corpo. Valores que foram mascarados (‵***‵) voltam vazios e desligados, para você preencher de novo.
    - **Diagnosticar** abre o Diagnóstico com o registro anexado.

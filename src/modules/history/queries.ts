@@ -63,6 +63,29 @@ export async function listHistory(search: HistorySearch) {
   return { rows: (data ?? []) as HistoryRow[], total: count ?? 0, userId };
 }
 
+/**
+ * Números da tela (cartões e abas), com os mesmos filtros da lista: total e sucesso sem o filtro
+ * de resultado; REST e SOAP sem o filtro de tipo. "Com erro" = total - sucesso (inclui sem resposta).
+ */
+export async function historyCounts(filter: HistoryFilter): Promise<{ total: number; ok: number; erro: number; rest: number; soap: number }> {
+  const supabase = await createClient();
+  const userId = await currentUserId(supabase);
+  if (!userId) return { total: 0, ok: 0, erro: 0, rest: 0, soap: 0 };
+  const head = (f: HistoryFilter) =>
+    applyHistoryFilters(supabase.from("request_history").select("id", { count: "exact", head: true }), f, userId);
+  const noStatus = { ...filter, status: undefined };
+  const noKind = { ...filter, kind: undefined };
+  const [total, ok, rest, soap] = await Promise.all([
+    head(noStatus),
+    head({ ...noStatus, status: "ok" }),
+    head({ ...noKind, kind: "rest" }),
+    head({ ...noKind, kind: "soap" }),
+  ]);
+  const t = total.count ?? 0;
+  const o = ok.count ?? 0;
+  return { total: t, ok: o, erro: Math.max(0, t - o), rest: rest.count ?? 0, soap: soap.count ?? 0 };
+}
+
 export async function getHistoryDetail(id: string): Promise<HistoryDetail | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const supabase = await createClient();
