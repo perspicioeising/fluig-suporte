@@ -10,7 +10,7 @@ import {
   buildTargetUrl,
   getRunnableEnvironment,
 } from "@/modules/environments/runtime";
-import { downloadWsdlFromEnvironment, persistWsdl, removeWsdlFiles } from "./import";
+import { downloadWsdlFromEnvironment, persistWsdl } from "./import";
 import type { SoapImportState } from "./schemas";
 import { findSchemaImports, parseWsdl } from "./wsdl-parser";
 
@@ -196,14 +196,3 @@ export async function importWsdlFromEnvironment(
   };
 }
 
-export async function deleteWsdl(formData: FormData): Promise<void> {
-  const id = z.uuid().safeParse(formData.get("id"));
-  if (!id.success) return;
-
-  const supabase = await createClient();
-  const { data } = await supabase.from("soap_wsdls").select("storage_path").eq("id", id.data).maybeSingle();
-  const { error } = await supabase.from("soap_wsdls").delete().eq("id", id.data);
-  if (!error && data?.storage_path) await removeWsdlFiles([data.storage_path as string]);
-  revalidatePath("/ambientes");
-  revalidatePath("/catalogo", "layout");
-}

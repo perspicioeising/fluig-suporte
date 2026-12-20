@@ -2,24 +2,7 @@ import "server-only";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { MessageShape, SoapOperation } from "./types";
-import type { SoapOperationRecord, WsdlSummary } from "./schemas";
-
-export async function listWsdls(): Promise<WsdlSummary[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("soap_wsdls")
-    .select("id, name, target_namespace, created_at, soap_operations(count)")
-    .order("name", { ascending: true });
-  if (error) throw new Error("Não foi possível listar os WSDLs.");
-
-  return (data ?? []).map((row) => ({
-    id: row.id as string,
-    name: row.name as string,
-    target_namespace: row.target_namespace as string | null,
-    created_at: row.created_at as string,
-    operation_count: (row.soap_operations as unknown as { count: number }[])?.[0]?.count ?? 0,
-  }));
-}
+import type { SoapOperationRecord } from "./schemas";
 
 type OperationRow = {
   id: string;

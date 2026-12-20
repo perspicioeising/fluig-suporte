@@ -94,7 +94,7 @@ Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, ab
 
 ## 8. Ambientes, membros e widget
 
-- **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais. Lista dos **WSDLs importados** (conferir e excluir).
+- **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais.
 - **Workspaces (`/clientes`):** times TOTVS, clientes e workspaces pessoais; papéis (owner, admin, member, viewer); convite por e-mail ou por **link** (papel, validade de 1/7/30 dias, limite de usos e domínio aceito opcionais; só o hash do token fica no banco). Página pública do link: `/convite/[token]`.
 - **Workspace ativo:** escolhido no menu da conta (cookie `fis-ws`) ou pelo ambiente selecionado no cabeçalho; vale para coleções, conversas e avisos.
 - **Cadastro:** sem convite, só e-mail de fora da TOTVS ganha workspace pessoal; e-mail TOTVS (`totvs.com.br` e subdomínios, `totvs.com`, `fluig.com`) e cadastro por link não ganham.

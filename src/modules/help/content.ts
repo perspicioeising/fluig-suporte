@@ -271,7 +271,7 @@ A aba **Testar** oferece importar o WSDL do serviço ali mesmo:
 - **Do ambiente (recomendado):** o app baixa ‵/webdesk/<Serviço>?wsdl‵ do ambiente do cabeçalho.
 - **Por arquivo:** envie um ‵.wsdl‵ ou ‵.xml‵ de até 2 MB. Se o WSDL referenciar arquivos externos (import/include), o upload **não os baixa**; nesse caso importe pelo ambiente.
 
-Importar de novo um WSDL com o mesmo nome **substitui** o anterior. Os WSDLs importados aparecem em **Ambientes › WSDLs importados**, onde dá para conferir e excluir.
+Importar de novo um WSDL com o mesmo nome **substitui** o anterior.
 
 ### Testando
 
