@@ -22,7 +22,15 @@ export type WorkspaceSummary = {
   canManage: boolean;
 };
 
-export type MemberRow = { userId: string; email: string | null; name: string | null; role: MemberRole; since: string };
+export type MemberRow = {
+  userId: string;
+  email: string | null;
+  name: string | null;
+  role: MemberRole;
+  since: string;
+  /** Nunca entrou no app (convite ainda não aceito): pode receber o convite de novo. */
+  pending: boolean;
+};
 
 /**
  * Workspaces visíveis: os do usuário (RLS) ou todos, para analista TOTVS. Sem dados de
@@ -66,13 +74,27 @@ export async function listWorkspaces(): Promise<{ platformRole: Awaited<ReturnTy
   };
 }
 
-/** Membros de um cliente com e-mail (perfil lido no servidor depois da checagem de acesso pelo RLS). */
+/**
+ * Membros de um workspace com e-mail (perfil lido no servidor depois da checagem de acesso pelo
+ * RLS) e se já entraram alguma vez no app (Auth, service role; só o horário do último acesso).
+ */
 export async function listMembers(workspaceId: string): Promise<MemberRow[]> {
   const supabase = await createClient();
   const { data } = await supabase.from("workspace_members").select("user_id, role, created_at").eq("workspace_id", workspaceId).order("created_at");
   const rows = data ?? [];
   if (rows.length === 0) return [];
-  const { data: profiles } = await createAdminClient()
+  const admin = createAdminClient();
+  const ids = rows.map((r) => r.user_id as string);
+  // Último acesso de cada membro (poucos por workspace; falha vira "não pendente" para não exibir aviso errado).
+  const signedIn = new Map(
+    await Promise.all(
+      ids.map(async (id) => {
+        const { data: u, error } = await admin.auth.admin.getUserById(id);
+        return [id, error || !u.user ? true : Boolean(u.user.last_sign_in_at)] as const;
+      }),
+    ),
+  );
+  const { data: profiles } = await admin
     .from("profiles")
     .select("id, email, full_name")
     .in("id", rows.map((r) => r.user_id as string));
@@ -83,5 +105,6 @@ export async function listMembers(workspaceId: string): Promise<MemberRow[]> {
     name: (byId.get(r.user_id as string)?.full_name as string | null) ?? null,
     role: r.role as MemberRole,
     since: r.created_at as string,
+    pending: signedIn.get(r.user_id as string) === false,
   }));
 }

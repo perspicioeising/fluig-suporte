@@ -8,6 +8,7 @@ import {
   Check,
   LoaderCircle,
   LogIn,
+  MailPlus,
   Pencil,
   Plus,
   Search,
@@ -22,7 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { countLabel } from "@/lib/plural";
 import { Avatar } from "@/modules/profile/components/avatar";
-import { addMember, createWorkspace, joinAsAdmin, removeMember, updateMemberRole } from "../actions";
+import { addMember, createWorkspace, joinAsAdmin, removeMember, resendInvite, updateMemberRole } from "../actions";
 import { ROLE_HINT, ROLE_LABEL, ROLE_ORDER, ROLE_PLURAL, canRemoveMember, sortMembers, splitClients, type MemberRole } from "../members-view";
 import type { MemberRow, WorkspaceSummary } from "../queries";
 import type { InviteListItem } from "../invites";
@@ -199,6 +200,31 @@ function MemberRoleSelect({ workspaceId, member, canGrantOwner }: { workspaceId:
         ) : null}
       </span>
       {state?.message && !state.ok && <span className="text-[11px] text-danger">{state.message}</span>}
+    </form>
+  );
+}
+
+/** Reenviar o convite a quem nunca entrou no app (owner/admin ou equipe da plataforma). */
+function ResendInvite({ workspaceId, member }: { workspaceId: string; member: MemberRow }) {
+  const [state, action, pending] = useActionState(resendInvite, undefined);
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="userId" value={member.userId} />
+      <button
+        type="submit"
+        disabled={pending || state?.ok}
+        title="Manda de novo o e-mail para a pessoa definir a senha"
+        className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-accent transition-colors hover:bg-accent/10 disabled:opacity-60"
+      >
+        {pending ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : state?.ok ? <Check className="size-3.5" aria-hidden /> : <MailPlus className="size-3.5" aria-hidden />}
+        {state?.ok ? "Reenviado" : "Reenviar convite"}
+      </button>
+      {state?.message && (
+        <span role="status" className={cn("max-w-64 text-[11px]", state.ok ? "text-success" : "text-danger")}>
+          {state.message}
+        </span>
+      )}
     </form>
   );
 }
@@ -503,11 +529,20 @@ export function WorkspacesManager({
                                 {label}
                               </span>
                               {isMe && <span className="rounded bg-accent/15 px-1.5 text-[10px] font-semibold tracking-wide text-accent uppercase">você</span>}
+                              {m.pending && (
+                                <span
+                                  title="Foi convidada, mas ainda não entrou no app"
+                                  className="rounded bg-warning/15 px-1.5 text-[10px] font-semibold tracking-wide text-warning uppercase"
+                                >
+                                  convite pendente
+                                </span>
+                              )}
                             </span>
                             <span className="block truncate text-xs text-muted">
                               {m.name && m.email ? `${m.email} · ` : ""}desde {new Date(m.since).toLocaleDateString("pt-BR")}
                             </span>
                           </span>
+                          {m.pending && (selected.canManage || platformRole) && <ResendInvite workspaceId={selected.id} member={m} />}
                           {selected.canManage ? (
                             <MemberRoleSelect workspaceId={selected.id} member={m} canGrantOwner={canGrantOwner} />
                           ) : (

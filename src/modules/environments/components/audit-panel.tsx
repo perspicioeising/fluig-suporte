@@ -23,6 +23,7 @@ const LABEL: Record<string, string> = {
   "workspace.update": "Alterou o workspace",
   "workspace.delete": "Staff excluiu um workspace vazio",
   "member.add": "Adicionou membro",
+  "member.invite_resend": "Reenviou o convite",
   "member.role": "Mudou o papel de um membro",
   "member.remove": "Removeu membro",
   "member.transfer": "Staff transferiu um membro",

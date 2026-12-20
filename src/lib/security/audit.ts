@@ -25,6 +25,7 @@ export type AuditAction =
   | "staff.join"
   | "workspace.create"
   | "member.add"
+  | "member.invite_resend"
   | "member.role"
   | "member.remove"
   | "member.transfer"

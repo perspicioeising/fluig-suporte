@@ -30,6 +30,8 @@ export const RATE_RULES = {
   logDownload: { limit: 6, windowSeconds: 600 },
   /** Gestão de clientes e membros (convites). */
   membersWrite: { limit: 30, windowSeconds: 600 },
+  /** Reenvio do convite por e-mail, por pessoa convidada (evita encher a caixa de alguém). */
+  inviteResend: { limit: 3, windowSeconds: 3600 },
   /**
    * Todas as chamadas de IA do app somadas (uma chave só no LYNN). Abaixo das 20 por minuto do plano
    * de desenvolvimento, com folga para chamadas feitas fora do app.

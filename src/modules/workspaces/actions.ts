@@ -150,6 +150,50 @@ export async function removeMember(formData: FormData): Promise<void> {
 }
 
 /**
+ * Reenvia o convite para quem foi adicionado e nunca entrou no app. Owner/admin do workspace ou
+ * equipe da plataforma. Usa o convite do Supabase (e-mail para definir a senha). Conta já
+ * confirmada o Supabase não reconvida: a mensagem orienta a usar "Esqueci minha senha".
+ */
+export async function resendInvite(_s: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.object({ workspaceId: z.uuid(), userId: z.uuid() }).safeParse({ workspaceId: formData.get("workspaceId"), userId: formData.get("userId") });
+  if (!parsed.success) return { message: "Dados inválidos." };
+  const { workspaceId, userId } = parsed.data;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const uid = auth.user?.id;
+  if (!uid) return NO_PERMISSION;
+  const [{ data: mine }, platformRole] = await Promise.all([
+    supabase.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", uid).maybeSingle(),
+    getPlatformRole(),
+  ]);
+  if (!(platformRole !== null || mine?.role === "owner" || mine?.role === "admin")) return NO_PERMISSION;
+  const [mineRate, targetRate] = await Promise.all([hitRateLimit("membersWrite", uid), hitRateLimit("inviteResend", userId)]);
+  if (!mineRate.allowed) return { message: rateLimitMessage(mineRate.retryAfterSeconds) };
+  if (!targetRate.allowed) return { message: "Esta pessoa já recebeu o convite 3 vezes na última hora. Aguarde antes de reenviar." };
+
+  const admin = createAdminClient();
+  const { data: member } = await admin.from("workspace_members").select("user_id").eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
+  if (!member) return { message: "A pessoa não está neste workspace." };
+  const { data: target, error: readError } = await admin.auth.admin.getUserById(userId);
+  const email = target?.user?.email;
+  if (readError || !email) return { message: "Não foi possível ler a conta da pessoa." };
+  if (target.user.last_sign_in_at) return { message: "Esta pessoa já entrou no app. Se esqueceu a senha, use \"Esqueci minha senha\" no login." };
+
+  const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${await appOrigin()}/definir-senha` });
+  if (error) {
+    // Conta já confirmada: o Supabase não reconvida. O link de "esqueci minha senha" precisa ser
+    // pedido no navegador da própria pessoa (o código só vale onde foi pedido).
+    console.error("[workspaces] reenvio de convite recusado", { code: error.code, status: error.status });
+    if (error.code === "email_exists" || /already been registered/i.test(error.message)) {
+      return { message: `O Supabase não reenvia o convite para ${email} porque a conta já está confirmada. Peça para a pessoa usar "Esqueci minha senha" no login.` };
+    }
+    return { message: "Não foi possível reenviar o convite. Confira as configurações de e-mail do Supabase." };
+  }
+  await audit({ workspaceId, userId: uid, action: "member.invite_resend", detail: { member: userId, email } });
+  return { ok: true, message: `Convite reenviado para ${email}.` };
+}
+
+/**
  * Analista TOTVS entra no workspace como admin para poder alterar ambientes e credenciais. Fica
  * registrado na auditoria do workspace; para sair, remova-se em Workspaces.
  */
