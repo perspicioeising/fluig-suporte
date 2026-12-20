@@ -31,6 +31,19 @@ test("mensagens reais de log casam com a regra do artigo", () => {
   for (const [log, id] of cases) assert.deepEqual(idsOf(log), [id], id);
 });
 
+test("login SAML recusado: as três formas da mensagem", () => {
+  const log = [
+    line("ERROR", "com.fluig.foundation.api.tools.FDNExceptionMapper", "Não foi possível autenticar via SAML: com.totvs.technology.foundation.integration.idp.exception.FDNIDPLoginException: Não foi possível autenticar via SAML"),
+    line("ERROR", "com.totvs.technology.ecm.ws.SecureWebService", "Falha na autenticação: com.totvs.technology.foundation.integration.idp.exception.FDNIDPLoginException: Não foi possível autenticar via SAML"),
+    line("ERROR", "com.totvs.technology.ecm.dm.ws.DocumentService", "Falha de login. Não foi possível autenticar via SAML"),
+  ].join("\n");
+  const acc = createIssueAccumulator();
+  for (const e of parseLog(log).events) acc.feed(e);
+  assert.deepEqual(acc.result().map((f) => [f.issue.id, f.count]), [["identity-saml-login-failed", 3]]);
+  // "UT010031: Login failed" sozinho é genérico (senha errada também gera): não entra.
+  assert.deepEqual(idsOf(line("ERROR", "com.totvs.technology.ecm.dm.ws.CardService", "Falha de login. UT010031: Login failed: javax.servlet.ServletException: Falha de login. UT010031: Login failed")), []);
+});
+
 test("personificação negada continua na regra própria, não na de recurso da API", () => {
   const log = line("ERROR", "com.totvs.technology.ecm.workflow.ws.WorkflowEngineService", "Acesso negado: Usuário xxxxxx sem permissão de personificação: com.totvs.technology.foundation.common.exception.FDNAccessDeniedException: Acesso negado: Usuário xxxxxx sem permissão de personificação");
   assert.ok(!idsOf(log).includes("api-resource-access-denied"));

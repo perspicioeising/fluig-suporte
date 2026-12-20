@@ -446,6 +446,21 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     ],
   },
   {
+    id: "identity-saml-login-failed",
+    title: "Login via SAML recusado (usuário não encontrado no Fluig ou no Identity)",
+    severity: "media",
+    // FDNExceptionMapper, SecureWebService e DocumentService gravam a mesma falha; o CardService
+    // costuma vir junto com "UT010031: Login failed" (genérico, fica de fora do padrão).
+    pattern: /N[ãa]o foi poss[íi]vel autenticar via SAML|FDNIDPLoginException/i,
+    hint: "O Fluig não conseguiu autenticar o usuário pelo Identity (SAML). Com o Fluig integrado ao Identity, o usuário precisa existir no Fluig (Painel de controle > Usuários), ter e-mail cadastrado e estar cadastrado também no Identity. (Orientação do time de suporte Fluig.)",
+    checks: [
+      "Com um usuário administrador, confira se o usuário existe em Painel de controle > Usuários.",
+      "Confira se o usuário tem e-mail cadastrado no Fluig.",
+      "Confira se o mesmo usuário (mesmo e-mail) está cadastrado no Identity.",
+      "Se a falha vem de integração (webservice), veja no Explorador qual usuário a thread usou: as linhas vizinhas costumam ter \"UT010031: Login failed\".",
+    ],
+  },
+  {
     id: "dataset-sync-already-running",
     title: "Sincronização de dataset presa (\"Já existe um processo de sincronização\")",
     severity: "media",
