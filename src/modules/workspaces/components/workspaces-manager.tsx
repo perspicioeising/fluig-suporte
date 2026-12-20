@@ -134,7 +134,7 @@ function InvitePanel({
   const [state, action, pending] = useActionState(addMember, undefined);
   const ref = useRef<HTMLFormElement>(null);
   const [role, setRole] = useState<MemberRole>("member");
-  const [via, setVia] = useState<"email" | "link">("email");
+  const [via, setVia] = useState<"email" | "link">("link");
   useEffect(() => {
     if (state?.ok) ref.current?.reset();
   }, [state]);
@@ -199,8 +199,8 @@ function InvitePanel({
 
       <div className="space-y-3">
         <div role="tablist" aria-label="Como convidar" className="inline-flex gap-1 rounded-lg bg-surface-2 p-1">
-          {tab("email", "Por e-mail", Mail)}
           {tab("link", activeLinks > 0 ? `Por link (${activeLinks} ativo${activeLinks > 1 ? "s" : ""})` : "Por link", Link2)}
+          {tab("email", "Por e-mail", Mail)}
         </div>
 
         {via === "email" ? (
@@ -524,16 +524,16 @@ export function WorkspacesManager({
               </div>
 
               <div className="space-y-4 p-5">
-                {platformRole && editing && <StaffWorkspaceEdit key={selected.id} workspace={selected} onClose={() => setEditing(false)} />}
+                {platformRole && editing && <StaffWorkspaceEdit key={`edit-${selected.id}`} workspace={selected} onClose={() => setEditing(false)} />}
                 {platformRole && selected.members === 0 && selected.environments === 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2/50 px-3.5 py-2.5">
                     <p className="text-xs text-muted">Workspace vazio: sem membros e sem ambientes. Arquive ou exclua.</p>
-                    <StaffDeleteWorkspace key={selected.id} workspace={selected} />
+                    <StaffDeleteWorkspace key={`delete-${selected.id}`} workspace={selected} />
                   </div>
                 )}
                 {selected.canManage && inviting && (
                   <InvitePanel
-                    key={selected.id}
+                    key={`invite-${selected.id}`}
                     workspaceId={selected.id}
                     canGrantOwner={canGrantOwner}
                     invites={invites}
@@ -651,7 +651,7 @@ export function WorkspacesManager({
                   </ul>
                 )}
 
-                {platformRole && staffEnvironments && <StaffEnvironmentsPanel key={selected.id} environments={staffEnvironments} workspaces={workspaces} />}
+                {platformRole && staffEnvironments && <StaffEnvironmentsPanel key={`envs-${selected.id}`} environments={staffEnvironments} workspaces={workspaces} />}
 
 
                 <details className="group rounded-xl bg-surface-2/40 px-3.5 py-2.5 text-sm">
