@@ -37,10 +37,13 @@ export function CatalogFilters({
   search,
   groups,
   topicsAvailable,
+  counts = {},
 }: {
   search: CatalogSearch;
   groups: string[];
   topicsAvailable: boolean;
+  /** Entradas por tipo ("" = todas), para o número das abas. */
+  counts?: Record<string, number>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -105,6 +108,11 @@ export function CatalogFilters({
               )}
             >
               {k.label}
+              {counts[k.id] !== undefined && (
+                <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted")}>
+                  {counts[k.id].toLocaleString("pt-BR")}
+                </span>
+              )}
             </button>
           );
         })}

@@ -7,6 +7,7 @@ import {
   type CatalogExample,
   type CatalogParameter,
   type CatalogSearch,
+  ENTRY_KINDS,
 } from "./types";
 
 const ENTRY_COLUMNS =
@@ -72,6 +73,18 @@ export async function searchEntries({ q, kind, method, topic, group, page, por }
  * Opções dos filtros. Grupos = primeiro grupo oficial (tag) das entradas do tipo escolhido
  * (API/serviço/classe). Assuntos dependem da migration 0007: sem a coluna, o filtro some.
  */
+/** Entradas por tipo, total e depreciadas (cartões e abas do catálogo). */
+export async function getKindCounts(): Promise<{ total: number; deprecated: number; byKind: Record<(typeof ENTRY_KINDS)[number], number> }> {
+  const supabase = await createClient();
+  const head = () => supabase.from("catalog_entries").select("id", { count: "exact", head: true });
+  const [all, deprecated, ...kinds] = await Promise.all([head(), head().eq("is_deprecated", true), ...ENTRY_KINDS.map((k) => head().eq("kind", k))]);
+  return {
+    total: all.count ?? 0,
+    deprecated: deprecated.count ?? 0,
+    byKind: Object.fromEntries(ENTRY_KINDS.map((k, i) => [k, kinds[i].count ?? 0])) as Record<(typeof ENTRY_KINDS)[number], number>,
+  };
+}
+
 export async function getFacets(kind: CatalogSearch["kind"]) {
   const supabase = await createClient();
 
