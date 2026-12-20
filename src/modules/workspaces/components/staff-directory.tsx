@@ -2,14 +2,13 @@
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Building2, Check, CircleAlert, LoaderCircle, Search, Server, UserCog, Users, X } from "lucide-react";
+import { ArrowRightLeft, Check, LoaderCircle, Search, Server, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { countLabel } from "@/lib/plural";
 import { Avatar } from "@/modules/profile/components/avatar";
-import { moveEnvironment, transferMember, updateWorkspaceKind, type StaffState } from "../staff-actions";
+import { moveEnvironment, transferMember, type StaffState } from "../staff-actions";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { ROLE_LABEL, ROLE_ORDER } from "../members-view";
-import { filterStaffUsers, sortStaffWorkspaces, type UserFilter } from "../staff-view";
+import { filterStaffUsers, type UserFilter } from "../staff-view";
 import type { StaffDirectory, StaffEnvironment, StaffUser, StaffWorkspace } from "../staff-queries";
 
 const field =
@@ -192,7 +191,7 @@ function UserRow({ user, workspaces, byId }: { user: StaffUser; workspaces: Staf
   );
 }
 
-function MoveEnvironmentForm({ env, workspaces }: { env: StaffEnvironment; workspaces: StaffWorkspace[] }) {
+export function MoveEnvironmentForm({ env, workspaces }: { env: StaffEnvironment; workspaces: StaffWorkspace[] }) {
   const [state, action, pending] = useActionState(moveEnvironment, undefined);
   return (
     <form action={action} className="flex flex-wrap items-center gap-2 py-1.5">
@@ -218,69 +217,6 @@ function MoveEnvironmentForm({ env, workspaces }: { env: StaffEnvironment; works
   );
 }
 
-function WorkspaceCard({ workspace, environments, workspaces, hasTeams }: { workspace: StaffWorkspace; environments: StaffEnvironment[]; workspaces: StaffWorkspace[]; hasTeams: boolean }) {
-  const [state, action, pending] = useActionState(updateWorkspaceKind, undefined);
-  return (
-    <li className={cn("space-y-2 rounded-xl bg-surface p-3.5 ring-1 ring-border/60 break-inside-avoid", workspace.archived && "opacity-70")}>
-      <div className="flex items-center gap-2.5">
-        <Avatar label={workspace.name.replace(/\s+-\s+workspace$/i, "")} square className="size-8 text-[11px]" />
-        <span className="min-w-0 flex-1">
-          <Link href={`/clientes?ws=${workspace.id}`} className="block truncate text-sm font-medium hover:underline" title={workspace.name}>
-            {workspace.name}
-          </Link>
-          <span className="block text-[11px] text-muted">
-            {countLabel(workspace.members, "membro", "membros")} · {countLabel(workspace.environments, "ambiente", "ambientes")}
-          </span>
-        </span>
-        <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1", KIND_STYLE[workspace.kind])}>
-          {workspace.archived ? "Arquivado" : KIND_LABEL[workspace.kind]}
-        </span>
-      </div>
-      {/* Renomear funciona sempre; tipo e arquivamento só com a migration 0025. */}
-      {(
-        <form action={action} className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="workspaceId" value={workspace.id} />
-          <input name="name" defaultValue={workspace.name} aria-label="Nome do workspace" title="Renomear: edite e clique em Salvar" className={cn(field, "h-8 min-w-0 flex-1 text-xs")} />
-          {hasTeams ? (
-            <>
-              <select name="kind" defaultValue={workspace.kind} aria-label="Tipo" className={cn(field, "h-8 text-xs")}>
-                {(["time", "cliente", "pessoal"] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {KIND_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-              <select name="archived" defaultValue={workspace.archived ? "sim" : "nao"} aria-label="Situação" className={cn(field, "h-8 text-xs")}>
-                <option value="nao">Ativo</option>
-                <option value="sim">Arquivado</option>
-              </select>
-            </>
-          ) : (
-            <>
-              <input type="hidden" name="kind" value={workspace.kind} />
-              <input type="hidden" name="archived" value="nao" />
-            </>
-          )}
-          <button type="submit" disabled={pending} className="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-2 px-2.5 text-xs font-medium hover:bg-border/70 disabled:opacity-60">
-            {pending ? <Spinner /> : <Check className="size-3.5" aria-hidden />}
-            Salvar
-          </button>
-          <span className="basis-full empty:hidden">
-            <Feedback state={state} />
-          </span>
-        </form>
-      )}
-      {hasTeams && environments.length > 0 && (
-        <div className="divide-y divide-border/50 border-t border-border/60 pt-1">
-          {environments.map((e) => (
-            <MoveEnvironmentForm key={e.id} env={e} workspaces={workspaces} />
-          ))}
-        </div>
-      )}
-    </li>
-  );
-}
-
 const FILTERS: { value: UserFilter; label: string }[] = [
   { value: "todos", label: "Todos" },
   { value: "sem-time", label: "Fora de time TOTVS" },
@@ -288,103 +224,59 @@ const FILTERS: { value: UserFilter; label: string }[] = [
 ];
 
 /**
- * Organização dos workspaces pela equipe da plataforma: pessoas (transferir entre workspaces) e
- * workspaces (tipo, arquivar e mover ambientes). Tudo fica na auditoria dos workspaces.
+ * Visão "Pessoas" da tela Workspaces (só equipe da plataforma): todas as contas, em quais
+ * workspaces estão e a transferência (mover com os dados ou adicionar).
  */
-export function StaffDirectoryView({ directory }: { directory: StaffDirectory }) {
+export function StaffPeople({ directory }: { directory: StaffDirectory }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<UserFilter>("todos");
   const byId = useMemo(() => new Map(directory.workspaces.map((w) => [w.id, w])), [directory.workspaces]);
   const users = useMemo(() => filterStaffUsers(directory.users, byId, query, filter), [directory.users, byId, query, filter]);
-  const workspaces = useMemo(() => sortStaffWorkspaces(directory.workspaces), [directory.workspaces]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent">
-          <UserCog className="size-5" aria-hidden />
-        </span>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Usuários e workspaces</h1>
-          <p className="text-sm text-muted">
-            Coloque cada pessoa no workspace do time ou do cliente, mova os ambientes e arquive os workspaces que ficaram vazios. Nada é apagado e tudo fica
-            na auditoria.
-          </p>
+    <section className="overflow-hidden rounded-2xl bg-surface shadow-sm">
+      <div className="space-y-3 border-b border-border/60 p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Users className="size-4 text-accent" aria-hidden />
+          Pessoas <span className="font-normal text-muted">{directory.users.length.toLocaleString("pt-BR")}</span>
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-48 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Nome, e-mail ou workspace…"
+              aria-label="Buscar pessoa"
+              className={cn(field, "w-full pl-9")}
+            />
+          </div>
+          <div role="radiogroup" aria-label="Filtro" className="flex gap-1 rounded-lg bg-surface-2/60 p-1">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                role="radio"
+                aria-checked={filter === f.value}
+                onClick={() => setFilter(f.value)}
+                className={cn("rounded-md px-2.5 py-1 text-xs font-medium", filter === f.value ? "bg-surface shadow-sm" : "text-muted hover:text-foreground")}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-
-      {!directory.hasTeams && (
-        <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm">
-          <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          Aplique as migrations 0025 e 0026 no Supabase para definir o tipo dos workspaces, arquivar, mover ambientes e mover pessoas com os dados
-          delas. Renomear e adicionar pessoas já funcionam.
-        </p>
+      {users.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted">Ninguém com esse filtro.</p>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {users.map((u) => (
+            <UserRow key={u.id} user={u} workspaces={directory.workspaces} byId={byId} />
+          ))}
+        </ul>
       )}
-
-      <div className="grid items-start gap-5 @6xl/main:grid-cols-[1.1fr_1fr]">
-        <section className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-          <div className="space-y-3 border-b border-border/60 p-4">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Users className="size-4 text-accent" aria-hidden />
-              Pessoas <span className="font-normal text-muted">{directory.users.length.toLocaleString("pt-BR")}</span>
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <div className="relative min-w-48 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Nome, e-mail ou workspace…"
-                  aria-label="Buscar pessoa"
-                  className={cn(field, "w-full pl-9")}
-                />
-              </div>
-              <div role="radiogroup" aria-label="Filtro" className="flex gap-1 rounded-lg bg-surface-2/60 p-1">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={filter === f.value}
-                    onClick={() => setFilter(f.value)}
-                    className={cn("rounded-md px-2.5 py-1 text-xs font-medium", filter === f.value ? "bg-surface shadow-sm" : "text-muted hover:text-foreground")}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          {users.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-muted">Ninguém com esse filtro.</p>
-          ) : (
-            <ul className="divide-y divide-border/60">
-              {users.map((u) => (
-                <UserRow key={u.id} user={u} workspaces={directory.workspaces} byId={byId} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <Building2 className="size-4 text-accent" aria-hidden />
-            Workspaces <span className="font-normal text-muted">{directory.workspaces.length.toLocaleString("pt-BR")}</span>
-          </h2>
-          <ul className="space-y-3">
-            {workspaces.map((w) => (
-              <WorkspaceCard
-                key={w.id}
-                workspace={w}
-                environments={directory.environments.filter((e) => e.workspaceId === w.id)}
-                workspaces={directory.workspaces}
-                hasTeams={directory.hasTeams}
-              />
-            ))}
-          </ul>
-        </section>
-      </div>
-    </div>
+    </section>
   );
 }

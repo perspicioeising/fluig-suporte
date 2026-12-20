@@ -1,5 +1,5 @@
 /**
- * Filtros da tela /interno/usuarios. Funções puras (sem `server-only`), testadas em
+ * Filtros da visão Pessoas da tela Workspaces (staff). Funções puras (sem `server-only`), testadas em
  * tests/workspace-invites.test.ts.
  */
 import type { WorkspaceKind } from "./active";

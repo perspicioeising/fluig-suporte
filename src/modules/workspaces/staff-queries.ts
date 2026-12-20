@@ -14,6 +14,13 @@ export type StaffUser = {
 };
 export type StaffEnvironment = { id: string; name: string; workspaceId: string };
 
+/** Ambientes de um workspace (só id e nome), para a equipe mover na tela Workspaces. */
+export async function staffWorkspaceEnvironments(workspaceId: string): Promise<StaffEnvironment[] | null> {
+  if ((await getPlatformRole()) === null) return null;
+  const { data } = await createAdminClient().from("fluig_environments").select("id, name, workspace_id").eq("workspace_id", workspaceId).order("name");
+  return (data ?? []).map((e) => ({ id: e.id as string, name: e.name as string, workspaceId: e.workspace_id as string }));
+}
+
 export type StaffDirectory = {
   /** false sem a migration 0025: transferir membros funciona, mover ambiente e tipo/arquivar não. */
   hasTeams: boolean;

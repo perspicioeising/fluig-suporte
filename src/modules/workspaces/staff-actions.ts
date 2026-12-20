@@ -10,7 +10,7 @@ import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import { isMissingSchema } from "./active";
 
 /**
- * Organização feita pela equipe da plataforma (/interno/usuarios): transferir pessoas entre
+ * Organização feita pela equipe da plataforma na tela Workspaces (/clientes): transferir pessoas entre
  * workspaces, mover ambientes, definir o tipo e arquivar. Só staff (private.platform_staff);
  * tudo fica na auditoria dos workspaces envolvidos.
  */
@@ -31,7 +31,6 @@ async function requireStaff() {
 }
 
 function done(message: string): StaffState {
-  revalidatePath("/interno/usuarios");
   revalidatePath("/clientes");
   return { ok: true, message };
 }

@@ -3,10 +3,12 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRightLeft,
   Building2,
   Check,
   LoaderCircle,
   LogIn,
+  Pencil,
   Plus,
   Search,
   Server,
@@ -27,6 +29,9 @@ import type { InviteListItem } from "../invites";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
 import { InviteLinks } from "./invite-links";
+import { StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
+import { MoveEnvironmentForm } from "./staff-directory";
+import type { StaffEnvironment } from "../staff-queries";
 
 const field =
   "h-10 rounded-lg bg-surface px-3 text-sm ring-1 ring-border transition placeholder:text-muted hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none";
@@ -269,6 +274,7 @@ export function WorkspacesManager({
   invites = null,
   platformRole,
   currentUserId = null,
+  staffEnvironments = null,
 }: {
   workspaces: WorkspaceSummary[];
   selectedId: string | null;
@@ -278,16 +284,23 @@ export function WorkspacesManager({
   platformRole: "analyst" | "admin" | null;
   /** Para marcar "você" na lista de membros. */
   currentUserId?: string | null;
+  /** Ambientes do workspace escolhido, para a equipe da plataforma mover (null para os demais). */
+  staffEnvironments?: StaffEnvironment[] | null;
 }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   // Cliente com só uma pessoa: o convite já abre (o próximo passo natural é chamar alguém).
   const [inviting, setInviting] = useState(members.length <= 1);
   // Outro cliente escolhido: o convite volta ao padrão dele (padrão "ajustar estado durante a renderização").
+  // Staff: edição do workspace e transferência de um membro (abertas uma de cada vez).
+  const [editing, setEditing] = useState(false);
+  const [transferring, setTransferring] = useState<string | null>(null);
   const [seenClient, setSeenClient] = useState(selectedId);
   if (seenClient !== selectedId) {
     setSeenClient(selectedId);
     setInviting(members.length <= 1);
+    setEditing(false);
+    setTransferring(null);
   }
   const shown = useMemo(() => {
     const words = norm(query).split(/\s+/).filter(Boolean);
@@ -308,9 +321,8 @@ export function WorkspacesManager({
         <p className="flex items-start gap-2 rounded-xl bg-accent/8 px-3.5 py-2.5 text-xs">
           <ShieldCheck className="mt-px size-4 shrink-0 text-accent" aria-hidden />
           <span>
-            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os workspaces em modo leitura.
-            Para alterar ambientes de um workspace, entre nele como admin (fica registrado na auditoria). Transferir pessoas e ambientes fica em
-            Usuários e workspaces, no menu da conta.
+            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os workspaces. Aqui você edita o workspace (nome, tipo, arquivar), transfere membros e move ambientes; a visão Pessoas lista
+            todas as contas. Para alterar ambientes e credenciais por dentro, entre no workspace como admin. Tudo fica na auditoria.
           </span>
         </p>
       )}
@@ -384,6 +396,12 @@ export function WorkspacesManager({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {platformRole && !editing && (
+                    <button type="button" onClick={() => setEditing(true)} className={secondary} title="Renomear, mudar o tipo ou arquivar">
+                      <Pencil className="size-4" aria-hidden />
+                      Editar workspace
+                    </button>
+                  )}
                   {platformRole && !selected.myRole && (
                     <form action={joinAsAdmin}>
                       <input type="hidden" name="workspaceId" value={selected.id} />
@@ -403,6 +421,7 @@ export function WorkspacesManager({
               </div>
 
               <div className="space-y-4 p-5">
+                {platformRole && editing && <StaffWorkspaceEdit key={selected.id} workspace={selected} onClose={() => setEditing(false)} />}
                 {selected.canManage && inviting && <InvitePanel workspaceId={selected.id} canGrantOwner={canGrantOwner} onClose={() => setInviting(false)} />}
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -438,15 +457,48 @@ export function WorkspacesManager({
                           ) : (
                             <RolePill role={m.role} />
                           )}
+                          {platformRole && transferring !== m.userId && (
+                            <button
+                              type="button"
+                              onClick={() => setTransferring(m.userId)}
+                              aria-label={`Transferir ${label}`}
+                              title="Transferir para outro workspace (equipe da plataforma)"
+                              className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-accent/10 hover:text-accent"
+                            >
+                              <ArrowRightLeft className="size-4" aria-hidden />
+                            </button>
+                          )}
                           <span className="flex w-8 justify-end">
                             {selected.canManage && canRemoveMember(m, ownerCount, canGrantOwner) && (
                               <RemoveMember workspaceId={selected.id} member={m} isMe={isMe} />
                             )}
                           </span>
+                          {platformRole && transferring === m.userId && (
+                            <StaffMemberTransfer workspaceId={selected.id} member={m} workspaces={workspaces} onClose={() => setTransferring(null)} />
+                          )}
                         </li>
                       );
                     })}
                   </ul>
+                )}
+
+                {platformRole && staffEnvironments && (
+                  <div className="space-y-2">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                      <Server className="size-4 text-accent" aria-hidden />
+                      Ambientes <span className="font-normal text-muted">{staffEnvironments.length}</span>
+                    </h3>
+                    {staffEnvironments.length === 0 ? (
+                      <p className="rounded-xl bg-surface-2/50 px-3.5 py-2.5 text-xs text-muted">Nenhum ambiente neste workspace.</p>
+                    ) : (
+                      <div className="divide-y divide-border/50 rounded-xl px-3.5 ring-1 ring-border/60">
+                        {staffEnvironments.map((e) => (
+                          <MoveEnvironmentForm key={e.id} env={e} workspaces={workspaces} />
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[11px] text-muted">Mover leva as coletas, os avisos, os tokens do widget e as credenciais. Exige a migration 0025.</p>
+                  </div>
                 )}
 
                 {selected.canManage && (

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpenCheck, Check, ChevronRight, LifeBuoy, LoaderCircle, LogOut, Moon, Server, Sun, ThumbsUp, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, Check, ChevronRight, LifeBuoy, LoaderCircle, LogOut, Moon, Server, Sun, ThumbsUp, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
 import { displayName, initialsOf } from "@/modules/profile/display";
@@ -15,7 +15,7 @@ import { KIND_LABEL, type WorkspaceKind } from "@/modules/workspaces/active";
 export type WorkspaceChoice = { id: string; name: string; kind: WorkspaceKind };
 
 type MenuLink = {
-  href: "/ambientes" | "/clientes" | "/conta" | "/ajuda" | "/interno/base-conhecimento" | "/interno/avaliacoes" | "/interno/usuarios";
+  href: "/ambientes" | "/clientes" | "/conta" | "/ajuda" | "/interno/base-conhecimento" | "/interno/avaliacoes";
   label: string;
   hint: string;
   icon: LucideIcon;
@@ -32,7 +32,6 @@ const LINKS: MenuLink[] = [
 const STAFF_LINKS: MenuLink[] = [
   { href: "/interno/base-conhecimento", label: "Base de conhecimento", hint: "Documentos que o assistente usa", icon: BookOpenCheck },
   { href: "/interno/avaliacoes", label: "Avaliações das respostas", hint: "Revisar o 👍/👎 dos usuários", icon: ThumbsUp },
-  { href: "/interno/usuarios", label: "Usuários e workspaces", hint: "Transferir pessoas e ambientes", icon: UserCog },
 ];
 
 /** Avatar com menu: conta, atalhos e sair. Tira do cabeçalho o que não precisa ficar sempre visível. */
