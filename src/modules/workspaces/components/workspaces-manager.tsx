@@ -33,7 +33,7 @@ import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
 import { InviteLinkForm, InviteLinkList } from "./invite-links";
 import { StaffBulkTransfer, StaffDeleteWorkspace, StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
-import { MoveEnvironmentForm } from "./staff-directory";
+import { StaffEnvironmentsPanel } from "./staff-directory";
 import type { StaffEnvironment } from "../staff-queries";
 
 const field =
@@ -425,8 +425,7 @@ export function WorkspacesManager({
         <p className="flex items-start gap-2 rounded-xl bg-accent/8 px-3.5 py-2.5 text-xs">
           <ShieldCheck className="mt-px size-4 shrink-0 text-accent" aria-hidden />
           <span>
-            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os workspaces. Aqui você edita o workspace (nome, tipo, arquivar), transfere membros e move ambientes; a visão Pessoas lista
-            todas as contas. Para alterar ambientes e credenciais por dentro, entre no workspace como admin. Tudo fica na auditoria.
+            Acesso <strong>{platformRole === "admin" ? "administrador TOTVS" : "analista TOTVS"}</strong>: você vê todos os workspaces e pode editá-los, transferir membros e mover ambientes. Tudo fica na auditoria.
           </span>
         </p>
       )}
@@ -652,24 +651,7 @@ export function WorkspacesManager({
                   </ul>
                 )}
 
-                {platformRole && staffEnvironments && (
-                  <div className="space-y-2">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold">
-                      <Server className="size-4 text-accent" aria-hidden />
-                      Ambientes <span className="font-normal text-muted">{staffEnvironments.length}</span>
-                    </h3>
-                    {staffEnvironments.length === 0 ? (
-                      <p className="rounded-xl bg-surface-2/50 px-3.5 py-2.5 text-xs text-muted">Nenhum ambiente neste workspace.</p>
-                    ) : (
-                      <div className="divide-y divide-border/50 rounded-xl px-3.5 ring-1 ring-border/60">
-                        {staffEnvironments.map((e) => (
-                          <MoveEnvironmentForm key={e.id} env={e} workspaces={workspaces} />
-                        ))}
-                      </div>
-                    )}
-                    <p className="text-[11px] text-muted">Mover leva as coletas, os avisos, os tokens do widget e as credenciais. Exige a migration 0025.</p>
-                  </div>
-                )}
+                {platformRole && staffEnvironments && <StaffEnvironmentsPanel key={selected.id} environments={staffEnvironments} workspaces={workspaces} />}
 
 
                 <details className="group rounded-xl bg-surface-2/40 px-3.5 py-2.5 text-sm">

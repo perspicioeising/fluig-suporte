@@ -2,13 +2,14 @@
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Check, LoaderCircle, Search, Server, Users, X } from "lucide-react";
+import { ArrowRightLeft, Check, LoaderCircle, Search, Server, UserX, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { Avatar } from "@/modules/profile/components/avatar";
 import { moveEnvironment, transferMember, type StaffState } from "../staff-actions";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { ROLE_LABEL, ROLE_ORDER } from "../members-view";
-import { filterStaffUsers, type UserFilter } from "../staff-view";
+import { filterStaffUsers, paginate, type UserFilter } from "../staff-view";
 import type { StaffDirectory, StaffEnvironment, StaffUser, StaffWorkspace } from "../staff-queries";
 
 const field =
@@ -217,66 +218,230 @@ export function MoveEnvironmentForm({ env, workspaces }: { env: StaffEnvironment
   );
 }
 
+const ENV_PAGE = 8;
+
+/**
+ * Ambientes do workspace escolhido (staff): acordeão fechado por padrão; com muitos ambientes,
+ * mostra 8 e um "Carregar mais", como a lista de conversas do assistente.
+ */
+export function StaffEnvironmentsPanel({ environments, workspaces }: { environments: StaffEnvironment[]; workspaces: StaffWorkspace[] }) {
+  const [visible, setVisible] = useState(ENV_PAGE);
+  const rest = environments.length - visible;
+  return (
+    <CollapsiblePanel
+      title="Ambientes"
+      icon={Server}
+      aside={<span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted tabular-nums">{environments.length}</span>}
+    >
+      {environments.length === 0 ? (
+        <p className="text-xs text-muted">Nenhum ambiente neste workspace.</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted">Mover leva as coletas do Monitoramento, os avisos, os tokens do widget e as credenciais.</p>
+          <div className="divide-y divide-border/50 rounded-xl px-3.5 ring-1 ring-border/60">
+            {environments.slice(0, visible).map((e) => (
+              <MoveEnvironmentForm key={e.id} env={e} workspaces={workspaces} />
+            ))}
+          </div>
+          {rest > 0 && (
+            <button
+              type="button"
+              onClick={() => setVisible((v) => v + ENV_PAGE)}
+              className="h-8 w-full rounded-lg text-xs text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              Carregar mais ({rest} {rest === 1 ? "restante" : "restantes"})
+            </button>
+          )}
+        </>
+      )}
+    </CollapsiblePanel>
+  );
+}
+
 const FILTERS: { value: UserFilter; label: string }[] = [
-  { value: "todos", label: "Todos" },
+  { value: "todos", label: "Todas" },
   { value: "sem-time", label: "Fora de time TOTVS" },
   { value: "sem-workspace", label: "Sem workspace" },
 ];
 
+const PAGE_SIZE = 15;
+
+const select = (on: boolean) =>
+  cn("h-9 rounded-lg bg-surface-2 px-2.5 text-sm text-foreground outline-none ring-1 transition focus:ring-accent", on ? "ring-accent/50" : "ring-transparent");
+
+function Kpi({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "warning" }) {
+  return (
+    <div className="rounded-xl bg-surface p-4 shadow-sm">
+      <p className="text-sm text-muted">{label}</p>
+      <p className={cn("mt-1.5 text-[28px] leading-none font-semibold tracking-tight tabular-nums", tone === "warning" && value > 0 && "text-warning")}>{value}</p>
+      <p className="mt-2 text-xs text-muted">{hint}</p>
+    </div>
+  );
+}
+
 /**
- * Visão "Pessoas" da tela Workspaces (só equipe da plataforma): todas as contas, em quais
- * workspaces estão e a transferência (mover com os dados ou adicionar).
+ * Visão "Pessoas" da tela Workspaces (só equipe da plataforma), no padrão das Avaliações: números
+ * no topo, abas por situação, busca e filtro por workspace, lista paginada e transferência.
  */
 export function StaffPeople({ directory }: { directory: StaffDirectory }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<UserFilter>("todos");
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [page, setPage] = useState(1);
   const byId = useMemo(() => new Map(directory.workspaces.map((w) => [w.id, w])), [directory.workspaces]);
-  const users = useMemo(() => filterStaffUsers(directory.users, byId, query, filter), [directory.users, byId, query, filter]);
+  const count = (f: UserFilter, q = query, ws = workspaceId) => filterStaffUsers(directory.users, byId, q, f, ws || undefined).length;
+  const users = useMemo(
+    () => filterStaffUsers(directory.users, byId, query, filter, workspaceId || undefined),
+    [directory.users, byId, query, filter, workspaceId],
+  );
+  const shown = paginate(users, page, PAGE_SIZE);
+  const total = directory.users.length;
+  const outside = count("sem-time", "", "");
+  const none = count("sem-workspace", "", "");
+  const any = Boolean(query || workspaceId || filter !== "todos");
+  const activeWorkspaces = directory.workspaces.filter((w) => !w.archived).sort((x, y) => x.name.localeCompare(y.name, "pt-BR"));
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-      <div className="space-y-3 border-b border-border/60 p-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Users className="size-4 text-accent" aria-hidden />
-          Pessoas <span className="font-normal text-muted">{directory.users.length.toLocaleString("pt-BR")}</span>
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-48 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nome, e-mail ou workspace…"
-              aria-label="Buscar pessoa"
-              className={cn(field, "w-full pl-9")}
-            />
-          </div>
-          <div role="radiogroup" aria-label="Filtro" className="flex gap-1 rounded-lg bg-surface-2/60 p-1">
-            {FILTERS.map((f) => (
+    <div className="space-y-5">
+      <div>
+        <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Equipe da plataforma</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Pessoas</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Todas as contas do Hubble e em quais workspaces estão. Use Transferir para colocar cada pessoa no workspace do time ou do cliente; mover leva os dados
+          dela junto.
+        </p>
+      </div>
+
+      <div className="grid gap-3 @md/main:grid-cols-2 @4xl/main:grid-cols-4">
+        <Kpi label="Contas" value={total} hint="Cadastradas no Hubble" />
+        <Kpi label="Em time TOTVS" value={total - outside} hint="Participam de um workspace de time" />
+        <Kpi label="Fora de time" value={outside} hint="Sem workspace de time TOTVS" tone="warning" />
+        <Kpi label="Sem workspace" value={none} hint="Não veem nenhum ambiente" tone="warning" />
+      </div>
+
+      <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm">
+        <nav className="-mx-1 flex flex-wrap gap-1 border-b border-border/60 pb-2" aria-label="Situação">
+          {FILTERS.map((f) => {
+            const active = filter === f.value;
+            const n = count(f.value);
+            return (
               <button
                 key={f.value}
                 type="button"
-                role="radio"
-                aria-checked={filter === f.value}
-                onClick={() => setFilter(f.value)}
-                className={cn("rounded-md px-2.5 py-1 text-xs font-medium", filter === f.value ? "bg-surface shadow-sm" : "text-muted hover:text-foreground")}
+                aria-pressed={active}
+                onClick={() => {
+                  setFilter(f.value);
+                  setPage(1);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
+                  active ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:bg-surface-2/60 hover:text-foreground",
+                )}
               >
                 {f.label}
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 text-[11px] tabular-nums",
+                    active ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted",
+                    f.value !== "todos" && n > 0 && !active && "bg-warning/15 text-warning",
+                  )}
+                >
+                  {n}
+                </span>
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </nav>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-56 flex-1">
+            <span className="sr-only">Buscar pessoa</span>
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value.slice(0, 120));
+                setPage(1);
+              }}
+              placeholder="Buscar por nome, e-mail ou workspace"
+              className="h-9 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm ring-1 ring-transparent outline-none transition placeholder:text-muted focus:ring-accent"
+            />
+          </label>
+          <select
+            aria-label="Workspace"
+            value={workspaceId}
+            onChange={(e) => {
+              setWorkspaceId(e.target.value);
+              setPage(1);
+            }}
+            className={select(Boolean(workspaceId))}
+          >
+            <option value="">Todos os workspaces</option>
+            {(["time", "cliente", "pessoal"] as const).map((kind) => {
+              const list = activeWorkspaces.filter((w) => w.kind === kind);
+              if (list.length === 0) return null;
+              return (
+                <optgroup key={kind} label={KIND_LABEL[kind]}>
+                  {list.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+          {any && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setWorkspaceId("");
+                setFilter("todos");
+                setPage(1);
+              }}
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden />
+              Limpar filtros
+            </button>
+          )}
         </div>
-      </div>
-      {users.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-muted">Ninguém com esse filtro.</p>
-      ) : (
-        <ul className="divide-y divide-border/60">
-          {users.map((u) => (
-            <UserRow key={u.id} user={u} workspaces={directory.workspaces} byId={byId} />
-          ))}
-        </ul>
-      )}
-    </section>
+
+        {users.length === 0 ? (
+          <div className="py-10 text-center">
+            <UserX className="mx-auto size-6 text-muted" aria-hidden />
+            <p className="mt-2 font-medium">Ninguém com estes filtros</p>
+            <p className="mt-1 text-sm text-muted">Troque a situação, a busca ou o workspace.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border/60 rounded-xl ring-1 ring-border/60">
+            {shown.items.map((u) => (
+              <UserRow key={u.id} user={u} workspaces={directory.workspaces} byId={byId} />
+            ))}
+          </ul>
+        )}
+
+        {shown.pages > 1 && (
+          <nav className="flex items-center justify-between pt-1 text-sm" aria-label="Páginas">
+            <span className="text-muted tabular-nums">
+              Página {shown.page} de {shown.pages} · {users.length} {users.length === 1 ? "pessoa" : "pessoas"}
+            </span>
+            <span className="flex gap-2">
+              {shown.page > 1 && (
+                <button type="button" onClick={() => setPage(shown.page - 1)} className="rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70">
+                  Anterior
+                </button>
+              )}
+              {shown.page < shown.pages && (
+                <button type="button" onClick={() => setPage(shown.page + 1)} className="rounded-lg bg-surface-2 px-3 py-1.5 hover:bg-border/70">
+                  Próxima
+                </button>
+              )}
+            </span>
+          </nav>
+        )}
+      </section>
+    </div>
   );
 }

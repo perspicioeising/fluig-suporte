@@ -12,9 +12,10 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 export type UserFilter = "todos" | "sem-time" | "sem-workspace";
 
 /** Busca por nome, e-mail ou workspace (todas as palavras) e filtro por situação. */
-export function filterStaffUsers<T extends U>(users: T[], workspaces: Map<string, W>, query: string, filter: UserFilter): T[] {
+export function filterStaffUsers<T extends U>(users: T[], workspaces: Map<string, W>, query: string, filter: UserFilter, workspaceId?: string): T[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   return users.filter((u) => {
+    if (workspaceId && !u.memberships.some((m) => m.workspaceId === workspaceId)) return false;
     const ws = u.memberships.map((m) => workspaces.get(m.workspaceId)).filter((w): w is W => Boolean(w));
     if (filter === "sem-workspace" && ws.some((w) => !w.archived)) return false;
     if (filter === "sem-time" && ws.some((w) => w.kind === "time" && !w.archived)) return false;
@@ -45,6 +46,13 @@ export function leftoverSummary(counts: Record<string, number>): string {
   return LEFTOVER_TABLES.filter(([t]) => (counts[t] ?? 0) > 0)
     .map(([t, one, many]) => `${counts[t]} ${counts[t] === 1 ? one : many}`)
     .join(", ");
+}
+
+/** Fatia da página (1 em diante) e total de páginas; página fora do intervalo vai para a última. */
+export function paginate<T>(list: T[], page: number, size: number): { items: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  return { items: list.slice((current - 1) * size, current * size), page: current, pages };
 }
 
 /** Ordem da lista de workspaces: times, clientes, pessoais; arquivados no fim; por nome. */

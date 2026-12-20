@@ -111,3 +111,14 @@ test("excluir workspace: lista o que sobrou e fica vazio sem dados", async () =>
     "2 conversas do assistente, 1 registro do histórico, 1 coleção",
   );
 });
+
+test("paginação da visão Pessoas: fatia, total e página fora do intervalo", async () => {
+  const { paginate } = await import("@/modules/workspaces/staff-view");
+  const list = Array.from({ length: 32 }, (_, i) => i);
+  assert.deepEqual(paginate(list, 1, 15).items, list.slice(0, 15));
+  assert.equal(paginate(list, 1, 15).pages, 3);
+  assert.deepEqual(paginate(list, 3, 15).items, [30, 31]);
+  assert.equal(paginate(list, 9, 15).page, 3);
+  assert.equal(paginate(list, 0, 15).page, 1);
+  assert.deepEqual(paginate([], 1, 15), { items: [], page: 1, pages: 1 });
+});

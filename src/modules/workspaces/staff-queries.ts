@@ -14,6 +14,13 @@ export type StaffUser = {
 };
 export type StaffEnvironment = { id: string; name: string; workspaceId: string };
 
+/** Quantas contas existem (número da aba Pessoas). */
+export async function staffPeopleCount(): Promise<number | null> {
+  if ((await getPlatformRole()) === null) return null;
+  const { count } = await createAdminClient().from("profiles").select("id", { count: "exact", head: true });
+  return count ?? null;
+}
+
 /** Ambientes de um workspace (só id e nome), para a equipe mover na tela Workspaces. */
 export async function staffWorkspaceEnvironments(workspaceId: string): Promise<StaffEnvironment[] | null> {
   if ((await getPlatformRole()) === null) return null;
