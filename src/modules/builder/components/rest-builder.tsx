@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BodyType, HttpMethod, KeyValue } from "@/modules/tester/schemas";
 import { fillPathParams } from "../generators/common";
 import { suggestBody } from "../generators/json";
 import { generateRestSnippets } from "../generators/rest";
-import { buildTesterHref, documentedRows } from "../tester-link";
+import { documentedRows, type TestSeed } from "../tester-link";
 import type { BuilderEntry, Snippet } from "../types";
 import { SnippetView } from "./snippet-view";
 
@@ -17,16 +16,17 @@ const fieldClass =
 
 /**
  * Construtor REST: lista TODOS os parâmetros documentados (obrigatórios em destaque,
- * opcionais recolhidos) e leva tudo o que foi preenchido para o código e para o API Tester.
+ * opcionais recolhidos) e leva tudo o que foi preenchido para o código e para a aba Testar.
  */
 export function RestBuilder({
   data,
   baseUrl,
-  environmentId,
+  onTest,
 }: {
   data: BuilderEntry;
   baseUrl: string;
-  environmentId: string;
+  /** Abre a aba Testar da mesma API com os valores preenchidos aqui. */
+  onTest?: (seed: Omit<TestSeed, "key">) => void;
 }) {
   const { entry, parameters } = data;
   const method = (entry.http_method ?? "GET").toUpperCase() as HttpMethod;
@@ -52,7 +52,6 @@ export function RestBuilder({
   const [body, setBody] = useState(suggestion.body);
 
   const { path: codePath, missing } = fillPathParams(fullPath, pathValues);
-  const { path: testerPath } = fillPathParams(fullPath, pathValues, "braces");
 
   // Uma linha vale se for obrigatória ou se o usuário preencheu um valor.
   const resolve = (rows: KeyValue[], values: Record<string, string>): KeyValue[] =>
@@ -102,15 +101,6 @@ export function RestBuilder({
     return list;
   })();
 
-  const { href: testerHref, bodyDropped } = buildTesterHref({
-    environmentId: environmentId || undefined,
-    method,
-    path: testerPath,
-    query: queryRows,
-    headers: headerRows,
-    bodyType,
-    body: canHaveBody ? body : "",
-  });
 
   const requiredQuery = queryRows.filter((r) => r.required);
   const optionalQuery = queryRows.filter((r) => !r.required);
@@ -159,7 +149,7 @@ export function RestBuilder({
             <h3 className="text-sm font-semibold">Parâmetros da chamada</h3>
             <p className="text-xs text-muted">
               Os parâmetros <strong>obrigatórios</strong> da documentação já estão listados abaixo. Tudo o que você
-              preencher vai junto para o código e para o API Tester.
+              preencher vai junto para o código e para a aba Testar.
             </p>
           </div>
 
@@ -270,21 +260,21 @@ export function RestBuilder({
 
       <SnippetView snippets={snippets} />
 
-      <div className="space-y-1 text-sm">
-        <Link
-          href={testerHref}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
-        >
-          <Send className="size-4 text-accent" aria-hidden />
-          Executar no API Tester
-        </Link>
-        <p className="text-xs text-muted">
-          Leva ambiente, caminho, parâmetros, headers e corpo já preenchidos.
-          {missing.length > 0 &&
-            " Parâmetros de caminho sem valor seguem como {nome} e precisam ser preenchidos no Tester."}
-          {bodyDropped && " O corpo era grande demais para a URL e não foi enviado; copie-o do campo acima."}
-        </p>
-      </div>
+      {onTest && (
+        <div className="space-y-1 text-sm">
+          <button
+            type="button"
+            onClick={() =>
+              onTest({ pathValues, query: queryRows, headers: headerRows, bodyType, body: canHaveBody ? body : "" })
+            }
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70"
+          >
+            <Send className="size-4 text-accent" aria-hidden />
+            Testar com estes valores
+          </button>
+          <p className="text-xs text-muted">Abre a aba Testar desta API com os parâmetros, headers e corpo preenchidos aqui.</p>
+        </div>
+      )}
     </div>
   );
 }

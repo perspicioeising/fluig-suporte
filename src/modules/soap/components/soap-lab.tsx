@@ -51,7 +51,7 @@ export function SoapLab({
               {wsdls.map((wsdl) => (
                 <li key={wsdl.id} className="group flex items-center gap-1">
                   <Link
-                    href={`/soap?wsdl=${wsdl.id}`}
+                    href={`/catalogo/soap?wsdl=${wsdl.id}`}
                     aria-current={wsdl.id === selectedId ? "page" : undefined}
                     className={cn(
                       "min-w-0 flex-1 rounded px-2 py-1 text-sm hover:bg-surface-2",

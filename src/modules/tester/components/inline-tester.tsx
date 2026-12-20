@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { CatalogEntry, CatalogParameter } from "@/modules/catalog/types";
-import { documentedRows } from "@/modules/builder/tester-link";
+import { documentedRows, type TestSeed } from "@/modules/builder/tester-link";
 import { suggestBody } from "@/modules/builder/generators/json";
 import { fillPathParams } from "@/modules/builder/generators/common";
 import {
@@ -44,7 +44,7 @@ const isJson = (s: string) => {
 const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
- * API Tester embutido no detalhe do catálogo: o usuário vê a documentação, preenche os
+ * Teste REST embutido no detalhe do catálogo: o usuário vê a documentação, preenche os
  * parâmetros (obrigatórios já listados) e executa SEM sair da página. Reaproveita a mesma
  * rota, validação e componentes da tela do API Tester.
  */
@@ -53,10 +53,13 @@ export function InlineTester({
   parameters,
   environments,
   onDiagnose,
+  seed = null,
 }: {
   entry: CatalogEntry;
   parameters: CatalogParameter[];
   environments: EnvironmentSummary[];
+  /** Valores da aba Código ("Testar com estes valores"); aplicados quando `key` muda. */
+  seed?: TestSeed | null;
   /** Chamado ao clicar em "Diagnosticar este erro": leva um resumo pronto ao painel lateral. */
   onDiagnose?: (summary: string, environmentId: string) => void;
 }) {
@@ -91,6 +94,16 @@ export function InlineTester({
       : "none",
   );
 
+  // Valores novos da aba Código: substitui o que está preenchido (padrão "ajustar estado durante o render").
+  const [seenSeed, setSeenSeed] = useState(0);
+  if (seed && seed.key !== seenSeed) {
+    setSeenSeed(seed.key);
+    setPathValues(seed.pathValues);
+    setQuery(seed.query);
+    setHeaders(seed.headers);
+    setBody(seed.body);
+    setBodyType(canHaveBody ? seed.bodyType : "none");
+  }
   const { loading, response, error, execute } = useExecuteRequest(() => router.refresh());
 
   const env = environments.find((e) => e.id === envId);
@@ -235,7 +248,7 @@ export function InlineTester({
       )}
       <p className="text-xs text-muted">
         A autenticação do ambiente é aplicada no servidor; credenciais nunca vão no navegador. Precisa de mais opções?{" "}
-        <Link href="/tester" className="text-accent hover:underline">Abrir o API Tester completo</Link>.
+        <Link href="/catalogo/chamada" className="text-accent hover:underline">Abrir a Chamada livre</Link>.
       </p>
 
       {error && (

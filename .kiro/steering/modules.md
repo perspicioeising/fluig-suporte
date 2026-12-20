@@ -19,9 +19,9 @@ Resumo e lista: avisos pendentes, painel **Saúde dos ambientes** (última colet
 
 ## Ferramentas avançadas (Ctrl+K e seção recolhível do menu)
 
-- **Construtor (`/construtor`)** — exemplos cURL/JS/Java/JSON/XML-SOAP só com o que a doc informa (`builder/generators/`). `builder/tester-link.ts` pré-preenche o Tester por query string.
-- **API Tester (`/tester`)** — REST contra o ambiente (`tester/execute.ts`: ambiente → URL na base → SSRF → auth → executa → histórico mascarado). Multipart com arquivo até 3 MB. `{param}` não resolvido bloqueia; obrigatório vazio avisa.
-- **SOAP (`/soap`)** — WSDL por arquivo ou do ambiente (`soap/wsdl-parser.ts`, rpc e document/wrapped), envelope com `{{ENV_USERNAME}}`/`{{ENV_PASSWORD}}` trocados no servidor, guarda de escrita por nome da operação (`soap/guard.ts`).
+- **Aba Código do catálogo (antigo Construtor; `/construtor` redireciona)** — exemplos cURL/JS/Java/JSON/XML-SOAP só com o que a doc informa (`builder/generators/`, `BuilderPanel` em `entry-tabs.tsx`). "Testar com estes valores" passa um `TestSeed` (`builder/tester-link.ts`) para o `InlineTester`. `buildTesterHref` pré-preenche a Chamada livre por query string.
+- **Chamada livre (`/catalogo/chamada`; `/tester` redireciona)** — REST contra o ambiente (`tester/execute.ts`: ambiente → URL na base → SSRF → auth → executa → histórico mascarado). Multipart com arquivo até 3 MB. `{param}` não resolvido bloqueia; obrigatório vazio avisa.
+- **WSDLs SOAP (`/catalogo/soap`; `/soap` redireciona)** — abas do catálogo em `catalog-section-tabs.tsx`; WSDL por arquivo ou do ambiente (`soap/wsdl-parser.ts`, rpc e document/wrapped), envelope com `{{ENV_USERNAME}}`/`{{ENV_PASSWORD}}` trocados no servidor, guarda de escrita por nome da operação (`soap/guard.ts`).
 - **Diagnóstico (`/diagnostico`)** — erro colado ou execução do histórico; `diagnostics/redact.ts` oculta segredos **antes** do LYNN e de gravar.
 
 ## Assistente IA (`/assistente`)
@@ -48,7 +48,7 @@ Tudo de log e configuração roda **no navegador**. Código em `src/modules/supp
 
 ## Histórico (`/historico`)
 
-Execuções REST/SOAP do workspace (25/página), busca + filtros, detalhe mascarado, **Reabrir no API Tester** (`history/reopen.ts`), Diagnosticar, Excluir (só as próprias; RLS append-only).
+Execuções REST/SOAP do workspace (25/página), busca + filtros, detalhe mascarado, **Abrir no catálogo** (Chamada livre pré-preenchida, `history/reopen.ts`), Diagnosticar, Excluir (só as próprias; RLS append-only).
 
 ## Conta e administração
 

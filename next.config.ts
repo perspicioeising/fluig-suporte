@@ -49,6 +49,16 @@ const nextConfig: NextConfig = {
       { source: "/configuracoes", destination: "/ambientes", permanent: true },
       // O Inspetor virou a aba DevTools de Análises.
       { source: "/inspetor", destination: "/analise?aba=devtools", permanent: true },
+      // API Tester, Laboratório SOAP e Construtor ficaram dentro do catálogo (a query string vai junto).
+      { source: "/tester", destination: "/catalogo/chamada", permanent: false },
+      { source: "/soap", destination: "/catalogo/soap", permanent: false },
+      {
+        source: "/construtor",
+        has: [{ type: "query", key: "entry", value: "(?<entry>[0-9a-fA-F-]{36})" }],
+        destination: "/catalogo/:entry",
+        permanent: false,
+      },
+      { source: "/construtor", destination: "/catalogo", permanent: false },
     ];
   },
   async headers() {

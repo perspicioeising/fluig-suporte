@@ -125,3 +125,10 @@ describe("ponte Construtor -> API Tester", () => {
     assert.ok(href.length < 6500);
   });
 });
+
+test("pré-preenchimento abre a Chamada livre do catálogo (o API Tester avulso saiu)", () => {
+  const { href } = buildTesterHref({ method: "GET", path: "/api/public/ecm/dataset/availableDatasets", query: [], headers: [], bodyType: "none", body: "" });
+  assert.ok(href.startsWith("/catalogo/chamada?"));
+  const back = parseTesterPrefill(Object.fromEntries(new URL(href, "https://x").searchParams));
+  assert.equal(back?.path, "/api/public/ecm/dataset/availableDatasets");
+});

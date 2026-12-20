@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, FlaskConical, MessageSquare } from "lucide-react";
+import { ExternalLink, MessageSquare, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import { resolveEndpoint } from "@/modules/soap/endpoint";
@@ -10,6 +10,7 @@ import { KindBadge, MethodBadge } from "@/modules/catalog/components/kind-badge"
 import { generateSdkSnippets } from "../generators/sdk";
 import { generateSoapSnippets, soapOperationFromCatalog } from "../generators/soap";
 import type { BuilderEntry, BuilderEnvironment } from "../types";
+import type { TestSeed } from "../tester-link";
 import { RestBuilder } from "./rest-builder";
 import { SnippetView } from "./snippet-view";
 
@@ -23,12 +24,15 @@ export function BuilderPanel({
   /** Esconde o link "Ver documentação no catálogo" quando o painel já está dentro do catálogo. */
   showCatalogLink = true,
   onAskAssistant,
+  onTest,
 }: {
   data: BuilderEntry;
   environments: BuilderEnvironment[];
   showCatalogLink?: boolean;
   /** Dentro do catálogo: abre o painel do assistente na própria tela em vez de ir ao módulo. */
   onAskAssistant?: (question: string) => void;
+  /** Abre a aba Testar da mesma API (REST leva os valores preenchidos aqui). */
+  onTest?: (seed?: Omit<TestSeed, "key">) => void;
 }) {
   const { entry } = data;
   // URL base do código: a do ambiente do cabeçalho, ou um marcador se o usuário preferir.
@@ -96,9 +100,9 @@ export function BuilderPanel({
       )}
 
       {entry.kind === "rest_new" || entry.kind === "rest_old" ? (
-        <RestBuilder data={data} baseUrl={env?.base_url ?? PLACEHOLDER_BASE} environmentId={envId} />
+        <RestBuilder data={data} baseUrl={env?.base_url ?? PLACEHOLDER_BASE} onTest={onTest} />
       ) : entry.kind === "soap" ? (
-        <SoapBuilder data={data} baseUrl={env?.base_url} />
+        <SoapBuilder data={data} baseUrl={env?.base_url} onTest={onTest ? () => onTest() : undefined} />
       ) : (
         <SdkBuilder data={data} />
       )}
@@ -112,7 +116,7 @@ export function BuilderPanel({
 
 const CREDENTIAL_NAMES = /^(user|username|login|usuario|password|senha)$/i;
 
-function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }) {
+function SoapBuilder({ data, baseUrl, onTest }: { data: BuilderEntry; baseUrl?: string; onTest?: () => void }) {
   const { entry, parameters } = data;
   const imported = data.soapOperation;
   const op = useMemo(() => imported ?? soapOperationFromCatalog(entry, parameters), [imported, entry, parameters]);
@@ -131,7 +135,7 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
   const notes = imported
     ? ["Gerado a partir do WSDL que você importou: endpoint, namespace e SOAPAction são os do WSDL."]
     : [
-        "Gerado só com os dados do catálogo (TDN). Namespace e SOAPAction não são documentados e ficam como marcadores; importe o WSDL do serviço no Laboratório SOAP para obtê-los.",
+        "Gerado só com os dados do catálogo (TDN). Namespace e SOAPAction não são documentados e ficam como marcadores; importe o WSDL do serviço na aba Testar para obtê-los.",
         "O endereço foi derivado do padrão /webdesk/<Serviço> das URLs de WSDL citadas na documentação. Confirme no WSDL.",
       ];
 
@@ -167,15 +171,18 @@ function SoapBuilder({ data, baseUrl }: { data: BuilderEntry; baseUrl?: string }
 
       <SnippetView snippets={snippets} />
 
-      <p className="text-sm">
-        <Link
-          href={data.soapWsdlId ? `/soap?wsdl=${data.soapWsdlId}` : "/soap"}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
-        >
-          <FlaskConical className="size-4 text-accent" aria-hidden />
-          {data.soapWsdlId ? "Testar no Laboratório SOAP" : "Importar o WSDL no Laboratório SOAP"}
-        </Link>
-      </p>
+      {onTest && (
+        <p className="text-sm">
+          <button
+            type="button"
+            onClick={onTest}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70"
+          >
+            <Send className="size-4 text-accent" aria-hidden />
+            {data.soapWsdlId ? "Testar nesta página" : "Importar o WSDL e testar"}
+          </button>
+        </p>
+      )}
     </div>
   );
 }

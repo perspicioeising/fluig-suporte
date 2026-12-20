@@ -10,7 +10,7 @@ import {
 } from "@/modules/tester/schemas";
 
 /**
- * Ponte Construtor/Catálogo -> API Tester: leva ambiente, método, caminho, parâmetros,
+ * Ponte para a Chamada livre do catálogo (/catalogo/chamada): leva ambiente, método, caminho, parâmetros,
  * headers e corpo já preenchidos, via query string (link compartilhável, sem estado oculto).
  */
 
@@ -68,12 +68,12 @@ export function buildTesterHref(prefill: TesterPrefill): { href: string; bodyDro
   if (prefill.bodyType !== "none") params.set("bt", prefill.bodyType);
   if (prefill.body) params.set("body", prefill.body);
 
-  let href = `/tester?${params.toString()}`;
+  let href = `/catalogo/chamada?${params.toString()}`;
   let bodyDropped = false;
   // URLs muito longas quebram em proxies/navegadores: nesse caso o corpo fica de fora.
   if (href.length > MAX_HREF_LENGTH && prefill.body) {
     params.delete("body");
-    href = `/tester?${params.toString()}`;
+    href = `/catalogo/chamada?${params.toString()}`;
     bodyDropped = true;
   }
   return { href, bodyDropped };
@@ -91,7 +91,20 @@ function parseRows(raw: string | undefined): KeyValue[] {
   }
 }
 
-/** Lê e valida (entrada não confiável) os parâmetros de /tester. Retorna null se não houver pré-preenchimento válido. */
+/**
+ * Valores preenchidos na aba Código que vão para a aba Testar da mesma API (sem sair da página).
+ * `key` muda a cada envio para o Testar aplicar de novo.
+ */
+export type TestSeed = {
+  key: number;
+  pathValues: Record<string, string>;
+  query: KeyValue[];
+  headers: KeyValue[];
+  bodyType: BodyType;
+  body: string;
+};
+
+/** Lê e valida (entrada não confiável) os parâmetros da Chamada livre (/catalogo/chamada). Retorna null se não houver pré-preenchimento válido. */
 export function parseTesterPrefill(raw: Record<string, string | string[] | undefined>): TesterPrefill | null {
   const method = HTTP_METHODS.find((m) => m === first(raw.method)?.toUpperCase());
   const path = first(raw.path);

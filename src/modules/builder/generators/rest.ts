@@ -59,7 +59,7 @@ function curl(input: RestInput): Snippet {
     code: parts.join(" \\\n  "),
     notes: [
       OAUTH_NOTE,
-      "O cURL não assina OAuth 1.0a sozinho: a oauth_signature depende de timestamp e nonce de cada chamada. Gere o cabeçalho com os exemplos em JavaScript ou Java, ou use o API Tester do Studio.",
+      "O cURL não assina OAuth 1.0a sozinho: a oauth_signature depende de timestamp e nonce de cada chamada. Gere o cabeçalho com os exemplos em JavaScript ou Java, ou teste pela aba Testar do catálogo do Hubble.",
     ],
   };
 }

@@ -4,15 +4,12 @@ import {
   Building2,
   Bug,
   FileSearch,
-  FlaskConical,
   History,
   UserRound,
   LayoutDashboard,
   LifeBuoy,
-  Send,
   Settings,
   Sparkles,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +25,8 @@ export type NavItem = {
   advanced?: boolean;
   /** true = fica no menu da conta (avatar), fora da sidebar. */
   accountMenu?: boolean;
+  /** true = só dá título à página; não aparece na busca (Ctrl+K) nem nos menus. */
+  hidden?: boolean;
 };
 
 /** Fonte única dos módulos: usada na sidebar, no dashboard e nas páginas. */
@@ -43,27 +42,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Catálogo",
     description: "APIs REST, SOAP e SDK da documentação oficial, com teste e código.",
     icon: BookOpen,
-  },
-  {
-    href: "/construtor",
-    advanced: true,
-    label: "Construtor",
-    description: "Exemplos de código gerados a partir da documentação oficial.",
-    icon: Wrench,
-  },
-  {
-    href: "/tester",
-    advanced: true,
-    label: "API Tester",
-    description: "Requisições REST contra os ambientes; credenciais aplicadas no servidor.",
-    icon: Send,
-  },
-  {
-    href: "/soap",
-    label: "Webservices SOAP",
-    advanced: true,
-    description: "WSDLs, operações e envelopes; escrita só em ambientes liberados.",
-    icon: FlaskConical,
   },
   {
     href: "/analise",
@@ -86,6 +64,8 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/diagnostico",
     advanced: true,
+    // Aberto pelos atalhos "Diagnosticar" (Histórico e respostas); o diagnóstico do dia a dia fica no catálogo.
+    hidden: true,
     label: "Diagnóstico",
     description: "Erros de integração com causas prováveis e próximos passos.",
     icon: Bug,
@@ -135,7 +115,7 @@ export function getNavItem(href: string) {
 export const PRIMARY_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.advanced && !item.accountMenu);
 
 /**
- * Ferramentas avançadas (Construtor, API Tester, SOAP, Diagnóstico, Histórico): já acessíveis
+ * Ferramentas avançadas (Diagnóstico e Histórico): acessíveis
  * dentro do detalhe da API no catálogo; aqui ficam numa seção recolhível no rodapé.
  */
 export const ADVANCED_NAV_ITEMS = NAV_ITEMS.filter((item) => item.advanced);

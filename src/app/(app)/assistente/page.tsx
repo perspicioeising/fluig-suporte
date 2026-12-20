@@ -29,7 +29,7 @@ async function AssistantContent({ searchParams }: { searchParams: Promise<RawSea
   const param = Array.isArray(raw.c) ? raw.c[0] : raw.c;
   const conversationId = z.uuid().safeParse(param).success ? (param as string) : null;
 
-  // ?ask=... pré-preenche a pergunta (vem do Construtor); nunca é enviada automaticamente.
+  // ?ask=... pré-preenche a pergunta (vem do catálogo); nunca é enviada automaticamente.
   const askParam = Array.isArray(raw.ask) ? raw.ask[0] : raw.ask;
   const initialInput = (askParam ?? "").slice(0, 500);
 

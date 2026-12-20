@@ -108,7 +108,7 @@ function Detail({
         {testerHref && (
           <Link href={testerHref} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
             <FlaskConical className="size-4 text-accent" aria-hidden />
-            Reabrir no API Tester
+            Abrir no catálogo
           </Link>
         )}
         <Link
@@ -191,7 +191,7 @@ export async function HistoryView({ searchParams }: { searchParams: Promise<RawS
           <p className="rounded-xl bg-surface p-6 shadow-sm text-sm text-muted">
             {filtered || filter.mine
               ? "Nenhum registro encontrado para os filtros informados."
-              : "Nenhuma requisição executada ainda. As chamadas feitas no API Tester e no Laboratório SOAP aparecem aqui."}
+              : "Nenhuma requisição executada ainda. As chamadas feitas pelo catálogo (Testar, Chamada livre e WSDLs SOAP) aparecem aqui."}
           </p>
         ) : (
           <ul className="divide-y divide-border/60 self-start rounded-xl bg-surface shadow-sm">

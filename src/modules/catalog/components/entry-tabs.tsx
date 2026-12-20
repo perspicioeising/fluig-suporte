@@ -11,6 +11,7 @@ import { BuilderPanel } from "@/modules/builder/components/builder-panel";
 import { InlineTester } from "@/modules/tester/components/inline-tester";
 import { InlineSoapTester } from "@/modules/soap/components/inline-soap-tester";
 import { EntryAssist, type AssistTab } from "./entry-assist";
+import type { TestSeed } from "@/modules/builder/tester-link";
 
 type TabId = "doc" | "test" | "code";
 
@@ -37,6 +38,8 @@ export function EntryTabs({
 
   const [tab, setTabState] = useState<TabId>("doc");
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set<TabId>(["doc"]));
+  // Valores vindos da aba Código ("Testar com estes valores").
+  const [testSeed, setTestSeed] = useState<TestSeed | null>(null);
   const setTab = (next: TabId) => {
     setTabState(next);
     setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
@@ -103,7 +106,7 @@ export function EntryTabs({
 
         {visited.has("test") && (
           <div hidden={tab !== "test"} className="animate-fade-in">
-            {isRest && <InlineTester entry={entry} parameters={parameters} environments={environments} onDiagnose={handleDiagnose} />}
+            {isRest && <InlineTester entry={entry} parameters={parameters} environments={environments} onDiagnose={handleDiagnose} seed={testSeed} />}
             {isSoap && (
               <InlineSoapTester
                 op={builderEntry.soapOperation}
@@ -123,6 +126,14 @@ export function EntryTabs({
               environments={activeEnvs.map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
               showCatalogLink={false}
               onAskAssistant={handleAsk}
+              onTest={
+                canTest
+                  ? (seed) => {
+                      if (seed) setTestSeed((prev) => ({ ...seed, key: (prev?.key ?? 0) + 1 }));
+                      setTab("test");
+                    }
+                  : undefined
+              }
             />
           </div>
         )}

@@ -15,7 +15,7 @@ function bodyTypeOf(headers: Record<string, string>, body: string | null): BodyT
 }
 
 /**
- * Converte um registro REST do histórico em pré-preenchimento do API Tester.
+ * Converte um registro REST do histórico em pré-preenchimento da Chamada livre do catálogo.
  * O caminho é relativo à URL base do ambiente; se o registro não pertence a ela, retorna null.
  * Valores mascarados ("***") ficam vazios e desabilitados para o usuário preencher.
  */

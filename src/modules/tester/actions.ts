@@ -54,7 +54,7 @@ export async function saveRequest(input: SaveRequestInput): Promise<ActionResult
   });
   if (error) return { ok: false, message: "Não foi possível salvar a requisição." };
 
-  revalidatePath("/tester");
+  revalidatePath("/catalogo/chamada");
   return { ok: true, message: "Requisição salva na coleção." };
 }
 
@@ -63,7 +63,7 @@ export async function deleteSavedRequest(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("saved_requests").delete().eq("id", id);
   if (error) return { ok: false, message: "Não foi possível excluir." };
-  revalidatePath("/tester");
+  revalidatePath("/catalogo/chamada");
   return { ok: true, message: "Requisição excluída." };
 }
 
@@ -72,6 +72,6 @@ export async function deleteCollection(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("collections").delete().eq("id", id);
   if (error) return { ok: false, message: "Não foi possível excluir." };
-  revalidatePath("/tester");
+  revalidatePath("/catalogo/chamada");
   return { ok: true, message: "Coleção excluída." };
 }

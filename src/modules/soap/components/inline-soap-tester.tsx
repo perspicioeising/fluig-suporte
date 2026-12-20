@@ -155,8 +155,8 @@ export function InlineSoapTester({
       />
       <p className="text-xs text-muted">
         Precisa da árvore de parâmetros completa?{" "}
-        <Link href={wsdlId ? `/soap?wsdl=${wsdlId}` : "/soap"} className="text-accent hover:underline">
-          Abrir no Laboratório SOAP
+        <Link href={wsdlId ? `/catalogo/soap?wsdl=${wsdlId}` : "/catalogo/soap"} className="text-accent hover:underline">
+          Abrir em WSDLs SOAP
         </Link>.
       </p>
 

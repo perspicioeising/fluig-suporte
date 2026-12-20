@@ -94,7 +94,7 @@ ${evidence}${extra}
 Sem documentação correspondente, não é possível indicar causas específicas do Fluig com segurança. Nenhuma causa foi inferida.
 
 ## Validações recomendadas
-- Reexecute a chamada pelo **API Tester** ou pelo **Laboratório SOAP** e compare o status, os headers e o corpo da resposta com o erro informado (orientação geral).
+- Reexecute a chamada pela aba **Testar** do catálogo (ou pela **Chamada livre** / **WSDLs SOAP**) e compare o status, os headers e o corpo da resposta com o erro informado (orientação geral).
 - Confirme a URL base e o ambiente usados na chamada (orientação geral).
 - Execute antes uma chamada de leitura simples no mesmo ambiente, para separar problemas de acesso de problemas da operação específica (orientação geral).
 

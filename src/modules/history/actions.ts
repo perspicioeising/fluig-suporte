@@ -10,7 +10,7 @@ export type HistoryActionResult = { ok: boolean; message: string };
 
 function refresh() {
   revalidatePath("/historico");
-  revalidatePath("/tester");
+  revalidatePath("/catalogo/chamada");
   revalidatePath("/dashboard");
 }
 

@@ -24,7 +24,8 @@ Produção: `https://fluig-suporte.vercel.app` · Guia detalhado de Análise de 
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
 | Ambientes · Workspaces · Perfil (menu da conta) | Cadastro e credenciais · workspaces, membros e links de convite · dados do usuário | `/ambientes`, `/clientes`, `/conta` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
-| Ferramentas avançadas | Construtor, API Tester, SOAP e Diagnóstico completos (menu recolhível e Ctrl+K) | `/construtor`, `/tester`, `/soap`, `/diagnostico` |
+| Catálogo: Chamada livre e WSDLs SOAP | Qualquer caminho REST com coleções; WSDLs com formulário e envelope (abas do Catálogo). `/tester`, `/soap` e `/construtor` redirecionam | `/catalogo/chamada`, `/catalogo/soap` |
+| Diagnóstico | Tela completa aberta pelo "Diagnosticar" do Histórico e das respostas (fora da busca) | `/diagnostico` |
 | Área interna (equipe) | Fila de avaliações e visualizador da base de conhecimento | `/interno/avaliacoes`, `/interno/base-conhecimento` |
 
 Navegação: menu lateral recolhido por padrão (`Ctrl+B` expande), paleta de comandos `Ctrl+K`, tema claro e escuro.
@@ -38,9 +39,9 @@ Navegação: menu lateral recolhido por padrão (`Ctrl+B` expande), paleta de co
 
 ## 2. Testar e gerar código
 
-- **Teste embutido e API Tester (`/tester`):** query, headers e corpo (JSON, XML, texto, formulário, multipart com arquivo até 3 MB). Autenticação aplicada no servidor (Basic, Bearer, header, OAuth 1.0a). `{param}` não resolvido bloqueia o envio. Histórico mascarado.
-- **Construtor (`/construtor`):** exemplos em cURL, JavaScript, Java, JSON e XML/SOAP só com o que a documentação informa; link para abrir no API Tester.
-- **SOAP (`/soap`):** WSDL por arquivo ou do ambiente, envelope com valores de exemplo, credenciais trocadas no servidor, guarda de escrita por nome da operação, leitura do Fault.
+- **Aba Testar e Chamada livre (`/catalogo/chamada`, antigo `/tester`):** query, headers e corpo (JSON, XML, texto, formulário, multipart com arquivo até 3 MB). Autenticação aplicada no servidor (Basic, Bearer, header, OAuth 1.0a). `{param}` não resolvido bloqueia o envio. Histórico mascarado.
+- **Aba Código (antigo Construtor):** exemplos em cURL, JavaScript, Java, JSON e XML/SOAP só com o que a documentação informa; "Testar com estes valores" leva o preenchido para a aba Testar.
+- **WSDLs SOAP (`/catalogo/soap`, antigo `/soap`):** WSDL por arquivo ou do ambiente, envelope com valores de exemplo, credenciais trocadas no servidor, guarda de escrita por nome da operação, leitura do Fault.
 
 ## 3. Assistente IA (`/assistente`)
 
@@ -89,7 +90,7 @@ Requer ambiente com **acesso ao portal** (usuário administrador). Só GET: stat
 
 ## 7. Histórico (`/historico`)
 
-Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, reabrir no API Tester, diagnosticar e excluir (só as próprias).
+Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, abrir no catálogo (Chamada livre), diagnosticar e excluir (só as próprias).
 
 ## 8. Ambientes, membros e widget
 

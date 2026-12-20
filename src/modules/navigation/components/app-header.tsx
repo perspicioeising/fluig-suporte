@@ -20,6 +20,7 @@ function PageTitle() {
   const item = NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
   if (!item) return null;
   const isChild = pathname !== item.href;
+  const childLabel = pathname.startsWith("/catalogo/chamada") ? "Chamada livre" : pathname.startsWith("/catalogo/soap") ? "WSDLs SOAP" : "Detalhe";
 
   return (
     <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -29,7 +30,7 @@ function PageTitle() {
             {item.label}
           </Link>
           <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />
-          <span aria-current="page" className="truncate font-medium">Detalhe</span>
+          <span aria-current="page" className="truncate font-medium">{childLabel}</span>
         </>
       ) : (
         <h1 aria-current="page" className="truncate text-base font-semibold tracking-tight">{item.label}</h1>

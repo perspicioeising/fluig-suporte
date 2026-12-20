@@ -39,7 +39,7 @@ async function DiagnosticContent({ searchParams }: { searchParams: Promise<RawSe
     diagnosticParam ? getDiagnostic(diagnosticParam) : Promise.resolve(null),
   ]);
 
-  // Vindo do API Tester / Laboratório SOAP: sugere um texto inicial com os fatos da requisição.
+  // Vindo de uma chamada do catálogo (Testar, Chamada livre ou WSDLs SOAP): sugere um texto inicial com os fatos da requisição.
   const attachedHistory = historyId ? historyOptions.find((h) => h.id === historyId) : undefined;
   const initialText = attachedHistory
     ? `${attachedHistory.method} ${attachedHistory.url.split(" :: ")[0]} retornou ${attachedHistory.status_code ?? "sem resposta"}${attachedHistory.error ? `: ${attachedHistory.error}` : ""}`

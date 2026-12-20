@@ -41,7 +41,7 @@ function score(cmd: Command, query: string): number {
 
 /**
  * Paleta de comandos (Ctrl/⌘+K): navegar e executar ações só com o teclado. Também é o caminho para
- * as ferramentas que não ficam no menu (Construtor, API Tester, SOAP, Assistente, Diagnóstico).
+ * as telas que não ficam no menu (Histórico e as do menu da conta).
  */
 export function CommandPalette() {
   const router = useRouter();
@@ -55,7 +55,7 @@ export function CommandPalette() {
 
   const commands: Command[] = useMemo(() => {
     const go = (href: string) => () => router.push(href);
-    const nav: Command[] = NAV_ITEMS.map((item) => ({
+    const nav: Command[] = NAV_ITEMS.filter((item) => !item.hidden).map((item) => ({
       id: item.href,
       group: "Ir para",
       label: item.label,
