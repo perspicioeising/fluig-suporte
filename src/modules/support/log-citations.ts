@@ -64,6 +64,7 @@ const THREAD_PREFIX = /^\((?:[^()]|\([^()]*\))*\)\s*/;
 /** Mesma normalização da assinatura dos padrões (log-analysis.ts), sem a categoria, em minúsculas. */
 export function normalizeLogMessage(message: string): string {
   return message
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "<url>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
     .replace(/\b0x[0-9a-fA-F]+\b/g, "<hex>")
     .replace(/\b\d[\d.,:]*\b/g, "<n>")
@@ -122,13 +123,58 @@ export function extractLogLines(content: string): { level: string; message: stri
   return out;
 }
 
+/** Indício de erro numa mensagem citada sem prefixo de log. */
+const QUOTE_ERROR_MARKER = /exception|error|erro\b|fail|falh|não foi possível|nao foi possivel|unable|could not|cannot|refused|denied|timeout|timed out|inválid|invalid|illegal|not allowed|não permitid|not found|não encontrad/i;
+/** Trecho de código ou Markdown (artigos de desenvolvimento): não é mensagem de log. */
+const CODE_LIKE = /[{};`|*<>=]|\$\{|\b(?:function|var|const|let|return|case|break|log\.\w+|console\.\w+|doc\.\w+|innerHTML)\b|\)\s*$|^\W/;
+
+/**
+ * Mensagens citadas SEM o prefixo de linha de log, como os artigos da Central costumam escrever
+ * ("é recebido a mensagem: Failed to index document(s)...", "retorna o erro \"X\""):
+ *  - exceção seguida de mensagem (`java.lang.Exception: Server returned code 403`);
+ *  - texto entre aspas com indício de erro;
+ *  - o que vem depois de "mensagem:", "erro:", "no log:" até "Ambiente", "Causa", "O que pode"...
+ * Só entram mensagens com >= 30 caracteres e sem cara de código. Pura.
+ */
+export function extractQuotedMessages(content: string): string[] {
+  const t = content.replace(/\s+/g, " ");
+  const out = new Set<string>();
+  for (const m of t.matchAll(/\b((?:[a-z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error))\s*:\s*([^"“”]{12,260}?)(?=\s+at\s+[\w$.]+\(|\s*(?:Ambiente|O que|Por que|Como |Causa|Solução)\b|["“”]|$)/g)) {
+    out.add(`${m[1]}: ${m[2].trim()}`);
+  }
+  for (const m of t.matchAll(/["“]([^"“”]{25,260})["”]/g)) {
+    // String de código (log.error("..." + e), x = "..."): o que vem colado às aspas denuncia.
+    const before = t.slice(Math.max(0, (m.index ?? 0) - 2), m.index ?? 0);
+    const after = t.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 2);
+    if (/[(,=+]\s*$/.test(before) || /^\s*[+),;]/.test(after)) continue;
+    if (QUOTE_ERROR_MARKER.test(m[1])) out.add(m[1].trim());
+  }
+  for (const m of t.matchAll(/(?:mensage(?:m|ns)|erro|error|log|aviso|exceção)(?:\s+(?:abaixo|a seguir|seguinte|no log|de erro))*\s*:\s*(.{20,320}?)(?=\s*(?:\bAmbiente\b|\bO que pode\b|\bPor que\b|\bComo (?:resolver|solucionar)\b|\bCausa\b|\bSolução\b|\?))/gi)) {
+    const msg = m[1].replace(/^["“]|["”]\.?$/g, "").trim();
+    if (QUOTE_ERROR_MARKER.test(msg)) out.add(msg);
+  }
+  return [...out]
+    .map((q) => q.replace(/["”“]+$/, "").trim())
+    .filter(
+      (q) =>
+        q.length >= MIN_CONTAINED_CHARS &&
+        !CODE_LIKE.test(q) &&
+        // Título de artigo citado ("BPM 050 - Como...", "Fluig - Plataforma - ...") e perguntas não são mensagens.
+        !/^(?:[A-Z]{2,4} \d{2,3} -|Fluig - |ARQ - |CON - |DES - )/.test(q) &&
+        !/\?|\bComo faço\b|\bPor que\b/i.test(q),
+    );
+}
+
 /** Índice de citações a partir dos trechos da base (um artigo pode ter vários trechos). */
 export function buildCitationIndex(chunks: { content: string; title: string | null; url: string }[]): LogCitation[] {
   const byNorm = new Map<string, LogCitation>();
   for (const chunk of chunks) {
     const lines = extractLogLines(chunk.content);
     const dump = lines.filter((l) => l.level === "INFO").length > MAX_INFO_LINES_OUTSIDE_DUMP;
-    for (const { level, message } of lines) {
+    const quoted = extractQuotedMessages(chunk.content)
+      .filter((q) => !lines.some((l) => normalizeLogMessage(l.message) === normalizeLogMessage(q)))
+      .map((message) => ({ level: "MSG", message }));
+    for (const { level, message } of [...lines, ...quoted]) {
       const norm = normalizeLogMessage(message);
       if (norm.length < MIN_EQUAL_CHARS || substantiveLetters(norm) < MIN_SUBSTANTIVE_LETTERS) continue;
       let cit = byNorm.get(norm);
@@ -137,7 +183,7 @@ export function buildCitationIndex(chunks: { content: string; title: string | nu
         cit = { level, text, norm, infoOk: false, docs: [] };
         byNorm.set(norm, cit);
       }
-      if (!dump && norm.length >= MIN_CONTAINED_CHARS && ERROR_MARKER.test(norm)) cit.infoOk = true;
+      if (level !== "MSG" && !dump && norm.length >= MIN_CONTAINED_CHARS && ERROR_MARKER.test(norm)) cit.infoOk = true;
       if (cit.docs.length < MAX_DOCS_PER_CITATION && !cit.docs.some((d) => d.url === chunk.url)) {
         cit.docs.push({ title: (chunk.title ?? "Documentação oficial").slice(0, 200), url: chunk.url });
       }

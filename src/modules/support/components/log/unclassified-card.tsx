@@ -1,7 +1,7 @@
 import { HelpCircle } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
-import { KNOWN_ISSUES } from "../../known-issues";
+import { isSlowMonitorLine, issueMatches, KNOWN_ISSUES } from "../../known-issues";
 import type { ErrorGroup } from "../../log-analysis";
 import { LEVEL_STYLE } from "./log-styles";
 
@@ -13,9 +13,9 @@ const MAX = 8;
  * com atalho para o Explorador.
  */
 export function UnclassifiedCard({ groups, onOpen }: { groups: ErrorGroup[]; onOpen: (term: string) => void }) {
-  const errors = groups.filter((g) => g.level !== "WARN");
+  const errors = groups.filter((g) => g.level !== "WARN" && !isSlowMonitorLine(g.category));
   const total = errors.reduce((a, g) => a + g.count, 0);
-  const unclassified = errors.filter((g) => !KNOWN_ISSUES.some((k) => k.pattern.test(g.sample)));
+  const unclassified = errors.filter((g) => !KNOWN_ISSUES.some((k) => issueMatches(k, g.sample)));
   if (unclassified.length === 0) return null;
   const uncoveredCount = unclassified.reduce((a, g) => a + g.count, 0);
 

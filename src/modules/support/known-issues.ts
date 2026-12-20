@@ -16,6 +16,8 @@ export type KnownIssue = {
   severity: Severity;
   /** O que procurar na mensagem/detalhe do evento. */
   pattern: RegExp;
+  /** Não conta o evento quando isto também casa (ex.: Solr respondeu, então não está fora do ar). */
+  exclude?: RegExp;
   /** Só considera eventos destes níveis (vazio = qualquer). */
   levels?: ("ERROR" | "FATAL" | "WARN")[];
   /** Explicação curta e neutra (fato, não diagnóstico fechado). */
@@ -36,6 +38,19 @@ export type KnownIssue = {
   checks?: string[];
 };
 
+/**
+ * Linhas do monitor JSChronos ("executou por", "params: [...]"): já viram Operações lentas, então
+ * não contam como "erro sem regra conhecida".
+ */
+export function isSlowMonitorLine(category: string): boolean {
+  return /jschronos/i.test(category);
+}
+
+/** O texto (mensagem e, se houver, detalhe) caracteriza o problema? Considera o `exclude`. */
+export function issueMatches(issue: Pick<KnownIssue, "pattern" | "exclude">, text: string): boolean {
+  return issue.pattern.test(text) && !(issue.exclude && issue.exclude.test(text));
+}
+
 export const KNOWN_ISSUES: KnownIssue[] = [
   {
     id: "indexer-solr-down",
@@ -45,6 +60,8 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     // que o serviço de indexação (fluig_Indexer) está parado ou inacessível — causa comum de
     // erros em cascata de indexação de documentos (FDNIndexerService).
     pattern: /Failed to validate Solr core|SolrServerException|refused connection at.*\/solr|:8983\/solr|FDNIndexerService|IndexerException/i,
+    // "Error from server at ..." é resposta do Solr: ele está no ar e recusou a operação (outro problema).
+    exclude: /RemoteSolrException|Error from server at|Server error writing document/i,
     hint: "O serviço de indexação (fluig_Indexer / Solr) está parado ou inacessível (normalmente na porta 8983). Enquanto estiver fora, a indexação de documentos falha em cascata. Verifique se o serviço fluig_Indexer está em execução e se a porta 8983 responde no servidor.",
     kbQuery: "servidor de indexação",
     checks: [
@@ -52,6 +69,24 @@ export const KNOWN_ISSUES: KnownIssue[] = [
       "Do próprio servidor do Fluig, teste se a porta 8983 responde (ex.: http://localhost:8983/solr).",
       "Verifique se o Solr não caiu por falta de memória ou foi derrubado junto com um reinício do Fluig.",
       "Após subir o Indexer, confirme no log se as mensagens de falha de indexação cessaram.",
+    ],
+  },
+  {
+    id: "indexer-solr-remote-error",
+    title: "Solr recusou a indexação de documentos (Error from server)",
+    severity: "media",
+    // O Solr está no ar e respondeu com erro à gravação/extração do documento. A causa vem no fim
+    // da mensagem, depois da URL (ex.: "Error loading class 'solr.extraction.ExtractingRequestHandler'").
+    pattern: /RemoteSolrException|Error from server at \S*\/solr|Server error writing document id/i,
+    hint: "O servidor de indexação (Solr) está no ar, mas respondeu com erro ao indexar documentos. A documentação oficial cita como causas problemas na versão do Fluig, outro serviço ocupando a porta 8983 ou memória insuficiente para o Solr (padrão de 512 MB). Quando a causa é \"Error loading class 'solr.extraction.ExtractingRequestHandler'\", o Solr não carregou o módulo de extração de conteúdo: o Fluig passa a indexar só os metadados (\"Indexing only metadata for document\") e a busca pelo conteúdo dos documentos deixa de encontrá-los.",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891192511379-Fluig-Plataforma-ECM-Ao-indexar-documentos-retorna-o-erro-Server-error-writing-document-id-FORM-to-the-index",
+    kbQuery: "ao indexar documentos server error writing document id",
+    checks: [
+      "Leia a causa no fim da mensagem, depois da URL do Solr (no Explorador, abra o evento e veja a mensagem completa).",
+      "Se a causa for \"Error loading class 'solr.extraction.ExtractingRequestHandler'\": confira se a versão do fluig_Indexer corresponde à do Fluig (atualização incompleta do Indexer) e procure no log as linhas \"Indexing only metadata for document\" para medir o impacto.",
+      "Confirme que nenhum outro serviço usa a porta 8983 no servidor do Indexer.",
+      "Veja a memória do Solr em [Instalação fluig Indexer]/solr/bin/solr.in.cmd (ou solr.in.sh): a documentação indica SOLR_JAVA_MEM=-Xms2048m -Xmx3072m.",
+      "Atualize a plataforma para a versão mais recente, conforme o Guia de atualização, se o ambiente estiver desatualizado.",
     ],
   },
   {
@@ -408,6 +443,92 @@ export const KNOWN_ISSUES: KnownIssue[] = [
       "Confira se os Locais cadastrados (Painel de controle > Pessoas > Locais) têm fuso horário definido.",
     ],
   },
+  {
+    id: "dataset-sync-already-running",
+    title: "Sincronização de dataset presa (\"Já existe um processo de sincronização\")",
+    severity: "media",
+    pattern: /J[aá] existe um processo de sincroniza[çc][ãa]o deste dataset em execu[çc][ãa]o/i,
+    hint: "A sincronização anterior do dataset não terminou e a nova não pode começar: a sincronização está presa. A documentação oficial atribui o problema à falta de timeout nos processos de sincronização, que sobrecarrega as tabelas temporárias e deixa a plataforma lenta.",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891202251539-Fluig-Plataforma-DES-Mensagem-no-log-Ja-existe-um-processo-de-sincroniza%C3%A7%C3%A3o-deste-dataset-em-execu%C3%A7%C3%A3o",
+    kbQuery: "já existe um processo de sincronização deste dataset em execução",
+    checks: [
+      "Identifique o dataset no fim da mensagem (DatasetId) e veja em Operações lentas quanto tempo a sincronização dele leva.",
+      "No script do dataset, confira se as chamadas que iniciam a sincronização têm timeout (ex.: timeoutService: '100', em segundos), como indica a documentação.",
+      "Avalie o intervalo de sincronização: sincronizar a cada 1 hora sem timeout é o cenário descrito no artigo.",
+    ],
+  },
+  {
+    id: "dataset-no-permission",
+    title: "Usuário sem permissão para consultar o dataset",
+    severity: "media",
+    pattern: /Usu[áa]rio sem permiss[ãa]o para consultar esse dataset/i,
+    hint: "O usuário não tem permissão no formulário ligado ao dataset. A documentação cita dois cenários: consulta pelo webservice ECMDatasetService e tarefas em pool assumidas por usuários comuns. A partir da 1.7.0-200714 também existe o controle de permissões para datasets, webservices e APIs.",
+    reference: "https://tdn.totvs.com/pages/viewpage.action?pageId=198955678",
+    kbQuery: "usuário sem permissão para consultar esse dataset",
+    checks: [
+      "Descubra qual usuário fez a consulta (thread e linhas próximas no Explorador).",
+      "Na pasta do formulário, edite as propriedades e dê permissão de leitura a esse usuário (ou ao grupo dele).",
+      "Na 1.7.0-200714 ou superior, confira também os recursos de permissão de datasets (Painel de controle > Permissões).",
+      "Se o erro aparece ao assumir tarefa em pool, veja o artigo BPM 051 (permissão no formulário para todos os usuários do pool).",
+    ],
+  },
+  {
+    id: "api-resource-access-denied",
+    title: "Acesso negado a recurso da API (permissões do recurso)",
+    severity: "media",
+    // "Acesso negado: GET-admin/api/v1/users" e afins. A personificação ("sem permissão de
+    // personificação") tem regra própria e não tem o MÉTODO- no texto.
+    pattern: /Acesso negado: (?:GET|POST|PUT|DELETE|PATCH)-[\w/{}.-]+/,
+    hint: "A plataforma negou o acesso a um recurso da API pelas permissões configuradas (Painel de controle > Permissões). A documentação oficial mostra o caso de GET-admin/api/v1/users: com as permissões da subcategoria admin/api alteradas, os usuários deixam de conseguir entrar no app My Fluig (\"Não foi possível verificar os dados do servidor\").",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891234302739-Fluig-Plataforma-MOB-N%C3%A3o-foi-poss%C3%ADvel-verificar-os-dados-do-servidor-ao-tentar-acessar-o-My-Fluig",
+    kbQuery: "acesso negado FDNAccessDeniedException permissões",
+    checks: [
+      "Anote o recurso negado (o texto depois de \"Acesso negado:\", ex.: GET-admin/api/v1/users).",
+      "Em Painel de controle > Permissões, confira a permissão desse recurso e se a subcategoria foi alterada.",
+      "Se for admin/api e o problema for o login no My Fluig, use \"Restaurar padrão\" na subcategoria admin/api, como indica o artigo.",
+    ],
+  },
+  {
+    id: "identity-ws-auth-401",
+    title: "Webservice recusado pelo Identity (401 Not authorized)",
+    severity: "media",
+    pattern: /Error authenticateUserAuthToken:.*"errorCode"\s*:\s*401/i,
+    hint: "A autenticação de uma chamada de webservice foi recusada pelo Identity. Em ambientes com Identity, o webservice deve usar a senha do Identity; segundo a documentação, senhas com caracteres especiais podem não ser interpretadas pelo WS e gerar este erro mesmo com a senha correta.",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56867176234899-Fluig-Plataforma-BPM-Autentica%C3%A7%C3%A3o-em-WS-com-identity",
+    kbQuery: "autenticação em WS com identity",
+    checks: [
+      "Identifique o usuário usado na integração (quem chama o webservice).",
+      "Confirme que a integração usa a senha do Identity, não a senha local da plataforma.",
+      "Se a senha tiver caracteres especiais, troque por uma sem esses caracteres e teste de novo, como indica a documentação.",
+    ],
+  },
+  {
+    id: "form-file-not-found",
+    title: "Formulário não encontrado no volume (formulário em branco)",
+    severity: "media",
+    pattern: /N[ãa]o foi poss[íi]vel renderizar a ficha/i,
+    hint: "A plataforma não encontrou os arquivos do formulário no volume, e o formulário aparece em branco no processo. A documentação cita como causas mais comuns o formulário excluído do volume, o nome do arquivo alterado ou o volume indisponível.",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891248423955-Fluig-Plataforma-BPM-Formul%C3%A1rio-em-branco",
+    kbQuery: "formulário em branco",
+    checks: [
+      "Veja na mensagem o caminho do arquivo que não foi encontrado.",
+      "Confira se o volume está acessível no servidor e se a pasta do formulário existe.",
+      "Se os arquivos sumiram, copie os arquivos CSS, JS e HTML do formulário para a pasta correspondente (clientes Cloud: enviar os arquivos ao time de Cloud).",
+    ],
+  },
+  {
+    id: "hapi-set-automatic-decision-deprecated",
+    title: "Customização usa hAPI.setAutomaticDecision (depreciado)",
+    severity: "baixa",
+    pattern: /setAutomaticDecision que est[áa] depreciado/i,
+    hint: "Uma customização de processo chama hAPI.setAutomaticDecision. A documentação da hAPI informa que o método está depreciado e sem suporte desde a atualização 1.5.9.",
+    reference: "https://tdn.totvs.com/display/fluig/hAPI",
+    kbQuery: "hAPI setAutomaticDecision depreciado",
+    checks: [
+      "Localize no código dos eventos do processo as chamadas a hAPI.setAutomaticDecision.",
+      "Substitua pelo método recomendado na documentação da hAPI.",
+    ],
+  },
 ];
 
 const SLOW_HIGH_SECONDS = 60; // acima de 1 min: severidade alta
@@ -458,7 +579,7 @@ export function detectKnownIssues(events: LogEvent[]): IssueFinding[] {
     const haystack = e.detail ? `${e.message}\n${e.detail}` : e.message;
     for (const issue of KNOWN_ISSUES) {
       if (issue.levels && !issue.levels.includes(e.level as "ERROR" | "FATAL" | "WARN")) continue;
-      if (!issue.pattern.test(haystack)) continue;
+      if (!issueMatches(issue, haystack)) continue;
       const hit = found.get(issue.id);
       if (hit) {
         hit.count++;
@@ -628,7 +749,7 @@ export function createIssueAccumulator() {
       const haystack = e.detail ? `${e.message}\n${e.detail}` : e.message;
       for (const issue of KNOWN_ISSUES) {
         if (issue.levels && !issue.levels.includes(e.level as "ERROR" | "FATAL" | "WARN")) continue;
-        if (!issue.pattern.test(haystack)) continue;
+        if (!issueMatches(issue, haystack)) continue;
         const hit = found.get(issue.id);
         if (hit) {
           hit.count++;

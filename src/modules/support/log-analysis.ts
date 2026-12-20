@@ -97,6 +97,7 @@ const EXCEPTION_RE = /\b([a-zA-Z_][\w.]*\.(?:[A-Z]\w*)?(?:Exception|Error))\b/;
 /** Normaliza a mensagem para agrupar ocorrências equivalentes: remove números, uuids, aspas, hex. */
 export function signatureOf(event: Pick<LogEvent, "message" | "category">): string {
   const base = event.message
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "<url>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
     .replace(/\b0x[0-9a-fA-F]+\b/g, "<hex>")
     .replace(/\b\d[\d.,:]*\b/g, "<n>")

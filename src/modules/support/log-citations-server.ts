@@ -7,9 +7,14 @@ import { buildCitationIndex, type LogCitation } from "./log-citations";
  * Pré-filtro no Postgres: só os trechos que parecem citar linha de log (nível seguido de
  * "[categoria]" ou "Caused by:"). A extração exata roda depois, em buildCitationIndex.
  */
-const LOG_LINE_PATTERN = "(error|warn|warning|severe|fatal|info)\\s+\\[|caused by:";
+/**
+ * Também os trechos que citam mensagem sem prefixo de log: exceção com texto, "mensagem/erro:" e
+ * aspas logo depois de "mensagem/erro" (ver extractQuotedMessages).
+ */
+const LOG_LINE_PATTERN =
+  '(error|warn|warning|severe|fatal|info)\\s+\\[|caused by:|(exception|error)\\s*:|(mensagem|erro|no log)\\s*:|(mensage[mn]s?|erro|error|exceção)[^."]{0,40}["“]';
 const PAGE = 1000;
-/** Teto de segurança: a base atual tem ~110 trechos com linhas de log. */
+/** Teto de segurança: a base atual tem ~700 trechos que passam no pré-filtro. */
 const MAX_CHUNKS = 5000;
 /** Etiqueta do cache: a importação da base pode invalidar com revalidateTag. */
 export const LOG_CITATIONS_TAG = "kb-log-citations";
