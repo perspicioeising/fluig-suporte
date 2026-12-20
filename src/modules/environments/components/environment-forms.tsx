@@ -66,9 +66,11 @@ export function CreateEnvironmentForm({ onDone, workspaces = [] }: { onDone?: ()
 
   return (
     <form ref={formRef} action={action} className="space-y-4">
+      {/* Um workspace só: vai junto, para não depender do workspace ativo (que pode ser outro). */}
+      {workspaces.length === 1 && <input type="hidden" name="workspace_id" value={workspaces[0].id} />}
       {workspaces.length > 1 && (
         <div className="space-y-1">
-          <label htmlFor="workspace_id" className="text-sm font-medium">Cliente</label>
+          <label htmlFor="workspace_id" className="text-sm font-medium">Workspace</label>
           <select id="workspace_id" name="workspace_id" defaultValue={workspaces[0].id} className={inputClass}>
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>{w.name}</option>

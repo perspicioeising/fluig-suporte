@@ -43,6 +43,7 @@ import {
   type StatusFilter,
 } from "../environments-view";
 import { ExpandAllToggle } from "@/components/ui/collapsible-panel";
+import { Tabs } from "@/components/ui/tabs";
 import { useEnvironment } from "./environment-context";
 import {
   CreateEnvironmentForm,
@@ -73,8 +74,8 @@ const SHORT_AUTH: Record<AuthType, string> = {
   oauth1: "OAuth 1.0a",
 };
 
-const selectClass =
-  "h-10 cursor-pointer rounded-lg bg-surface px-3 text-sm shadow-sm ring-1 ring-border/60 transition hover:ring-muted/40 focus:ring-2 focus:ring-accent focus:outline-none";
+const selectClass = (on: boolean) =>
+  cn("h-9 cursor-pointer rounded-lg bg-surface-2 px-2.5 text-sm text-foreground outline-none ring-1 transition focus:ring-accent", on ? "ring-accent/50" : "ring-transparent");
 
 /**
  * Chave liga/desliga da situação do ambiente, direto na lista. Atualiza na hora (otimista) e volta
@@ -252,15 +253,15 @@ function AccessStatus({ write }: { write: boolean }) {
 }
 
 /**
- * Lista de ambientes pensada para muitos cadastros: resumo clicável, busca e filtros (cliente,
- * autenticação, situação), grupos por cliente e edição num painel lateral (sem perder a lista de vista).
+ * Lista de ambientes pensada para muitos cadastros: resumo clicável, busca e filtros (workspace,
+ * autenticação, situação), grupos por workspace e edição num painel lateral (sem perder a lista de vista).
  */
 export function EnvironmentsManager({
   environments,
   adminWorkspaces = [],
 }: {
   environments: EnvironmentSummary[];
-  /** Clientes em que o usuário é owner/admin (onde pode criar ambientes). */
+  /** Workspaces em que o usuário é owner/admin (onde pode criar ambientes). */
   adminWorkspaces?: { id: string; name: string }[];
 }) {
   const clients = useMemo(() => {
@@ -355,7 +356,7 @@ export function EnvironmentsManager({
             value={counts.total}
             hint={
               multiClient
-                ? `em ${countLabel(clients.length, "cliente", "clientes")}`
+                ? `em ${countLabel(clients.length, "workspace", "workspaces")}`
                 : "cadastrados"
             }
             tone="accent"
@@ -398,8 +399,11 @@ export function EnvironmentsManager({
         </div>
       )}
 
+      {environments.length > 0 && (
+      <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1">
+        <label className="relative min-w-56 flex-1">
+          <span className="sr-only">Buscar ambientes</span>
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
             aria-hidden
@@ -408,19 +412,18 @@ export function EnvironmentsManager({
             type="search"
             value={filters.query}
             onChange={(e) => set("query", e.target.value)}
-            placeholder="Buscar por nome, endereço ou cliente…"
-            aria-label="Buscar ambientes"
-            className="h-10 w-full rounded-lg bg-surface pr-3 pl-9 text-sm shadow-sm ring-1 ring-border/60 placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none"
+            placeholder="Buscar por nome, endereço ou workspace"
+            className="h-9 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm ring-1 ring-transparent outline-none transition placeholder:text-muted focus:ring-accent"
           />
-        </div>
+        </label>
         {multiClient && (
           <select
             value={filters.client}
             onChange={(e) => set("client", e.target.value)}
-            aria-label="Cliente"
-            className={cn(selectClass, "max-w-60")}
+            aria-label="Workspace"
+            className={cn(selectClass(filters.client !== "todos"), "max-w-60")}
           >
-            <option value="todos">Todos os clientes</option>
+            <option value="todos">Todos os workspaces</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -433,7 +436,7 @@ export function EnvironmentsManager({
             value={filters.auth}
             onChange={(e) => set("auth", e.target.value as AuthType | "todas")}
             aria-label="Autenticação"
-            className={selectClass}
+            className={selectClass(filters.auth !== "todas")}
           >
             <option value="todas">Qualquer autenticação</option>
             {usedAuth.map((t) => (
@@ -443,31 +446,30 @@ export function EnvironmentsManager({
             ))}
           </select>
         )}
+        {filtering && (
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+          >
+            <X className="size-3.5" aria-hidden />
+            Limpar filtros
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setDrawer({ kind: "novo" })}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
+          className="ml-auto inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
         >
           <Plus className="size-4" aria-hidden />
           Novo ambiente
         </button>
       </div>
 
-      {filtering && environments.length > 0 && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          Mostrando{" "}
-          <strong className="text-foreground tabular-nums">
-            {filtered.length}
-          </strong>{" "}
-          de {countLabel(environments.length, "ambiente", "ambientes")}
-          <button
-            type="button"
-            onClick={() => setFilters(EMPTY_FILTERS)}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-accent hover:bg-accent/10"
-          >
-            <X className="size-3" aria-hidden />
-            Limpar filtros
-          </button>
+      {filtering && (
+        <p className="text-xs text-muted">
+          Mostrando <strong className="text-foreground tabular-nums">{filtered.length}</strong> de{" "}
+          {countLabel(environments.length, "ambiente", "ambientes")}
         </p>
       )}
 
@@ -488,27 +490,11 @@ export function EnvironmentsManager({
         </p>
       )}
 
-      {environments.length === 0 ? (
-        <div className="rounded-2xl bg-surface p-10 text-center shadow-sm">
-          <ServerCog className="mx-auto size-8 text-muted" aria-hidden />
-          <p className="mt-3 font-medium">Nenhum ambiente cadastrado</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            Cadastre o primeiro ambiente Fluig para testar APIs, importar WSDLs
-            e monitorar.
-          </p>
-          <button
-            type="button"
-            onClick={() => setDrawer({ kind: "novo" })}
-            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            Cadastrar ambiente
-          </button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl bg-surface p-8 text-center shadow-sm">
-          <p className="text-sm text-muted">
-            Nenhum ambiente com esses filtros.
-          </p>
+      {filtered.length === 0 ? (
+        <div className="py-10 text-center">
+          <Search className="mx-auto size-6 text-muted" aria-hidden />
+          <p className="mt-2 font-medium">Nenhum ambiente com estes filtros</p>
+          <p className="mt-1 text-sm text-muted">Troque a busca, o workspace ou a situação.</p>
           <button
             type="button"
             onClick={() => setFilters(EMPTY_FILTERS)}
@@ -522,8 +508,8 @@ export function EnvironmentsManager({
           {grouped && !filtering && groups.length > 1 && (
             <div className="flex items-center justify-between gap-2 px-1">
               <p className="text-xs text-muted">
-                {countLabel(groups.length, "cliente", "clientes")} · clique num
-                cliente para ver os ambientes
+                {countLabel(groups.length, "workspace", "workspaces")} · clique num
+                workspace para ver os ambientes
               </p>
               <ExpandAllToggle
                 open={allOpen}
@@ -535,7 +521,7 @@ export function EnvironmentsManager({
               />
             </div>
           )}
-          <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
+          <div className="overflow-hidden rounded-xl ring-1 ring-border/60">
             <table className="w-full text-sm">
               <thead className="sr-only @2xl/main:not-sr-only">
                 <tr className="text-left text-xs text-muted">
@@ -718,6 +704,30 @@ export function EnvironmentsManager({
           </div>
         </div>
       )}
+      </section>
+      )}
+
+      {environments.length === 0 && (
+        <section className="rounded-xl bg-surface p-10 text-center shadow-sm">
+          <ServerCog className="mx-auto size-8 text-muted" aria-hidden />
+          <p className="mt-3 font-medium">Nenhum ambiente cadastrado</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
+            Cadastre o primeiro ambiente Fluig para testar APIs, importar WSDLs e monitorar.
+          </p>
+          {adminWorkspaces.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setDrawer({ kind: "novo" })}
+              className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
+            >
+              <Plus className="size-4" aria-hidden />
+              Novo ambiente
+            </button>
+          ) : (
+            <p className="mx-auto mt-3 max-w-sm text-xs text-muted">Só owner e admin do workspace cadastram ambientes.</p>
+          )}
+        </section>
+      )}
 
       {drawer && (
         <div className="fixed inset-0 z-50">
@@ -763,23 +773,16 @@ export function EnvironmentsManager({
             </div>
 
             {drawer.kind === "editar" && current && (
-              <div className="flex gap-1 px-5" role="tablist">
-                {(["dados", "credenciais"] as const).map((t) => (
-                  <button
-                    key={t}
-                    role="tab"
-                    aria-selected={drawer.tab === t}
-                    onClick={() => setDrawer({ ...drawer, tab: t })}
-                    className={cn(
-                      "rounded-lg px-3 py-1.5 text-sm transition-colors",
-                      drawer.tab === t
-                        ? "bg-surface-2 font-medium"
-                        : "text-muted hover:text-foreground",
-                    )}
-                  >
-                    {t === "dados" ? "Dados" : "Credenciais"}
-                  </button>
-                ))}
+              <div className="border-b border-border/60 px-5">
+                <Tabs
+                  label="Seções do ambiente"
+                  items={[
+                    { id: "dados" as const, label: "Dados", icon: Server },
+                    { id: "credenciais" as const, label: "Credenciais", icon: KeyRound },
+                  ]}
+                  value={drawer.tab}
+                  onChange={(t) => setDrawer({ ...drawer, tab: t })}
+                />
               </div>
             )}
 

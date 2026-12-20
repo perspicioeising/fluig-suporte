@@ -85,17 +85,29 @@ export async function createEnvironment(
     allow_write_methods: parsed.data.allow_write_methods,
     created_by: workspace.userId,
   };
-  let { error } = await supabase.from("fluig_environments").insert({ ...row, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes });
-  // Sem a migration 0013 (coluna do intervalo), grava o resto.
-  if (error && isMissingColumn(error)) ({ error } = await supabase.from("fluig_environments").insert(row));
+  // O navegador (authenticated) só tem permissão de INSERT nas colunas da migration 0004; o
+  // intervalo da coleta (0013) tem permissão só de UPDATE. Por isso cria sem o intervalo e grava o
+  // intervalo logo em seguida (antes, mandar o intervalo no insert recusava todo cadastro).
+  const { data: created, error } = await supabase.from("fluig_environments").insert(row).select("id").single();
 
-  if (error) {
+  if (error || !created) {
+    console.error("[ambientes] cadastro recusado", { code: error?.code, message: error?.message });
     return {
       message:
-        error.code === "23505"
-          ? "Já existe um ambiente com esse nome."
-          : "Não foi possível criar o ambiente.",
+        error?.code === "23505"
+          ? "Já existe um ambiente com esse nome neste workspace."
+          : error?.code === "42501"
+            ? "Você não tem permissão para cadastrar ambientes neste workspace."
+            : "Não foi possível criar o ambiente.",
     };
+  }
+  const { error: intervalError } = await supabase
+    .from("fluig_environments")
+    .update({ monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
+    .eq("id", created.id as string);
+  // Sem a migration 0013 (coluna do intervalo) fica o padrão; outro erro não desfaz o cadastro.
+  if (intervalError && !isMissingColumn(intervalError)) {
+    console.error("[ambientes] intervalo não gravado", { code: intervalError.code, message: intervalError.message });
   }
 
   await audit({
