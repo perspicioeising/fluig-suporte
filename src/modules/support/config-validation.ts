@@ -36,6 +36,8 @@ export type ConfigIssue = {
   reference?: string;
   /** Título do procedimento oficial (exibido no link). */
   referenceTitle?: string;
+  /** Outros artigos oficiais sobre o mesmo ponto. */
+  alsoSee?: { title: string; url: string }[];
   /**
    * Termos de busca (pt-BR) para localizar a página oficial correspondente na base
    * (search_kb_chunks). Curados para casar com os títulos do TDN já ingeridos.
@@ -549,16 +551,38 @@ function validateFacts(config: ParsedConfig, f: ConfigFacts, v2: boolean | null,
     });
   }
   if (http && !http.proxyAddressForwarding) {
-    add({
-      id: "http-no-proxy-forwarding",
-      severity: "baixa",
-      category: "rede",
-      expected: 'proxy-address-forwarding="true"',
-      title: "http-listener sem proxy-address-forwarding",
-      detail: "Atrás de proxy reverso ou balanceador, sem esse atributo a plataforma enxerga o IP do proxy em vez do IP do usuário (logs e auditoria). Sem proxy, pode ignorar.",
-      reference: "https://tdn.totvs.com/display/fluig/Proxy+reverso",
-      referenceTitle: "Proxy reverso",
-    });
+    // Sem https-listener, o HTTPS (quando existe) termina no proxy reverso ou balanceador: é o caso
+    // da seção "Configuração para acessar a plataforma via mobile/OAuth" dos artigos de proxy e HTTPS.
+    const httpsAtProxy = f.httpsListeners.length === 0;
+    add(
+      httpsAtProxy
+        ? {
+            id: "http-no-proxy-forwarding",
+            severity: "media",
+            category: "https",
+            current: `<http-listener name="${http.name}"> sem proxy-address-forwarding`,
+            expected: 'proxy-address-forwarding="true"',
+            title: "HTTPS pelo proxy sem proxy-address-forwarding",
+            detail:
+              "Com o HTTPS no proxy reverso ou no balanceador (a plataforma só tem http-listener), a documentação manda incluir proxy-address-forwarding=\"true\" no http-listener, para a requisição chegar ao conector HTTP com o mesmo protocolo em que foi originada. Sem isso, o acesso pelo app mobile e por OAuth pode falhar e a plataforma enxerga o IP do proxy no lugar do usuário. Se o ambiente não usa HTTPS nem proxy, pode ignorar.",
+            reference: "https://tdn.totvs.com/pages/viewpage.action?pageId=877162376",
+            referenceTitle: "Configuração de proxy reverso Apache (acesso via mobile/OAuth)",
+            alsoSee: [
+              { title: "Configuração HTTPS da plataforma", url: "https://tdn.totvs.com/pages/viewpage.action?pageId=354472893" },
+              { title: "Configuração de proxy reverso NGINX com HTTPS", url: "https://tdn.totvs.com/pages/viewpage.action?pageId=736971727" },
+            ],
+          }
+        : {
+            id: "http-no-proxy-forwarding",
+            severity: "baixa",
+            category: "rede",
+            expected: 'proxy-address-forwarding="true"',
+            title: "http-listener sem proxy-address-forwarding",
+            detail: "Atrás de proxy reverso ou balanceador, sem esse atributo a plataforma enxerga o IP do proxy em vez do IP do usuário (logs e auditoria). Sem proxy, pode ignorar.",
+            reference: "https://tdn.totvs.com/display/fluig/Proxy+reverso",
+            referenceTitle: "Proxy reverso",
+          },
+    );
   }
   const prop = (name: string) => f.systemProperties.find((p) => p.name === name)?.value;
   if (prop("http.proxyHost") && !prop("https.proxyHost")) {

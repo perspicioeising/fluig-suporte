@@ -128,3 +128,22 @@ describe("regras entre arquivos", () => {
     assert.ok(!validateConfigSet([standalone, ok]).some((i) => i.id === "set-https-no-dh2048"));
   });
 });
+
+describe("regra: proxy-address-forwarding (acesso via mobile/OAuth)", () => {
+  const issue = (listeners: string) =>
+    validateConfig(parseConfig(server(undertow(listeners)), "standalone.xml")).find((i) => i.id === "http-no-proxy-forwarding");
+  test("só http-listener (HTTPS no proxy): atenção, com o artigo do proxy reverso e o de HTTPS", () => {
+    const i = issue(`<http-listener name="default" socket-binding="http" max-post-size="1073741824"/>`);
+    assert.equal(i?.severity, "media");
+    assert.equal(i?.category, "https");
+    assert.match(i?.reference ?? "", /pageId=877162376/);
+    assert.ok(i?.alsoSee?.some((a) => /pageId=354472893/.test(a.url)));
+  });
+  test("com proxy-address-forwarding=\"true\" não aponta nada", () => {
+    assert.equal(issue(`<http-listener name="default" socket-binding="http" proxy-address-forwarding="true"/>`), undefined);
+  });
+  test("com https-listener na plataforma fica só como informativo", () => {
+    const i = issue(`<http-listener name="default" socket-binding="http"/><https-listener name="https" socket-binding="https" security-realm="r"/>`);
+    assert.equal(i?.severity, "baixa");
+  });
+});

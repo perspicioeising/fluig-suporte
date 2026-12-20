@@ -625,6 +625,16 @@ function IssueItem({ issue: i, solution }: { issue: ConfigIssue; solution: Retur
               {i.referenceTitle ?? "Procedimento oficial"}
             </a>
           )}
+          {i.alsoSee && i.alsoSee.length > 0 && (
+            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
+              Veja também:
+              {i.alsoSee.map((a) => (
+                <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">
+                  {a.title}
+                </a>
+              ))}
+            </p>
+          )}
           {!i.reference && solution && <SolutionLink solution={solution} />}
         </div>
         <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium", sev.chip)}>{sev.label}</span>
@@ -732,9 +742,9 @@ function LogsCard({ parsed }: { parsed: ParsedConfig }) {
         </div>
       )}
       {parsed.loggers.length > 0 && (
-        <details className="group">
-          <summary className="cursor-pointer text-xs font-medium text-accent">Loggers configurados ({parsed.loggers.length})</summary>
-          <ul className="mt-2 grid gap-x-6 gap-y-1 text-xs @3xl/main:grid-cols-2">
+        <div>
+          <p className="text-[11px] font-medium tracking-wide text-muted uppercase">Loggers configurados · {parsed.loggers.length}</p>
+          <ul className="mt-1.5 grid gap-x-6 gap-y-1 text-xs @3xl/main:grid-cols-2">
             {parsed.loggers.map((l) => (
               <li key={l.category} className="flex items-center justify-between gap-3 border-b border-border/60 py-1">
                 <span className="min-w-0 truncate font-mono" title={l.category}>{l.category}</span>
@@ -742,7 +752,7 @@ function LogsCard({ parsed }: { parsed: ParsedConfig }) {
               </li>
             ))}
           </ul>
-        </details>
+        </div>
       )}
     </Card>
   );
@@ -751,18 +761,25 @@ function LogsCard({ parsed }: { parsed: ParsedConfig }) {
 function PropertiesCard({ parsed }: { parsed: ParsedConfig }) {
   const f = parsed.facts!;
   return (
-    <Card title="JVM e propriedades do sistema" icon={parsed.kind === "host" || parsed.kind === "conf" ? Cpu : ListTree}>
+    <Card
+      title="JVM e propriedades do sistema"
+      icon={parsed.kind === "host" || parsed.kind === "conf" ? Cpu : ListTree}
+      aside={<span className="text-xs text-muted tabular-nums">{f.jvmOptions.length} opções · {f.systemProperties.length} propriedades</span>}
+    >
       {f.jvmOptions.length > 0 && (
+        <div>
+        <p className="mb-1.5 text-[11px] font-medium tracking-wide text-muted uppercase">Opções da JVM · {f.jvmOptions.length}</p>
         <div className="flex flex-wrap gap-1.5">
           {f.jvmOptions.map((o) => (
             <code key={o} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px]">{o}</code>
           ))}
         </div>
+        </div>
       )}
       {f.systemProperties.length > 0 && (
-        <details className={cn(f.jvmOptions.length > 0 && "mt-3")}>
-          <summary className="cursor-pointer text-xs font-medium text-accent">Propriedades do sistema ({f.systemProperties.length})</summary>
-          <dl className="mt-2 grid gap-x-6 gap-y-1 text-xs @3xl/main:grid-cols-2">
+        <div>
+          <p className="text-[11px] font-medium tracking-wide text-muted uppercase">Propriedades do sistema · {f.systemProperties.length}</p>
+          <dl className="mt-1.5 grid gap-x-6 gap-y-1 text-xs @3xl/main:grid-cols-2">
             {f.systemProperties.map((p) => (
               <div key={p.name} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-border/60 py-1">
                 <dt className="min-w-0 truncate font-mono" title={p.name}>{p.name}</dt>
@@ -770,7 +787,7 @@ function PropertiesCard({ parsed }: { parsed: ParsedConfig }) {
               </div>
             ))}
           </dl>
-        </details>
+        </div>
       )}
     </Card>
   );
