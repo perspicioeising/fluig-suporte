@@ -10,6 +10,8 @@ import { EnvironmentsManager } from "@/modules/environments/components/environme
 import { hasPortalAccess } from "@/modules/environments/constants";
 import { listWidgetTokens } from "@/modules/widget-api/queries";
 import { WidgetTokensPanel } from "@/modules/widget-api/components/widget-tokens-panel";
+import { listWsdls } from "@/modules/soap/queries";
+import { WsdlsPanel } from "@/modules/soap/components/wsdls-panel";
 
 export const metadata: Metadata = { title: "Ambientes" };
 
@@ -23,6 +25,9 @@ export default function SettingsPage() {
         <WidgetTokens />
       </Suspense>
       <Suspense fallback={null}>
+        <Wsdls />
+      </Suspense>
+      <Suspense fallback={null}>
         <Activity />
       </Suspense>
     </section>
@@ -33,6 +38,13 @@ async function EnvironmentList() {
   const [environments, { workspaces }] = await Promise.all([listEnvironments(), listWorkspaces()]);
   const adminWorkspaces = workspaces.filter((w) => !w.archived && (w.myRole === "owner" || w.myRole === "admin")).map((w) => ({ id: w.id, name: w.name }));
   return <EnvironmentsManager environments={environments} adminWorkspaces={adminWorkspaces} />;
+}
+
+/** WSDLs importados (a importação acontece no Testar SOAP do catálogo). */
+async function Wsdls() {
+  const wsdls = await listWsdls().catch(() => null);
+  if (wsdls === null) return null;
+  return <WsdlsPanel wsdls={wsdls} />;
 }
 
 /** Trilha de auditoria: só aparece para owner/admin (RLS) e com a migration 0016 aplicada. */

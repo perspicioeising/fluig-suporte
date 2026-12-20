@@ -7,7 +7,6 @@ import { ENTRY_KINDS, KIND_LABELS, catalogHref } from "../types";
 import { CatalogSearchSchema, PAGE_SIZE_COOKIE, resolvePageSize } from "../types";
 import { CatalogFilters } from "./catalog-filters";
 import { CatalogResults } from "./catalog-results";
-import { CatalogSectionTabs } from "./catalog-section-tabs";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -41,7 +40,6 @@ export async function CatalogView({
 
   return (
     <div className="space-y-5">
-      <CatalogSectionTabs />
       <div>
         <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Documentação oficial</p>
         <h1 className="text-2xl font-semibold tracking-tight">Catálogo de APIs</h1>

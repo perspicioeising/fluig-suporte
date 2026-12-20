@@ -72,7 +72,8 @@ export async function importWsdlFile(
       xml,
       parsed,
     });
-    revalidatePath("/catalogo/soap");
+    revalidatePath("/ambientes");
+  revalidatePath("/catalogo", "layout");
     return {
       ok: true,
       message: `WSDL "${name}" importado com ${result.operations} operações.`,
@@ -183,7 +184,8 @@ export async function importWsdlFromEnvironment(
     }
   }
 
-  revalidatePath("/catalogo/soap");
+  revalidatePath("/ambientes");
+  revalidatePath("/catalogo", "layout");
   const summary = imported.length
     ? `${imported.length} WSDL(s) importado(s): ${imported.join(", ")}.`
     : "Nenhum WSDL importado.";
@@ -202,5 +204,6 @@ export async function deleteWsdl(formData: FormData): Promise<void> {
   const { data } = await supabase.from("soap_wsdls").select("storage_path").eq("id", id.data).maybeSingle();
   const { error } = await supabase.from("soap_wsdls").delete().eq("id", id.data);
   if (!error && data?.storage_path) await removeWsdlFiles([data.storage_path as string]);
-  revalidatePath("/catalogo/soap");
+  revalidatePath("/ambientes");
+  revalidatePath("/catalogo", "layout");
 }

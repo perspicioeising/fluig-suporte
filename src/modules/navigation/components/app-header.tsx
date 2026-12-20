@@ -20,7 +20,7 @@ function PageTitle() {
   const item = NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
   if (!item) return null;
   const isChild = pathname !== item.href;
-  const childLabel = pathname.startsWith("/catalogo/chamada") ? "Chamada livre" : pathname.startsWith("/catalogo/soap") ? "WSDLs SOAP" : "Detalhe";
+  const childLabel = pathname.startsWith("/catalogo/chamada") ? "Chamada livre" : "Detalhe";
 
   return (
     <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-sm">

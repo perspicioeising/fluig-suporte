@@ -35,7 +35,7 @@ O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham co
 | Módulo | Para que serve |
 |---|---|
 | **Dashboard** | Ponto de partida com atalhos para os módulos. |
-| **Catálogo** | Tudo sobre as APIs num lugar só. **APIs da documentação:** REST (nova e antiga), SOAP e SDK, com as abas Documentação, Código (exemplos em cURL, JavaScript, Java, JSON e XML) e Testar. **Chamada livre:** qualquer caminho REST do Fluig, com coleções de requisições salvas. **WSDLs SOAP:** importar WSDLs, preencher os parâmetros em formulário ou editar o envelope. |
+| **Catálogo** | Tudo sobre as APIs num lugar só. **APIs da documentação:** REST (nova e antiga), SOAP e SDK, com as abas Documentação, Código (exemplos em cURL, JavaScript, Java, JSON e XML) e Testar. O botão **Chamada livre** chama um caminho REST que não está no catálogo. |
 | **Assistente IA** | Responde perguntas com base na documentação oficial importada, citando as fontes. |
 | **Diagnóstico** | Analisa um erro de integração e sugere causas, validações e próximos passos. Abre pelo **Diagnosticar este erro** de uma chamada e pelo Histórico. |
 | **Monitoramento** | Saúde do ambiente Fluig: healthCheck, memória da JVM, disco, logs, pools, banco, licenças e artefatos, com alertas por severidade. |
@@ -75,7 +75,7 @@ Siga esta ordem na primeira vez. Leva poucos minutos.
     title: "Ambientes e credenciais",
     summary: "Como cadastrar ambientes Fluig, escolher a autenticação e cadastrar o aplicativo OAuth.",
     body: md`
-Um **ambiente** é uma instalação do Fluig que você quer acessar (produção, homologação, QA...). Tudo que executa chamadas (aba Testar, Chamada livre, WSDLs SOAP e importação de WSDL, todos no Catálogo) usa um ambiente cadastrado.
+Um **ambiente** é uma instalação do Fluig que você quer acessar (produção, homologação, QA...). Tudo que executa chamadas (aba Testar, Chamada livre e importação de WSDL, todos no Catálogo) usa um ambiente cadastrado.
 
 ### Campos do ambiente
 
@@ -94,14 +94,14 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 | Uso | Autenticação | Observação |
 |---|---|---|
 | **API REST pública** (Testar e Código do catálogo, Chamada livre) | **OAuth 1.0a** | É o protocolo documentado para a API pública do Fluig. Exige consumer key/secret e access token/secret. |
-| **Web Services SOAP** (Testar do catálogo e WSDLs SOAP) | **Basic** ou o **acesso ao portal** de um ambiente OAuth | Os métodos SOAP do Fluig recebem usuário e senha como parâmetros; o app preenche isso no servidor. |
+| **Web Services SOAP** (aba Testar dos métodos SOAP) | **Basic** ou o **acesso ao portal** de um ambiente OAuth | Os métodos SOAP do Fluig recebem usuário e senha como parâmetros; o app preenche isso no servidor. |
 | Outros serviços | Bearer, Header personalizado ou Sem autenticação | Para APIs que não são do Fluig ou usam token/header próprio. |
 
 **Recomendação prática:** cadastre **um ambiente por servidor** com **OAuth 1.0a** (API REST) e, no mesmo ambiente, o **acesso ao portal** (usuário e senha de administrador, em Ambientes › Credenciais). O acesso ao portal é usado por Monitoramento, DevTools e SOAP, que OAuth não abre. Assim o mesmo ambiente serve para tudo. Se você já tem um segundo cadastro Basic do mesmo servidor, use **Copiar acesso ao portal** no ambiente OAuth (a cópia é feita no servidor) e, se quiser, desative o Basic. Trocar o tipo de autenticação de um ambiente **apaga as credenciais atuais**, mas não o acesso ao portal.
 
 ### Ambiente selecionado (cabeçalho)
 
-O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools e o Catálogo (Testar, Código, Chamada livre e WSDLs SOAP). O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). O Monitoramento usa direto o ambiente do cabeçalho; as demais telas mostram o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
+O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools e o Catálogo (Testar, Código e Chamada livre). O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). O Monitoramento usa direto o ambiente do cabeçalho; as demais telas mostram o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
 
 ### Credenciais por tipo
 
@@ -135,14 +135,14 @@ Depois digite os quatro valores direto na tela de credenciais do ambiente (não 
     body: md`
 O **Dashboard** é a tela inicial depois do login. Ele mostra:
 
-- **Contadores:** ambientes cadastrados, requisições salvas (e quantas coleções) e WSDLs importados. Cada contador leva ao módulo correspondente.
+- **Contadores:** ambientes cadastrados e os números do dia. Cada contador leva ao módulo correspondente.
 - **Últimas requisições:** as 5 execuções mais recentes (método, status, caminho e horário).
 - **Últimos diagnósticos:** os 5 mais recentes; clique para abrir o resultado.
 - **Atalhos para todos os módulos.**
 
 Use-o para navegar; as ações acontecem nos módulos.
 
-A barra lateral dá acesso às quatro áreas de trabalho: **Início**, **Catálogo**, **Análises** (logs, configurações, diagnóstico e DevTools) e **Monitoramento**. **Ambientes** e **Ajuda** ficam no menu do avatar, no canto superior direito. Testar, gerar código, o Assistente IA e o Diagnóstico ficam **no detalhe de cada API** (em **Catálogo**); a **Chamada livre** e os **WSDLs SOAP** são seções do próprio Catálogo. A paleta **Ctrl+K** busca telas, APIs do catálogo e erros do log analisado. Os endereços antigos do API Tester (‵/tester‵), do Laboratório SOAP (‵/soap‵) e do Construtor (‵/construtor‵) abrem o Catálogo.
+A barra lateral dá acesso às quatro áreas de trabalho: **Início**, **Catálogo**, **Análises** (logs, configurações, diagnóstico e DevTools) e **Monitoramento**. **Ambientes** e **Ajuda** ficam no menu do avatar, no canto superior direito. Testar, gerar código, o Assistente IA e o Diagnóstico ficam **no detalhe de cada API** (em **Catálogo**); a **Chamada livre** abre pelo botão ao lado da busca do Catálogo. A paleta **Ctrl+K** busca telas, APIs do catálogo e erros do log analisado. Os endereços antigos do API Tester (‵/tester‵), do Laboratório SOAP (‵/soap‵) e do Construtor (‵/construtor‵) abrem o Catálogo.
 `,
   },
   {
@@ -170,13 +170,9 @@ O catálogo reúne entradas importadas da documentação oficial. Cada entrada m
 4. Clique em uma entrada para ver o detalhe. A lista é paginada (20 por página).
 > O **assunto** é uma classificação do próprio Studio, feita a partir do nome, do caminho e dos grupos oficiais da entrada, só para facilitar a navegação. Não vem da documentação oficial e uma entrada pode ter mais de um assunto.
 
-### Seções do catálogo
+### Caminho que não está no catálogo
 
-No topo do Catálogo há três abas:
-
-- **APIs da documentação** — a lista das entradas importadas (esta seção da Ajuda).
-- **Chamada livre** — para um caminho REST que não está no catálogo e para as **coleções** de requisições salvas. Veja [Chamada livre](#api-tester).
-- **WSDLs SOAP** — para importar qualquer WSDL e testar operações com formulário de parâmetros ou envelope. Veja [WSDLs SOAP](#soap).
+O botão **Chamada livre**, ao lado da busca, abre o testador com o método e o caminho livres, para serviços customizados ou APIs que ainda não foram importadas. Se você buscar um caminho começando com ‵/‵ e ele não estiver documentado, a lista oferece **Chamar este caminho**. Veja [Chamada livre](#api-tester).
 
 ### No detalhe da entrada — tudo no mesmo lugar
 
@@ -185,7 +181,7 @@ O detalhe é dividido em duas colunas. À **esquerda**, a API em três abas; à 
 **Coluna da API (esquerda):**
 
 - **Documentação** — descrição, parâmetros de entrada e saída, exemplos e compatibilidade.
-- **Testar** (entradas REST) — o teste da chamada, com os mesmos recursos da Chamada livre: seções de **Parâmetros de query**, **Headers** e **Corpo** (com tipo JSON/XML/texto/formulário), onde você pode adicionar itens à vontade. Os parâmetros **obrigatórios** da documentação já vêm listados e marcados com ‵*‵. Escolha o ambiente e clique em **Executar**; a resposta aparece ali mesmo. No **REST antigo** o prefixo ‵/api/public‵ é aplicado automaticamente. A resposta tem **Copiar resposta** e continua lá se você trocar de aba. Para coleções e requisições salvas, use a seção **Chamada livre**.
+- **Testar** (entradas REST) — o teste da chamada, com os mesmos recursos da Chamada livre: seções de **Parâmetros de query**, **Headers** e **Corpo** (com tipo JSON/XML/texto/formulário), onde você pode adicionar itens à vontade. Os parâmetros **obrigatórios** da documentação já vêm listados e marcados com ‵*‵. Escolha o ambiente e clique em **Executar**; a resposta aparece ali mesmo. No **REST antigo** o prefixo ‵/api/public‵ é aplicado automaticamente. A resposta tem **Copiar resposta** e continua lá se você trocar de aba. Para um caminho fora do catálogo, use a **Chamada livre**.
 - **Código** — gera exemplos em cURL, JavaScript, Java, JSON e XML/SOAP a partir da entrada. **Testar com estes valores** leva o que você preencheu para a aba Testar.
 
 **Painel de assistência (direita), recolhível:**
@@ -234,27 +230,17 @@ A aba **Código**, no detalhe de cada entrada do catálogo, gera exemplos pronto
     id: "api-tester",
     group: "Módulos",
     title: "Chamada livre",
-    summary: "Qualquer caminho REST do Fluig, com coleções de requisições salvas (antigo API Tester).",
+    summary: "Chamar um caminho REST que não está no catálogo (antigo API Tester).",
     body: md`
-A **Chamada livre** é a seção do Catálogo para chamar **qualquer caminho REST** do Fluig, inclusive os que não estão no catálogo, e guardar requisições em **coleções**. Para uma API do catálogo, prefira a aba **Testar** da própria API. As credenciais do ambiente são aplicadas **no servidor**. O endereço antigo do API Tester (‵/tester‵) abre esta tela.
+A **Chamada livre** serve para um caminho REST que **não está no catálogo**: serviços REST customizados do cliente, endpoints de widgets ou APIs mais novas que ainda não foram importadas. Abra pelo botão **Chamada livre** ao lado da busca do Catálogo, ou busque um caminho começando com ‵/‵ e use **Chamar este caminho** quando ele não estiver documentado. Para uma API da documentação, use a aba **Testar** da própria API, que já traz os parâmetros. O endereço antigo do API Tester (‵/tester‵) abre esta tela.
 
-### Fazendo uma chamada
+É o mesmo testador da aba Testar, com o método e o caminho livres:
 
-1. Escolha o **ambiente** e o **método** (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS).
-2. Informe o **caminho** relativo ao ambiente, começando com uma única barra. Ex.: ‵/api/public/2.0/users/getCurrent‵. O app monta a URL final a partir da URL base do ambiente.
-3. Na aba **Parâmetros**, adicione parâmetros de query; em **Headers**, headers extras; em **Corpo**, escolha JSON, XML, texto ou formulário (urlencoded).
-4. Clique em **Enviar**.
+1. Escolha o **método** (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS) e informe o **caminho** relativo ao ambiente do cabeçalho, começando com uma única barra. Ex.: ‵/api/public/2.0/users/getCurrent‵.
+2. Adicione **parâmetros de query**, **headers** e o **corpo** (JSON, XML, texto, formulário ou multipart com arquivo).
+3. Clique em **Executar**. A resposta mostra status, tempo, tamanho, corpo e headers, com **Copiar resposta** e **Diagnosticar este erro** quando há erro.
 
-### A resposta
-
-- **Status HTTP**, **tempo de execução** e **tamanho**.
-- Aba **Corpo** (JSON é formatado; marque "Exibir sem formatar" para ver o original) e aba **Headers**.
-- Quando há erro (status 400 ou maior, ou falha de conexão), aparece o atalho **Diagnosticar este erro**.
-
-### Histórico e coleções
-
-- A barra lateral guarda as **últimas 25 execuções**. Clique em uma para recarregar a requisição.
-- **Salvar** guarda a requisição em uma coleção (nova ou existente) para reutilizar. **Não salve tokens ou senhas em headers**: as credenciais do ambiente já são aplicadas automaticamente.
+Marcadores ‵{param}‵ no caminho bloqueiam o envio até serem trocados pelo valor. Toda chamada fica no **Histórico**, de onde **Abrir no catálogo** traz a chamada de volta para cá.
 
 ### Regras de segurança
 
@@ -273,31 +259,26 @@ A **Chamada livre** é a seção do Catálogo para chamar **qualquer caminho RES
   {
     id: "soap",
     group: "Módulos",
-    title: "WSDLs SOAP",
-    summary: "Importar WSDLs, preencher parâmetros e testar Web Services SOAP (antigo Laboratório SOAP).",
+    title: "Testar Web Services SOAP",
+    summary: "A aba Testar dos métodos SOAP: importar o WSDL, montar o envelope e enviar.",
     body: md`
-A seção **WSDLs SOAP** do Catálogo trabalha com **WSDLs**. Depois de importar um WSDL, você vê os serviços, as operações, os parâmetros de entrada e saída, gera o envelope e testa a chamada. Para um método SOAP do catálogo, a aba **Testar** da própria API já importa o WSDL e monta o envelope. O endereço antigo do Laboratório SOAP (‵/soap‵) abre esta tela.
+Os métodos SOAP do catálogo (‵Serviço.método‵) são testados na aba **Testar** da própria API. O teste usa o **WSDL** do serviço, que traz endpoint, namespace e SOAPAction exatos. O endereço antigo do Laboratório SOAP (‵/soap‵) abre o Catálogo filtrado em SOAP.
 
-### Importando um WSDL
+### Quando o WSDL ainda não foi importado
 
-**Do ambiente (recomendado):**
+A aba **Testar** oferece importar o WSDL do serviço ali mesmo:
 
-1. Na aba **Do ambiente**, escolha um ambiente ativo.
-2. Clique em **Listar serviços do ambiente**. O app lê a página pública ‵{ambiente}/services‵ e mostra os serviços (ex.: ‵ECMDatasetService‵).
-3. Marque os serviços (ou **Selecionar todos**) e clique em **Importar do ambiente**. O app baixa ‵/webdesk/<Serviço>?wsdl‵ de cada um.
-4. Para outro caminho, use o campo **Ou informe o caminho do WSDL** (sempre relativo ao ambiente).
+- **Do ambiente (recomendado):** o app baixa ‵/webdesk/<Serviço>?wsdl‵ do ambiente do cabeçalho.
+- **Por arquivo:** envie um ‵.wsdl‵ ou ‵.xml‵ de até 2 MB. Se o WSDL referenciar arquivos externos (import/include), o upload **não os baixa**; nesse caso importe pelo ambiente.
 
-**Por arquivo:** na aba **Arquivo**, envie um ‵.wsdl‵ ou ‵.xml‵ de até 2 MB. Se o WSDL referenciar arquivos externos (import/include), o upload **não os baixa**; nesse caso importe pelo ambiente.
+Importar de novo um WSDL com o mesmo nome **substitui** o anterior. Os WSDLs importados aparecem em **Ambientes › WSDLs importados**, onde dá para conferir e excluir.
 
-Importar de novo um WSDL com o mesmo nome **substitui** o anterior. O arquivo original fica guardado no Storage.
+### Testando
 
-### Usando uma operação
-
-1. Selecione o WSDL na lista e depois a operação (há um filtro por nome).
-2. Veja serviço, porta, **SOAPAction**, **endpoint** e a estrutura de **Entrada** e **Saída**.
-3. Edite o **envelope** à vontade. Use **Formatar** para indentar e **Restaurar exemplo** para voltar ao gerado.
-4. Escolha o ambiente e clique em **Enviar**. A resposta aparece formatada; um **SOAP Fault** é mostrado em destaque, com código e mensagem.
-5. Em **Exemplos de consumo**, copie o equivalente em cURL, JavaScript ou Java.
+1. Veja a **SOAPAction** e o **endpoint**. Em **Estrutura dos parâmetros**, a entrada e a saída mostram cada elemento, o tipo e se é obrigatório.
+2. Edite o **envelope**. Use **Formatar** para indentar e **Restaurar exemplo** para voltar ao gerado.
+3. Clique em **Enviar**. A resposta aparece formatada, com **Copiar resposta**; um **SOAP Fault** é mostrado em destaque, com código e mensagem.
+4. Para o código em cURL, JavaScript ou Java, use a aba **Código**.
 
 ### Usuário e senha sem expor a senha
 
@@ -364,7 +345,7 @@ O diagnóstico ajuda a investigar um erro: HTTP 401/403, problemas de autentica�
 2. Opcional: escolha o **tipo de problema** (ou deixe "Detectar automaticamente"), o **ambiente** e uma **requisição do histórico** para anexar como evidência.
 3. Clique em **Diagnosticar**.
 
-O caminho mais curto: depois de uma chamada com erro no catálogo (aba Testar, Chamada livre ou WSDLs SOAP), clique em **Diagnosticar este erro**; a requisição já vem anexada.
+O caminho mais curto: depois de uma chamada com erro no catálogo (aba Testar ou Chamada livre), clique em **Diagnosticar este erro**; a requisição já vem anexada.
 
 ### O que acontece com o seu texto
 
@@ -563,15 +544,14 @@ A aba (?aba=devtools), o ambiente, a visão (solicitação ou dataset) e o núme
   {
     id: "historico",
     group: "Módulos",
-    title: "Histórico e coleções",
+    title: "Histórico",
     summary: "O que é registrado e onde encontrar.",
     body: md`
 O app registra o que você executa para facilitar a auditoria e a repetição de testes.
 
 | O quê | Onde ver | Como é guardado |
 |---|---|---|
-| **Execuções REST e SOAP** | Tela **Histórico** (todas, com filtros), barra lateral da Chamada livre (últimas 25) e anexo do Diagnóstico | Método, URL (parâmetros sensíveis mascarados), headers (valores sensíveis mascarados), status, tempo e até 100 KB da resposta. |
-| **Requisições salvas** | Aba **Coleções** da Chamada livre | Método, caminho, parâmetros, headers e corpo que você salvou. |
+| **Execuções REST e SOAP** | Tela **Histórico** (todas, com filtros) e anexo do Diagnóstico | Método, URL (parâmetros sensíveis mascarados), headers (valores sensíveis mascarados), status, tempo e até 100 KB da resposta. |
 | **Conversas do assistente** | Lista lateral do Assistente IA | Perguntas, respostas e fontes citadas. |
 | **Diagnósticos** | Lista lateral do Diagnóstico | Texto (já com segredos ocultados), resultado e fontes. |
 
@@ -663,7 +643,7 @@ O login usa **Supabase Auth**. Os dados são isolados por **workspace** com **Ro
 | Papel | O que pode |
 |---|---|
 | **Proprietário / Administrador** | Tudo, incluindo gerenciar ambientes e credenciais. |
-| **Membro** | Testar e gerar código no catálogo (inclusive Chamada livre e WSDLs SOAP), usar Assistente e Diagnóstico; salvar coleções. |
+| **Membro** | Testar e gerar código no catálogo (inclusive a Chamada livre e a importação de WSDL), usar Assistente e Diagnóstico. |
 | **Leitor** | Apenas consultar dados; não executa chamadas nem usa a IA. |
 
 ### Workspaces: times, clientes e analistas TOTVS
@@ -734,7 +714,6 @@ Execuções e diagnósticos ficam registrados no histórico, com valores sensív
 | Chamada SOAP | 45 s de tempo limite |
 | Corpo de requisição | até 1 MB |
 | Histórico guardado | até 100 KB de resposta e 20 KB de corpo de requisição por execução |
-| Histórico exibido na Chamada livre | últimas 25 execuções |
 | Tela Histórico | 25 registros por página |
 | Importação de WSDL | arquivo de até 2 MB; até 40 serviços por importação; até 12 documentos (WSDL e imports) por serviço |
 | Assistente IA | 4.000 caracteres por pergunta; 8 perguntas/minuto; 300/dia por usuário |

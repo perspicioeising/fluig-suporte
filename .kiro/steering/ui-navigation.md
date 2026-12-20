@@ -16,7 +16,7 @@ O `<main>` da área logada é **`@container/main`**. As páginas respondem à **
 
 ## Sidebar responsiva (`src/modules/navigation/`)
 
-- `nav-items.ts` — **fonte única** dos módulos (`NAV_ITEMS`), usada na sidebar, no dashboard e no breadcrumb. Itens `advanced: true` (Diagnóstico e Histórico) ficam fora da sidebar; `hidden: true` (Diagnóstico) só dá título e não entra no Ctrl+K. API Tester, SOAP e Construtor viraram abas do catálogo (`/catalogo/chamada`, `/catalogo/soap` e a aba Código) e os endereços antigos redirecionam (`next.config.ts`); o Assistente IA é item primário; `PRIMARY_NAV_ITEMS` e `ADVANCED_NAV_ITEMS` derivam dessa lista.
+- `nav-items.ts` — **fonte única** dos módulos (`NAV_ITEMS`), usada na sidebar, no dashboard e no breadcrumb. Itens `advanced: true` (Diagnóstico e Histórico) ficam fora da sidebar; `hidden: true` (Diagnóstico) só dá título e não entra no Ctrl+K. API Tester virou a Chamada livre (`/catalogo/chamada`, botão na busca do catálogo), o Laboratório SOAP virou a aba Testar dos métodos SOAP e o Construtor, a aba Código; os endereços antigos redirecionam (`next.config.ts`); o Assistente IA é item primário; `PRIMARY_NAV_ITEMS` e `ADVANCED_NAV_ITEMS` derivam dessa lista.
 - A sidebar mostra os **primários** no topo (lista plana, sem subtítulos) e as **ferramentas avançadas** numa seção recolhível (`<details>`) no rodapé; o accordion já abre quando a rota ativa é uma delas. Recolhida (só ícones), os avançados aparecem direto após um separador.
 - `sidebar.tsx`:
   - **Desktop (`lg+`):** coluna fixa ao lado do conteúdo; expandida (15rem) ou recolhida (4rem, só ícones com dica no hover). A largura recolhida vem da variante CSS `sidebar-collapsed` (`@custom-variant` sobre `[data-sidebar="collapsed"]`), não de JS.

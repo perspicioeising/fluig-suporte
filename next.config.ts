@@ -51,7 +51,9 @@ const nextConfig: NextConfig = {
       { source: "/inspetor", destination: "/analise?aba=devtools", permanent: true },
       // API Tester, Laboratório SOAP e Construtor ficaram dentro do catálogo (a query string vai junto).
       { source: "/tester", destination: "/catalogo/chamada", permanent: false },
-      { source: "/soap", destination: "/catalogo/soap", permanent: false },
+      // WSDLs SOAP: o teste fica na aba Testar dos métodos SOAP; a lista de WSDLs, em Ambientes.
+      { source: "/soap", destination: "/catalogo?kind=soap", permanent: false },
+      { source: "/catalogo/soap", destination: "/catalogo?kind=soap", permanent: false },
       {
         source: "/construtor",
         has: [{ type: "query", key: "entry", value: "(?<entry>[0-9a-fA-F-]{36})" }],

@@ -110,7 +110,6 @@ export function EntryTabs({
             {isSoap && (
               <InlineSoapTester
                 op={builderEntry.soapOperation}
-                wsdlId={builderEntry.soapWsdlId}
                 serviceName={entry.name.includes(".") ? entry.name.split(".")[0] : entry.name}
                 environments={environments}
                 onDiagnose={handleDiagnose}

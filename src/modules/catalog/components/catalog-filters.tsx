@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Search, X } from "lucide-react";
+import Link from "next/link";
+import { LoaderCircle, Search, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TOPICS } from "../topics";
 import { ENTRY_KINDS, HTTP_METHODS, KIND_LABELS, LAST_SEARCH_KEY, catalogHref, type CatalogSearch } from "../types";
@@ -201,6 +202,15 @@ export function CatalogFilters({
             Limpar filtros
           </button>
         )}
+        {/* Caminho fora da documentação (serviço customizado, API nova): o mesmo testador, com método e caminho livres. */}
+        <Link
+          href="/catalogo/chamada"
+          title="Chamar um caminho REST que não está no catálogo"
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-2 px-3 text-sm font-medium text-foreground transition-colors hover:bg-border/70"
+        >
+          <Send className="size-4 text-accent" aria-hidden />
+          Chamada livre
+        </Link>
         <button type="submit" className="sr-only">
           Buscar
         </button>

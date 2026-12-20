@@ -8,11 +8,12 @@ import { cn } from "@/lib/utils";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
 import type { EnvironmentSummary } from "@/modules/environments/constants";
 import type { CatalogEntry, CatalogParameter } from "@/modules/catalog/types";
-import { documentedRows, type TestSeed } from "@/modules/builder/tester-link";
+import { documentedRows, type TestSeed, type TesterPrefill } from "@/modules/builder/tester-link";
 import { suggestBody } from "@/modules/builder/generators/json";
 import { fillPathParams } from "@/modules/builder/generators/common";
 import {
   BODY_TYPES,
+  HTTP_METHODS,
   READ_ONLY_METHODS,
   type BodyType,
   type HttpMethod,
@@ -44,20 +45,25 @@ const isJson = (s: string) => {
 const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
 /**
- * Teste REST embutido no detalhe do catálogo: o usuário vê a documentação, preenche os
- * parâmetros (obrigatórios já listados) e executa SEM sair da página. Reaproveita a mesma
- * rota, validação e componentes da tela do API Tester.
+ * Teste REST do catálogo. Com `entry`, é a aba Testar da API: método e caminho da documentação,
+ * parâmetros obrigatórios já listados. Sem `entry`, é a Chamada livre: método e caminho editáveis
+ * (qualquer caminho do Fluig), com pré-preenchimento opcional vindo do Histórico. Um componente só
+ * para os dois casos: mesmos campos, mesma resposta e as mesmas regras.
  */
 export function InlineTester({
-  entry,
-  parameters,
+  entry = null,
+  parameters = [],
   environments,
   onDiagnose,
   seed = null,
+  prefill = null,
 }: {
-  entry: CatalogEntry;
-  parameters: CatalogParameter[];
+  /** Entrada do catálogo; null = Chamada livre. */
+  entry?: CatalogEntry | null;
+  parameters?: CatalogParameter[];
   environments: EnvironmentSummary[];
+  /** Chamada livre: método, caminho, parâmetros e corpo iniciais (ex.: "Abrir no catálogo" do Histórico). */
+  prefill?: TesterPrefill | null;
   /** Valores da aba Código ("Testar com estes valores"); aplicados quando `key` muda. */
   seed?: TestSeed | null;
   /** Chamado ao clicar em "Diagnosticar este erro": leva um resumo pronto ao painel lateral. */
@@ -66,9 +72,13 @@ export function InlineTester({
   const router = useRouter();
   const activeEnvs = environments.filter((e) => e.is_active);
 
-  const method = (entry.http_method ?? "GET").toUpperCase() as HttpMethod;
+  const free = entry === null;
+  // Chamada livre: método e caminho são do usuário.
+  const [freeMethod, setFreeMethod] = useState<HttpMethod>(prefill?.method ?? "GET");
+  const [freePath, setFreePath] = useState(prefill?.path ?? "/api/public/2.0/users/getCurrent");
+  const method = free ? freeMethod : ((entry.http_method ?? "GET").toUpperCase() as HttpMethod);
   // A documentação do REST antigo lista o caminho sem o prefixo da API pública.
-  const basePath = entry.kind === "rest_old" ? `/api/public${entry.path ?? ""}` : (entry.path ?? "/");
+  const basePath = free ? freePath : entry.kind === "rest_old" ? `/api/public${entry.path ?? ""}` : (entry.path ?? "/");
   const pathNames = useMemo(() => [...basePath.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]), [basePath]);
   const pathDocs = useMemo(
     () => new Map(parameters.filter((p) => p.location === "path").map((p) => [p.name, p] as const)),
@@ -77,19 +87,21 @@ export function InlineTester({
   const docRows = useMemo(() => documentedRows(parameters), [parameters]);
   const canHaveBody = !["GET", "HEAD", "OPTIONS"].includes(method);
   const suggestion = useMemo(
-    () => (canHaveBody ? suggestBody(entry, parameters) : null),
+    () => (canHaveBody && entry ? suggestBody(entry, parameters) : null),
     [canHaveBody, entry, parameters],
   );
 
   // Ambiente do seletor do cabeçalho.
   const envId = useEnvironmentId(activeEnvs);
   const [pathValues, setPathValues] = useState<Record<string, string>>({});
-  const [query, setQuery] = useState<KeyValue[]>(docRows.query);
-  const [headers, setHeaders] = useState<KeyValue[]>(docRows.headers);
-  const [body, setBody] = useState(suggestion?.body ?? "");
+  const [query, setQuery] = useState<KeyValue[]>(prefill?.query ?? docRows.query);
+  const [headers, setHeaders] = useState<KeyValue[]>(prefill?.headers ?? docRows.headers);
+  const [body, setBody] = useState(prefill?.body ?? suggestion?.body ?? "");
   // Tipo do corpo começa deduzido do exemplo (JSON/XML); o usuário pode trocar.
   const [bodyType, setBodyType] = useState<BodyType>(
-    canHaveBody && (suggestion?.body ?? "").trim()
+    prefill
+      ? prefill.bodyType
+      : canHaveBody && (suggestion?.body ?? "").trim()
       ? (suggestion!.body.trimStart().startsWith("<") ? "xml" : "json")
       : "none",
   );
@@ -124,10 +136,38 @@ export function InlineTester({
   }
 
   return (
-    <section aria-label="Testar esta API" className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
+    <section aria-label={free ? "Chamada livre" : "Testar esta API"} className="space-y-4 rounded-xl bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-xs font-medium text-accent">{method}</span>
-        <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={basePath}>{basePath}</code>
+        {free ? (
+          <>
+            <label htmlFor="free-method" className="sr-only">Método</label>
+            <select
+              id="free-method"
+              value={freeMethod}
+              onChange={(e) => setFreeMethod(e.target.value as HttpMethod)}
+              className={cn(fieldClass, "font-mono text-xs font-medium")}
+            >
+              {HTTP_METHODS.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+            <label htmlFor="free-path" className="sr-only">Caminho</label>
+            <input
+              id="free-path"
+              value={freePath}
+              onChange={(e) => setFreePath(e.target.value)}
+              placeholder="/api/public/2.0/users/getCurrent"
+              spellCheck={false}
+              autoComplete="off"
+              className={cn(fieldClass, "min-w-0 flex-1 font-mono text-xs")}
+            />
+          </>
+        ) : (
+          <>
+            <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-xs font-medium text-accent">{method}</span>
+            <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={basePath}>{basePath}</code>
+          </>
+        )}
         {/* O ambiente é o do cabeçalho; aqui fica só a ação. */}
         <button
           type="button"
@@ -143,7 +183,7 @@ export function InlineTester({
         </button>
       </div>
 
-      {pathNames.length > 0 && (
+      {!free && pathNames.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Parâmetros de caminho</h4>
           <div className="grid gap-3 @md/main:grid-cols-2">
@@ -247,8 +287,8 @@ export function InlineTester({
         </p>
       )}
       <p className="text-xs text-muted">
-        A autenticação do ambiente é aplicada no servidor; credenciais nunca vão no navegador. Precisa de mais opções?{" "}
-        <Link href="/catalogo/chamada" className="text-accent hover:underline">Abrir a Chamada livre</Link>.
+        A autenticação do ambiente é aplicada no servidor; credenciais nunca vão no navegador.
+        {free ? " O caminho é relativo à URL base do ambiente do cabeçalho." : null}
       </p>
 
       {error && (

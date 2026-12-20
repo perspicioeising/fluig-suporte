@@ -24,7 +24,7 @@ Produção: `https://fluig-suporte.vercel.app` · Guia detalhado de Análise de 
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
 | Ambientes · Workspaces · Perfil (menu da conta) | Cadastro e credenciais · workspaces, membros e links de convite · dados do usuário | `/ambientes`, `/clientes`, `/conta` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
-| Catálogo: Chamada livre e WSDLs SOAP | Qualquer caminho REST com coleções; WSDLs com formulário e envelope (abas do Catálogo). `/tester`, `/soap` e `/construtor` redirecionam | `/catalogo/chamada`, `/catalogo/soap` |
+| Catálogo: Chamada livre | Caminho REST fora do catálogo (botão ao lado da busca e "Chamar este caminho"), com o mesmo testador da aba Testar. `/tester`, `/soap` e `/construtor` redirecionam | `/catalogo/chamada` |
 | Diagnóstico | Tela completa aberta pelo "Diagnosticar" do Histórico e das respostas (fora da busca) | `/diagnostico` |
 | Área interna (equipe) | Fila de avaliações e visualizador da base de conhecimento | `/interno/avaliacoes`, `/interno/base-conhecimento` |
 
@@ -41,7 +41,7 @@ Navegação: menu lateral recolhido por padrão (`Ctrl+B` expande), paleta de co
 
 - **Aba Testar e Chamada livre (`/catalogo/chamada`, antigo `/tester`):** query, headers e corpo (JSON, XML, texto, formulário, multipart com arquivo até 3 MB). Autenticação aplicada no servidor (Basic, Bearer, header, OAuth 1.0a). `{param}` não resolvido bloqueia o envio. Histórico mascarado.
 - **Aba Código (antigo Construtor):** exemplos em cURL, JavaScript, Java, JSON e XML/SOAP só com o que a documentação informa; "Testar com estes valores" leva o preenchido para a aba Testar.
-- **WSDLs SOAP (`/catalogo/soap`, antigo `/soap`):** WSDL por arquivo ou do ambiente, envelope com valores de exemplo, credenciais trocadas no servidor, guarda de escrita por nome da operação, leitura do Fault.
+- **Testar SOAP (aba Testar dos métodos SOAP; antigo `/soap`):** importa o WSDL do serviço quando falta, mostra a estrutura de entrada e saída; WSDL por arquivo ou do ambiente, envelope com valores de exemplo, credenciais trocadas no servidor, guarda de escrita por nome da operação, leitura do Fault.
 
 ## 3. Assistente IA (`/assistente`)
 
@@ -94,7 +94,7 @@ Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, ab
 
 ## 8. Ambientes, membros e widget
 
-- **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais.
+- **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais. Lista dos **WSDLs importados** (conferir e excluir).
 - **Workspaces (`/clientes`):** times TOTVS, clientes e workspaces pessoais; papéis (owner, admin, member, viewer); convite por e-mail ou por **link** (papel, validade de 1/7/30 dias, limite de usos e domínio aceito opcionais; só o hash do token fica no banco). Página pública do link: `/convite/[token]`.
 - **Workspace ativo:** escolhido no menu da conta (cookie `fis-ws`) ou pelo ambiente selecionado no cabeçalho; vale para coleções, conversas e avisos.
 - **Cadastro:** sem convite, só e-mail de fora da TOTVS ganha workspace pessoal; e-mail TOTVS (`totvs.com.br` e subdomínios, `totvs.com`, `fluig.com`) e cadastro por link não ganham.

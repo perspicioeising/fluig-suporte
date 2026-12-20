@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, SearchX, Send } from "lucide-react";
+import { buildTesterHref } from "@/modules/builder/tester-link";
 import { searchEntries } from "../queries";
 import { PAGE_SIZE, catalogHref, type CatalogSearch } from "../types";
 import { KindBadge, KindIcon, MethodBadge } from "./kind-badge";
@@ -21,6 +22,16 @@ export async function CatalogResults({ search }: { search: CatalogSearch }) {
         <p className="mt-1 text-sm text-muted">
           {filtered ? "Troque a busca, o tipo ou os filtros." : "As entradas chegam pela importação da documentação oficial."}
         </p>
+        {/* Buscou um caminho que não está documentado: oferece chamar direto. */}
+        {search.q?.startsWith("/") && (
+          <Link
+            href={buildTesterHref({ method: "GET", path: search.q, query: [], headers: [], bodyType: "none", body: "" }).href}
+            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            <Send className="size-4" aria-hidden />
+            Chamar este caminho
+          </Link>
+        )}
       </div>
     );
   }

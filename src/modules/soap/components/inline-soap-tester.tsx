@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Loader2, RotateCcw, Send, Stethoscope, Wand2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEnvironmentId } from "@/modules/environments/components/environment-context";
@@ -12,6 +11,7 @@ import { resolveEndpoint } from "../endpoint";
 import { isReadOnlySoapName } from "../guard";
 import type { SoapExecuteResponse, SoapOperationRecord } from "../schemas";
 import { InlineWsdlImport } from "./inline-wsdl-import";
+import { ParamTree } from "./param-tree";
 
 const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-muted ring-1 ring-border transition focus:ring-2 focus:ring-accent focus:outline-none";
 
@@ -22,14 +22,12 @@ const fieldClass = "rounded-lg bg-surface px-3 py-2 text-sm placeholder:text-mut
  */
 export function InlineSoapTester({
   op,
-  wsdlId,
   serviceName,
   environments,
   onDiagnose,
 }: {
   /** Operação do WSDL importado; null quando não há WSDL para esta entrada. */
   op: SoapOperationRecord | null;
-  wsdlId: string | null;
   /** Nome do serviço da entrada (ex.: ECMBusinessPeriodService), para importar o WSDL dele. */
   serviceName: string;
   environments: EnvironmentSummary[];
@@ -153,12 +151,14 @@ export function InlineSoapTester({
         spellCheck={false}
         className={cn(fieldClass, "w-full font-mono text-xs")}
       />
-      <p className="text-xs text-muted">
-        Precisa da árvore de parâmetros completa?{" "}
-        <Link href={wsdlId ? `/catalogo/soap?wsdl=${wsdlId}` : "/catalogo/soap"} className="text-accent hover:underline">
-          Abrir em WSDLs SOAP
-        </Link>.
-      </p>
+      {/* Estrutura de entrada e saída do WSDL (o que cada elemento aceita), para montar o envelope. */}
+      <details className="group rounded-lg bg-surface-2/40 px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium text-muted select-none group-open:text-foreground">Estrutura dos parâmetros (entrada e saída)</summary>
+        <div className="mt-2 grid gap-3 @3xl/main:grid-cols-2">
+          <ParamTree title="Entrada" shape={op.input} />
+          <ParamTree title="Saída" shape={op.output} />
+        </div>
+      </details>
 
       {error && (
         <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{error}</p>
