@@ -78,7 +78,8 @@ async function AuthenticatedContent({ children }: { children: React.ReactNode })
   // Workspaces para o seletor do menu da conta (os arquivados ficam de fora).
   const workspaces = (mine?.workspaces ?? []).filter((w) => !w.archived).map((w) => ({ id: w.workspaceId, name: w.name, kind: w.kind }));
   const overview = await latestSnapshots(environments.filter(hasPortalAccess).map((e) => e.id));
-  const options = toOptions(environments, new Map(overview.map((o) => [o.environmentId, o.status])));
+  const manageable = new Set((mine?.workspaces ?? []).filter((w) => !w.archived && (w.role === "owner" || w.role === "admin")).map((w) => w.workspaceId));
+  const options = toOptions(environments, new Map(overview.map((o) => [o.environmentId, o.status])), manageable);
 
   return (
     <EnvironmentProvider options={options} selectedId={selection.selectedId} recent={selection.recent}>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import * as z from "zod";
 import type { Metadata } from "next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_ROLES, getActiveWorkspace } from "@/lib/workspace";
@@ -13,11 +14,16 @@ import { WidgetTokensPanel } from "@/modules/widget-api/components/widget-tokens
 
 export const metadata: Metadata = { title: "Ambientes" };
 
-export default function SettingsPage() {
+type RawSearchParams = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+/** Entrada da URL é não confiável: ?editar= só vale como uuid (abre a edição desse ambiente). */
+const SearchSchema = z.object({ editar: z.uuid().optional().catch(undefined) });
+
+export default function SettingsPage({ searchParams }: PageProps<"/ambientes">) {
   return (
     <section className="space-y-6">
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
-        <EnvironmentList />
+        <EnvironmentList searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={null}>
         <WidgetTokens />
@@ -29,10 +35,11 @@ export default function SettingsPage() {
   );
 }
 
-async function EnvironmentList() {
+async function EnvironmentList({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
+  const { editar } = SearchSchema.parse({ editar: first((await searchParams).editar) });
   const [environments, { workspaces }] = await Promise.all([listEnvironments(), listWorkspaces()]);
   const adminWorkspaces = workspaces.filter((w) => !w.archived && (w.myRole === "owner" || w.myRole === "admin")).map((w) => ({ id: w.id, name: w.name }));
-  return <EnvironmentsManager environments={environments} adminWorkspaces={adminWorkspaces} />;
+  return <EnvironmentsManager environments={environments} adminWorkspaces={adminWorkspaces} initialEditId={editar} />;
 }
 
 /** Trilha de auditoria: só aparece para owner/admin (RLS) e com a migration 0016 aplicada. */

@@ -51,3 +51,38 @@ test("acesso ao portal: Basic com credencial ou outro tipo com o acesso cadastra
   assert.equal(hasPortalAccess({ auth_type: "oauth1", has_credentials: true }), false);
   assert.equal(hasPortalAccess({ auth_type: "oauth1", has_credentials: true, has_portal_credentials: true }), true);
 });
+
+test("requirementFor: Monitoramento e DevTools pedem portal; Catálogo pede API; o resto, nada", async () => {
+  const { requirementFor } = await import("../src/modules/environments/selection-shared");
+  assert.equal(requirementFor("/monitoramento", null)?.need, "portal");
+  assert.equal(requirementFor("/analise", "devtools")?.need, "portal");
+  assert.equal(requirementFor("/analise", "logs"), null);
+  assert.equal(requirementFor("/catalogo/abc", null)?.need, "api");
+  assert.equal(requirementFor("/dashboard", null), null);
+});
+
+test("unmetReason: inativo sempre; sem portal só onde a tela pede portal; sem credencial no Catálogo", async () => {
+  const { unmetReason, requirementFor } = await import("../src/modules/environments/selection-shared");
+  const base = opt(A, "QA", "qa.fluig.io");
+  const monit = requirementFor("/monitoramento", null);
+  const cat = requirementFor("/catalogo", null);
+  assert.equal(unmetReason(base, monit), null);
+  assert.match(unmetReason({ ...base, active: false }, null) ?? "", /Inativo/);
+  assert.match(unmetReason({ ...base, portal: false }, monit) ?? "", /portal/);
+  assert.equal(unmetReason({ ...base, portal: false }, null), null);
+  assert.match(unmetReason({ ...base, portal: false, hasCredentials: false }, cat) ?? "", /credenciais/);
+  assert.equal(unmetReason({ ...base, hasCredentials: false }, cat), null, "o portal basta para o SOAP");
+});
+
+test("matchesFilter: favoritos, com alerta e sem portal", async () => {
+  const { matchesFilter } = await import("../src/modules/environments/selection-shared");
+  const o = opt(A, "QA", "qa.fluig.io");
+  assert.ok(matchesFilter(o, "todos", []));
+  assert.ok(matchesFilter(o, "favoritos", [A]));
+  assert.ok(!matchesFilter(o, "favoritos", [B]));
+  assert.ok(!matchesFilter(o, "alerta", []));
+  assert.ok(matchesFilter({ ...o, status: "critico" }, "alerta", []));
+  assert.ok(matchesFilter({ ...o, status: "atencao" }, "alerta", []));
+  assert.ok(!matchesFilter(o, "semPortal", []));
+  assert.ok(matchesFilter({ ...o, portal: false }, "semPortal", []));
+});

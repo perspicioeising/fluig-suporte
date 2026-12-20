@@ -24,12 +24,19 @@ const hostOf = (url: string) => {
 };
 
 /** Dados do seletor (sem nada de credencial). */
-export function toOptions(envs: EnvironmentSummary[], status: Map<string, EnvironmentOption["status"]>): EnvironmentOption[] {
+export function toOptions(
+  envs: EnvironmentSummary[],
+  status: Map<string, EnvironmentOption["status"]>,
+  /** Workspaces em que o usuário é owner/admin (pode editar os ambientes deles). */
+  manageable: Set<string> = new Set(),
+): EnvironmentOption[] {
   return envs.map((e) => ({
     id: e.id,
     name: e.name,
     host: hostOf(e.base_url),
     workspace: e.workspace_name ?? null,
+    workspaceId: e.workspace_id ?? null,
+    canManage: Boolean(e.workspace_id && manageable.has(e.workspace_id)),
     authType: e.auth_type,
     active: e.is_active,
     hasCredentials: e.has_credentials || e.auth_type === "none",

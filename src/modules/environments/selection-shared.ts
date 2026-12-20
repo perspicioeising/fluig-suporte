@@ -31,7 +31,39 @@ export type EnvironmentOption = {
   portal: boolean;
   /** Situação na última coleta do Monitoramento. */
   status: "ok" | "atencao" | "critico" | null;
+  /** Workspace do ambiente (agrupamento no seletor). */
+  workspaceId?: string | null;
+  /** Owner/admin do workspace do ambiente: pode abrir a edição direto do seletor. */
+  canManage?: boolean;
 };
+
+/** O que a tela atual precisa do ambiente: portal (Monitoramento, DevTools), API (Catálogo) ou nada. */
+export type ScreenRequirement = { need: "portal" | "api"; screen: string } | null;
+
+export function requirementFor(pathname: string, aba: string | null): ScreenRequirement {
+  if (pathname.startsWith("/monitoramento")) return { need: "portal", screen: "o Monitoramento" };
+  if (pathname.startsWith("/analise") && aba === "devtools") return { need: "portal", screen: "o DevTools" };
+  if (pathname.startsWith("/catalogo")) return { need: "api", screen: "o Catálogo" };
+  return null;
+}
+
+/** Por que o ambiente não serve para a tela atual (texto curto), ou null quando serve. */
+export function unmetReason(o: EnvironmentOption, req: ScreenRequirement): string | null {
+  if (!o.active) return "Inativo: não executa chamadas nem coletas.";
+  if (!req) return null;
+  if (req.need === "portal" && !o.portal) return `Sem acesso ao portal, que ${req.screen} precisa.`;
+  if (req.need === "api" && !o.hasCredentials && !o.portal) return `Sem credenciais, que ${req.screen} precisa para testar.`;
+  return null;
+}
+
+/** Filtros rápidos do seletor. */
+export type SwitcherFilter = "todos" | "favoritos" | "alerta" | "semPortal";
+export function matchesFilter(o: EnvironmentOption, f: SwitcherFilter, favorites: string[]): boolean {
+  if (f === "favoritos") return favorites.includes(o.id);
+  if (f === "alerta") return o.status === "atencao" || o.status === "critico";
+  if (f === "semPortal") return !o.portal;
+  return true;
+}
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 

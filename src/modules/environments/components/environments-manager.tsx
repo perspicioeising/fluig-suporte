@@ -259,8 +259,11 @@ function AccessStatus({ write }: { write: boolean }) {
 export function EnvironmentsManager({
   environments,
   adminWorkspaces = [],
+  initialEditId,
 }: {
   environments: EnvironmentSummary[];
+  /** Abre a edição deste ambiente ao carregar (atalho "Editar" do seletor do cabeçalho). */
+  initialEditId?: string;
   /** Workspaces em que o usuário é owner/admin (onde pode criar ambientes). */
   adminWorkspaces?: { id: string; name: string }[];
 }) {
@@ -282,7 +285,11 @@ export function EnvironmentsManager({
   const [hiddenWhileFiltering, setHiddenWhileFiltering] = useState<Set<string>>(
     () => new Set(),
   );
-  const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [drawer, setDrawer] = useState<DrawerState>(() =>
+    initialEditId && environments.some((e) => e.id === initialEditId)
+      ? { kind: "editar", id: initialEditId, tab: "dados" }
+      : null,
+  );
   const [toggleError, setToggleError] = useState<string | null>(null);
   const currentId = useEnvironment()?.current?.id ?? null;
   // Só owner/admin do cliente ativam/desativam (analista TOTVS em leitura vê só a situação).

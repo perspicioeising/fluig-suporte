@@ -107,7 +107,13 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 
 ### Ambiente selecionado (cabeçalho)
 
-O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools e o Catálogo (Testar, Código e Chamada livre). O seletor tem busca por nome ou endereço, **favoritos** (estrela) e **recentes**, a situação da última coleta (bolinha) e o que cada ambiente acessa (tipo de autenticação e **Portal**). O Monitoramento usa direto o ambiente do cabeçalho; as demais telas mostram o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
+O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools e o Catálogo (Testar, Código e Chamada livre). O seletor abre pelo clique ou por **Ctrl+E** (setas e Enter escolhem, Esc fecha) e tem:
+
+- **Busca** por nome, endereço ou workspace, com o trecho encontrado destacado, e os filtros rápidos **Todos**, **Favoritos**, **Com alerta** e **Sem portal**.
+- **Favoritos** (estrela) e **recentes** no topo; o restante agrupado por workspace.
+- A situação da última coleta (bolinha) e avisos só quando falta algo: **sem credencial** ou **sem portal**.
+- Os ambientes que não servem para a tela atual ficam esmaecidos, com o motivo (por exemplo, no Monitoramento, "Sem acesso ao portal").
+- Ações rápidas ao passar o mouse: abrir o **Monitoramento** do ambiente, abrir a tela atual com ele **em nova aba** e, para owner e admin, **editar** o ambiente. O Monitoramento usa direto o ambiente do cabeçalho; as demais telas mostram o ambiente em uso com o botão **Trocar**. Um link com ‵?env=‵ abre no ambiente do link. Se o ambiente não serve para a tela (por exemplo, sem acesso ao portal no Monitoramento), a tela avisa e oferece trocar.
 
 ### Credenciais por tipo
 
