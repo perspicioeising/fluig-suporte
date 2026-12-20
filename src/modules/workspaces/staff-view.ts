@@ -24,6 +24,29 @@ export function filterStaffUsers<T extends U>(users: T[], workspaces: Map<string
   });
 }
 
+/** Dados que impedem excluir um workspace (regra: só exclui se não sobrou nada), em ordem de exibição. */
+export const LEFTOVER_TABLES: [table: string, one: string, many: string][] = [
+  ["workspace_members", "membro", "membros"],
+  ["fluig_environments", "ambiente", "ambientes"],
+  ["ai_conversations", "conversa do assistente", "conversas do assistente"],
+  ["request_history", "registro do histórico", "registros do histórico"],
+  ["diagnostics", "diagnóstico", "diagnósticos"],
+  ["collections", "coleção", "coleções"],
+  ["saved_requests", "requisição salva", "requisições salvas"],
+  ["soap_wsdls", "WSDL", "WSDLs"],
+  ["ai_feedback", "avaliação", "avaliações"],
+  ["monitoring_snapshots", "coleta do Monitoramento", "coletas do Monitoramento"],
+  ["notifications", "aviso", "avisos"],
+  ["widget_tokens", "token do widget", "tokens do widget"],
+];
+
+/** Texto com o que sobrou ("2 conversas do assistente, 1 coleção"); vazio quando não sobrou nada. */
+export function leftoverSummary(counts: Record<string, number>): string {
+  return LEFTOVER_TABLES.filter(([t]) => (counts[t] ?? 0) > 0)
+    .map(([t, one, many]) => `${counts[t]} ${counts[t] === 1 ? one : many}`)
+    .join(", ");
+}
+
 /** Ordem da lista de workspaces: times, clientes, pessoais; arquivados no fim; por nome. */
 export function sortStaffWorkspaces<T extends W>(list: T[]): T[] {
   const rank: Record<WorkspaceKind, number> = { time: 0, cliente: 1, pessoal: 2 };

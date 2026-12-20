@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ArrowRightLeft, Check, LoaderCircle, X } from "lucide-react";
+import { ArrowRightLeft, Check, LoaderCircle, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { transferMember, updateWorkspaceKind, type StaffState } from "../staff-actions";
+import { deleteWorkspace, transferMember, updateWorkspaceKind, type StaffState } from "../staff-actions";
 import { KIND_LABEL } from "../active";
 import { ROLE_LABEL, ROLE_ORDER, type MemberRole } from "../members-view";
 import type { WorkspaceSummary } from "../queries";
@@ -71,6 +71,57 @@ export function StaffWorkspaceEdit({ workspace, onClose }: { workspace: Workspac
         <CloseButton onClose={onClose} />
       </div>
       <p className="text-[11px] text-muted">Tipo e arquivamento exigem a migration 0025; sem ela, só o nome é salvo.</p>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/**
+ * Excluir workspace vazio (staff). Só aparece sem membros e sem ambientes; o servidor confere de
+ * novo se não sobrou nenhum dado e exige o nome digitado.
+ */
+export function StaffDeleteWorkspace({ workspace }: { workspace: WorkspaceSummary }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [state, action, pending] = useActionState(deleteWorkspace, undefined);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+      >
+        <Trash2 className="size-4" aria-hidden />
+        Excluir workspace
+      </button>
+    );
+  }
+  return (
+    <form action={action} className="basis-full space-y-2 rounded-xl bg-danger/5 p-4 ring-1 ring-danger/30">
+      <input type="hidden" name="workspaceId" value={workspace.id} />
+      <p className="text-sm font-semibold text-danger">Excluir workspace</p>
+      <p className="text-xs text-muted">
+        Só é possível quando não sobrou nenhum dado: sem membros, ambientes, conversas, histórico, diagnósticos, coleções, WSDLs, avaliações, coletas, avisos ou
+        tokens. Os links de convite e a auditoria deste workspace são apagados junto; a exclusão fica registrada na auditoria do seu workspace ativo. Não dá
+        para desfazer.
+      </p>
+      <label className="block space-y-1 text-xs font-medium">
+        Para confirmar, digite o nome: <span className="font-mono text-foreground">{workspace.name}</span>
+        <input name="confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" className={cn(field, "w-full")} />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={pending || typed.trim() !== workspace.name.trim()}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger px-3.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+        >
+          {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}
+          Excluir de vez
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-sm text-muted hover:bg-surface-2">
+          Cancelar
+        </button>
+      </div>
       <Feedback state={state} />
     </form>
   );

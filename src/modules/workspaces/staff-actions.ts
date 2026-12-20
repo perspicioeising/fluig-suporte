@@ -2,12 +2,15 @@
 
 import * as z from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlatformRole } from "@/lib/platform";
 import { audit } from "@/lib/security/audit";
 import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
+import { getActiveWorkspace } from "@/lib/workspace";
 import { isMissingSchema } from "./active";
+import { LEFTOVER_TABLES, leftoverSummary } from "./staff-view";
 
 /**
  * Organização feita pela equipe da plataforma na tela Workspaces (/clientes): transferir pessoas entre
@@ -167,4 +170,50 @@ export async function updateWorkspaceKind(_s: StaffState, formData: FormData): P
   await audit({ workspaceId, userId: who.uid, action: "workspace.update", detail: { name, kind, archived: archived === "sim" } });
   revalidatePath("/", "layout");
   return done("Workspace atualizado.");
+}
+
+/**
+ * Exclui um workspace que ficou vazio. Regra: só exclui se não sobrou nada nele (membros, ambientes,
+ * conversas, histórico, diagnósticos, coleções, WSDLs, avaliações, coletas, avisos e tokens). O
+ * staff confirma digitando o nome. Os links de convite e a trilha de auditoria do próprio workspace
+ * vão junto; a exclusão fica registrada na auditoria do workspace ativo de quem excluiu.
+ */
+export async function deleteWorkspace(_s: StaffState, formData: FormData): Promise<StaffState> {
+  const parsed = z
+    .object({ workspaceId: z.uuid(), confirm: z.string().trim().max(200) })
+    .safeParse({ workspaceId: formData.get("workspaceId"), confirm: formData.get("confirm") ?? "" });
+  if (!parsed.success) return { message: "Dados inválidos." };
+  const who = await requireStaff();
+  if (!who) return NOT_STAFF;
+  if ("limited" in who) return { message: who.limited };
+  const { workspaceId, confirm } = parsed.data;
+  const admin = createAdminClient();
+  const { data: ws } = await admin.from("workspaces").select("id, name").eq("id", workspaceId).maybeSingle();
+  if (!ws) return { message: "Workspace não encontrado." };
+  if (confirm !== (ws.name as string).trim()) return { message: "Digite o nome do workspace exatamente como aparece para confirmar." };
+
+  const counts: Record<string, number> = {};
+  for (const [table] of LEFTOVER_TABLES) {
+    const { count, error } = await admin.from(table).select("*", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+    // Tabela de migration ainda não aplicada não tem dado para perder.
+    if (error) {
+      if (isMissingSchema(error)) continue;
+      return { message: "Não foi possível conferir os dados do workspace. Nada foi excluído." };
+    }
+    counts[table] = count ?? 0;
+  }
+  const left = leftoverSummary(counts);
+  if (left) return { message: `Ainda há dados neste workspace: ${left}. Mova ou remova antes de excluir. Nada foi excluído.` };
+
+  const { error } = await admin.from("workspaces").delete().eq("id", workspaceId);
+  if (error) {
+    console.error("[staff] exclusão de workspace falhou", { code: error.code, message: error.message });
+    return { message: `Não foi possível excluir o workspace. Motivo: ${error.message}` };
+  }
+  const active = await getActiveWorkspace();
+  if (active && active.workspaceId !== workspaceId) {
+    await audit({ workspaceId: active.workspaceId, userId: who.uid, action: "workspace.delete", detail: { name: ws.name, id: workspaceId } });
+  }
+  revalidatePath("/", "layout");
+  redirect("/clientes");
 }

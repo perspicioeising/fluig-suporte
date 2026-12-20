@@ -21,6 +21,7 @@ const LABEL: Record<string, string> = {
   "staff.join": "Analista TOTVS entrou como admin",
   "workspace.create": "Criou o workspace",
   "workspace.update": "Alterou o workspace",
+  "workspace.delete": "Staff excluiu um workspace vazio",
   "member.add": "Adicionou membro",
   "member.role": "Mudou o papel de um membro",
   "member.remove": "Removeu membro",

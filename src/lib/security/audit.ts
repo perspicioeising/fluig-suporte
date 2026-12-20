@@ -33,6 +33,7 @@ export type AuditAction =
   | "invite.accept"
   | "environment.move"
   | "workspace.update"
+  | "workspace.delete"
   | "widget_token.create"
   | "widget_token.revoke"
   | "feedback.review";

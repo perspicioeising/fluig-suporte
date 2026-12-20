@@ -29,7 +29,7 @@ import type { InviteListItem } from "../invites";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
 import { InviteLinks } from "./invite-links";
-import { StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
+import { StaffDeleteWorkspace, StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
 import { MoveEnvironmentForm } from "./staff-directory";
 import type { StaffEnvironment } from "../staff-queries";
 
@@ -422,6 +422,12 @@ export function WorkspacesManager({
 
               <div className="space-y-4 p-5">
                 {platformRole && editing && <StaffWorkspaceEdit key={selected.id} workspace={selected} onClose={() => setEditing(false)} />}
+                {platformRole && selected.members === 0 && selected.environments === 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2/50 px-3.5 py-2.5">
+                    <p className="text-xs text-muted">Workspace vazio: sem membros e sem ambientes. Arquive ou exclua.</p>
+                    <StaffDeleteWorkspace key={selected.id} workspace={selected} />
+                  </div>
+                )}
                 {selected.canManage && inviting && <InvitePanel workspaceId={selected.id} canGrantOwner={canGrantOwner} onClose={() => setInviting(false)} />}
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

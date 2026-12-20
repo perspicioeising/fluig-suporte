@@ -101,3 +101,13 @@ test("tela do staff: filtros de pessoas e ordem dos workspaces", () => {
   assert.deepEqual(filterStaffUsers(users, byId, "prime", "todos").map((u) => u.name), ["Bia"]);
   assert.deepEqual(sortStaffWorkspaces(ws).map((w) => w.id), ["t", "c", "p", "z"]);
 });
+
+test("excluir workspace: lista o que sobrou e fica vazio sem dados", async () => {
+  const { leftoverSummary } = await import("@/modules/workspaces/staff-view");
+  assert.equal(leftoverSummary({ workspace_members: 0, fluig_environments: 0, request_history: 0 }), "");
+  assert.equal(leftoverSummary({}), "");
+  assert.equal(
+    leftoverSummary({ ai_conversations: 2, collections: 1, request_history: 1 }),
+    "2 conversas do assistente, 1 registro do histórico, 1 coleção",
+  );
+});
