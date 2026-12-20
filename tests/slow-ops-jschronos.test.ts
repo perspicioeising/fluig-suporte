@@ -41,15 +41,24 @@ describe("operações lentas do JSChronos (casos do suporte)", () => {
     assert.deepEqual(op.datasets?.map((d) => d.name), ["dsFuncionario", "dsEmpresas"]);
   });
 
-  it("(b) dataset personalizado acima de 5 s entra; o de 5 s ou menos fica de fora", () => {
+  it("(b) dataset entre 5 e 30 s fica em atenção (não é lenta); 5 s ou menos fica de fora; acima de 30 s é lenta", () => {
     const acc = createIssueAccumulator();
     acc.feed(ev("WARN", "default task-35", "CustomizationManagerImpl.invokeFunction.createDataset executou por 6 segundos"));
     acc.feed(ev("WARN", "default task-35", "params: [[[Ljava.lang.String;@7cec0760, null], Thread = default task-35, datasetId = dsChecklistCRUD]"));
     acc.feedInfo(ev("INFO", "default task-36", "CustomizationManagerImpl.invokeFunction.displayFields executou por 5 segundos"));
     acc.feedInfo(ev("INFO", "default task-37", "Solr.query executou por 20 segundos"));
-    const ops = acc.slowOperations();
-    assert.deepEqual(ops.map((o) => o.name), ["CustomizationManagerImpl.invokeFunction.createDataset"]);
-    assert.deepEqual(ops[0].datasets?.map((d) => d.name), ["dsChecklistCRUD"]);
+    acc.feedInfo(ev("INFO", "default task-38", "DatasetFactory.getDataset.dsLento executou por 31 segundos"));
+    assert.deepEqual(acc.slowOperations().map((o) => o.name), ["DatasetFactory.getDataset.dsLento"]);
+    const attention = acc.slowAttention();
+    assert.deepEqual(attention.map((o) => o.name), ["CustomizationManagerImpl.invokeFunction.createDataset"]);
+    assert.deepEqual(attention[0].datasets?.map((d) => d.name), ["dsChecklistCRUD"]);
+  });
+
+  it("(b2) em execução conta como lenta mesmo abaixo de 30 s", () => {
+    const acc = createIssueAccumulator();
+    acc.feedInfo(ev("WARN", "default task-40", "CustomizationManagerImpl.invokeFunction.createDataset ja esta sendo executado por 20 segundos params: [[x], Thread = default task-40, datasetId = dsX]"));
+    assert.equal(acc.slowOperations().length, 1);
+    assert.equal(acc.slowAttention().length, 0);
   });
 
   it("(c) servicetask é tarefa de processo; o processo vem dos parâmetros", () => {

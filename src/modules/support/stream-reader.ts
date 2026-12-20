@@ -12,6 +12,8 @@ export type AnalysisResult = {
   findings: IssueFinding[];
   /** Operações lentas detectadas (JSChronos "executou por N segundos"). */
   slowOperations: SlowOperation[];
+  /** Datasets e customizações entre 5 e 30 s (atenção). Ausente em análises salvas antes. */
+  slowAttention?: SlowOperation[];
   fileName: string;
   fileSize: number;
   /** Data de modificação do arquivo analisado (para conferir se o arquivo reaberto é o mesmo). */
@@ -118,6 +120,7 @@ export async function analyzeLogFile(
     summary,
     findings,
     slowOperations,
+    slowAttention: issueAccumulator.slowAttention(),
     fileName: file.name,
     fileSize: file.size,
     fileLastModified: file.lastModified,

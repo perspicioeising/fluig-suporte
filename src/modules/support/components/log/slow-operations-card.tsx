@@ -2,7 +2,7 @@ import { BookOpen, Clock, Database, GitBranch, Hourglass, Workflow } from "lucid
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import type { SlowOperation } from "../../known-issues";
-import { ADVANCED_DATASET_ARTICLE, SLOW_KIND_HINT, SLOW_KIND_LABEL, STUCK_SECONDS, relatesToDatasets } from "../../slow-ops";
+import { ADVANCED_DATASET_ARTICLE, SLOW_DONE_SECONDS, SLOW_KIND_HINT, SLOW_KIND_LABEL, STUCK_SECONDS, relatesToDatasets } from "../../slow-ops";
 import { SLOW_CHECKS, type IssueSolution } from "../../solutions-types";
 import { SolutionLink } from "../solution-link";
 import { formatLogTime } from "../../format";
@@ -24,23 +24,33 @@ export function formatSeconds(total: number): string {
  */
 export function SlowOperationsCard({
   operations,
+  attention = [],
   solution,
 }: {
   operations: SlowOperation[];
+  /** Datasets e customizações que terminaram entre 5 e 30 s (não contam como lentas). */
+  attention?: SlowOperation[];
   solution: IssueSolution | undefined;
 }) {
-  if (operations.length === 0) return null;
+  if (operations.length === 0 && attention.length === 0) return null;
   const stuck = operations.filter((o) => o.running && o.maxSeconds >= STUCK_SECONDS).length;
   return (
     <CollapsiblePanel
       title={`Operações lentas (${operations.length})`}
       icon={Clock}
       defaultOpen={stuck > 0}
-      aside={stuck > 0 ? <span className="text-xs font-medium text-danger">{stuck} thread(s) presa(s)</span> : undefined}
+      aside={
+        stuck > 0 ? (
+          <span className="text-xs font-medium text-danger">{stuck} thread(s) presa(s)</span>
+        ) : attention.length > 0 ? (
+          <span className="text-xs text-warning">{attention.length} em atenção (5 a 30 s)</span>
+        ) : undefined
+      }
     >
       <p className="text-xs text-muted">
-        O monitor do Fluig (JSChronos) registrou operações demoradas: datasets e customizações acima de 5 segundos e as demais acima de
-        30 segundos. &quot;Em execução&quot; é uma operação que ainda não tinha terminado quando o aviso foi gravado.
+        O monitor do Fluig (JSChronos) registrou operações demoradas. Conta como lenta o que &quot;executou por&quot; mais de {SLOW_DONE_SECONDS} segundos e o
+        que &quot;já está sendo executado&quot; (ainda não tinha terminado quando o aviso foi gravado). Datasets e customizações entre 5 e {SLOW_DONE_SECONDS} segundos
+        ficam abaixo, em atenção.
       </p>
       <ul className="space-y-2">
         {operations.slice(0, 30).map((op) => {
@@ -127,6 +137,32 @@ export function SlowOperationsCard({
           );
         })}
       </ul>
+      {operations.length === 0 && <p className="text-sm text-muted">Nenhuma operação acima de {SLOW_DONE_SECONDS} segundos.</p>}
+      {attention.length > 0 && (
+        <div className="space-y-1.5 rounded-lg border-l-4 border-l-warning bg-warning-soft/40 p-3">
+          <p className="text-xs font-semibold">
+            Atenção: datasets e customizações entre 5 e {SLOW_DONE_SECONDS} segundos ({attention.length})
+          </p>
+          <p className="text-xs text-muted">
+            Não contam como lentas, mas datasets personalizados acima de 5 segundos costumam estar ligados ao uso dos datasources nativos do Fluig no
+            desenvolvimento. Vale acompanhar os mais frequentes.
+          </p>
+          <ul className="divide-y divide-border/50">
+            {attention.slice(0, 20).map((op) => (
+              <li key={op.name} className="flex flex-wrap items-center gap-2 py-1.5 text-xs">
+                <span className="w-14 shrink-0 font-mono font-semibold text-warning tabular-nums">{formatSeconds(op.maxSeconds)}</span>
+                <span className="min-w-0 flex-1 truncate font-mono" title={op.name}>
+                  {op.name}
+                  {op.datasets && op.datasets.length > 0 && <span className="text-muted"> · {op.datasets.slice(0, 3).map((d) => d.name).join(", ")}</span>}
+                </span>
+                {op.kind && <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-muted ring-1 ring-border/60">{SLOW_KIND_LABEL[op.kind]}</span>}
+                <span className="shrink-0 text-muted tabular-nums">{op.count}×</span>
+              </li>
+            ))}
+          </ul>
+          {attention.length > 20 && <p className="text-[11px] text-muted">E mais {attention.length - 20}.</p>}
+        </div>
+      )}
       <details className="text-sm">
         <summary className="cursor-pointer text-xs font-medium text-accent">Como investigar ({SLOW_CHECKS.length} passos)</summary>
         <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-xs text-muted">

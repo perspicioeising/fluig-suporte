@@ -209,7 +209,7 @@ export function LogResults({
                 setTab("explorador");
               }}
             />
-            <SlowOperationsCard operations={result.slowOperations} solution={solutions.get(SLOW_SOLUTION_ID)} />
+            <SlowOperationsCard operations={result.slowOperations} attention={result.slowAttention ?? []} solution={solutions.get(SLOW_SOLUTION_ID)} />
           </CollapsibleGroup>
         )}
         {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} onRequestFile={onRequestFile} />}

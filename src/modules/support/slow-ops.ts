@@ -54,9 +54,21 @@ export function slowKind(name: string): SlowKind {
   return "outro";
 }
 
-/** Piso para considerar lento: código customizado e datasets acima de 5 s; o resto acima de 30 s. */
+/**
+ * Piso para registrar uma operação que terminou ("executou por"): código customizado e datasets a
+ * partir de 5 s (orientação do suporte), o resto a partir de 30 s. Só passa de 30 s conta como lenta;
+ * entre 5 e 30 s fica como "atenção" (SLOW_DONE_SECONDS).
+ */
 export function slowThreshold(kind: SlowKind): number {
   return kind === "outro" ? 30 : 5;
+}
+
+/** "executou por" acima disto é operação lenta; abaixo (a partir do piso do tipo) é só atenção. */
+export const SLOW_DONE_SECONDS = 30;
+
+/** Lenta de fato: ainda em execução ("já está sendo executado") ou terminou acima de 30 s. */
+export function isSlowOperation(op: { running?: boolean; maxSeconds: number }): boolean {
+  return Boolean(op.running) || op.maxSeconds > SLOW_DONE_SECONDS;
 }
 
 /** Em execução há mais que isto: thread provavelmente presa (pode atrasar outros jobs). */

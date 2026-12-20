@@ -4,7 +4,7 @@
  * causa sem evidência. As URLs são da Central de Atendimento TOTVS (fontes oficiais).
  */
 
-import { mayBeSlow, parseParams, parseSlow, parseSyncEnd, slowKind, slowThreshold, type SlowKind } from "./slow-ops";
+import { isSlowOperation, mayBeSlow, parseParams, parseSlow, parseSyncEnd, slowKind, slowThreshold, type SlowKind } from "./slow-ops";
 import { detach } from "./detach";
 import type { LogEvent } from "./log-parser";
 
@@ -757,6 +757,29 @@ export function createIssueAccumulator() {
     if (!hit.running && !dataset) lastByThread.set(e.thread, { name, seconds: hit.seconds });
   }
 
+  /** Tudo o que o monitor registrou, da mais lenta para a menos (separado em lentas e atenção abaixo). */
+  function allSlow(): SlowOperation[] {
+    return [...slow.entries()]
+      .map(([key, v]) => ({
+        name: key.endsWith(RUNNING_SUFFIX) ? key.slice(0, -RUNNING_SUFFIX.length) : key,
+        kind: slowKind(key),
+        running: !!v.running,
+        maxSeconds: Math.round(v.maxSeconds),
+        count: v.count,
+        firstLine: v.firstLine,
+        totalSeconds: Math.round(v.totalSeconds),
+        firstEpochMs: v.firstEpochMs,
+        lastEpochMs: v.lastEpochMs,
+        datasets: Object.entries(v.datasets ?? {})
+          .map(([dsName, d]) => ({ name: dsName, count: d.count, maxSeconds: Math.round(d.maxSeconds) }))
+          .sort((x, y) => y.maxSeconds - x.maxSeconds || y.count - x.count),
+        threads: v.threads ?? [],
+        processes: v.processes ?? [],
+        severity: (v.maxSeconds >= SLOW_HIGH_SECONDS ? "alta" : "media") as Severity,
+      }))
+      .sort((a, b) => b.maxSeconds - a.maxSeconds);
+  }
+
   return {
     /** Eventos INFO: só o que interessa às operações lentas (o JSChronos e o fim da sincronização). */
     feedInfo(e: LogEvent) {
@@ -814,27 +837,13 @@ export function createIssueAccumulator() {
     result(): IssueFinding[] {
       return finalizeFindings([...found.values()]);
     },
-    /** Operações lentas observadas, da mais lenta para a menos. */
+    /** Operações lentas: em execução ou acima de 30 s ("executou por"). */
     slowOperations(): SlowOperation[] {
-      return [...slow.entries()]
-        .map(([key, v]) => ({
-          name: key.endsWith(RUNNING_SUFFIX) ? key.slice(0, -RUNNING_SUFFIX.length) : key,
-          kind: slowKind(key),
-          running: !!v.running,
-          maxSeconds: Math.round(v.maxSeconds),
-          count: v.count,
-          firstLine: v.firstLine,
-          totalSeconds: Math.round(v.totalSeconds),
-          firstEpochMs: v.firstEpochMs,
-          lastEpochMs: v.lastEpochMs,
-          datasets: Object.entries(v.datasets ?? {})
-            .map(([dsName, d]) => ({ name: dsName, count: d.count, maxSeconds: Math.round(d.maxSeconds) }))
-            .sort((x, y) => y.maxSeconds - x.maxSeconds || y.count - x.count),
-          threads: v.threads ?? [],
-          processes: v.processes ?? [],
-          severity: (v.maxSeconds >= SLOW_HIGH_SECONDS ? "alta" : "media") as Severity,
-        }))
-        .sort((a, b) => b.maxSeconds - a.maxSeconds);
+      return allSlow().filter(isSlowOperation);
+    },
+    /** Datasets e customizações que terminaram entre 5 e 30 s: atenção, sem contar como lenta. */
+    slowAttention(): SlowOperation[] {
+      return allSlow().filter((op) => !isSlowOperation(op));
     },
   };
 }

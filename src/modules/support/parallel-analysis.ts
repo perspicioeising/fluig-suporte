@@ -150,6 +150,7 @@ export async function analyzeLogFileParallel(
     summary: aggregator.result(),
     findings: issues.result(),
     slowOperations: issues.slowOperations(),
+    slowAttention: issues.slowAttention(),
     fileName: file.name,
     fileSize: file.size,
     fileLastModified: file.lastModified,
