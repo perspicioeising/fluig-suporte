@@ -4,7 +4,6 @@ import { useState } from "react";
 import { LayoutDashboard, Search, Server, type LucideIcon } from "lucide-react";
 import { AlertTriangle, Bug, Power, TriangleAlert } from "lucide-react";
 import { Sparkline } from "@/components/ui/sparkline";
-import { Panel } from "@/components/ui/panel";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "../stream-reader";
@@ -21,6 +20,8 @@ import { FindingsCard } from "./log/findings-card";
 import { LEVEL_STYLE } from "./log/log-styles";
 import { SlowOperationsCard } from "./log/slow-operations-card";
 import { UnclassifiedCard } from "./log/unclassified-card";
+import { OverviewSummary } from "./log/overview-summary";
+import { EnvironmentCard } from "./log/environment-card";
 
 const LEVEL_ORDER: LogLevel[] = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE", "FATAL"];
 
@@ -171,6 +172,16 @@ export function LogResults({
 
       <div key={tab} className="space-y-4 animate-fade-in">
         {tab === "geral" && (
+          <OverviewSummary
+            result={result}
+            onExpand={() => setExpand((e) => ({ open: true, nonce: e.nonce + 1 }))}
+            onExplore={(term, mode) => {
+              setPreset((p) => ({ mode, term, nonce: (p?.nonce ?? 0) + 1 }));
+              setTab("explorador");
+            }}
+          />
+        )}
+        {tab === "geral" && (
           <CollapsibleGroup key={expand.nonce} open={expand.open}>
             <AvailabilityCard result={result} />
             <FindingsCard findings={findings} solutions={solutions} />
@@ -194,18 +205,7 @@ export function LogResults({
           </CollapsibleGroup>
         )}
         {tab === "explorador" && <EventsExplorer result={result} focus={focus} preset={preset} file={file} onRequestFile={onRequestFile} />}
-        {tab === "ambiente" && (
-          <Panel title="Ambiente (detectado no BootStrap)" icon={Server}>
-            <dl className="grid gap-x-6 gap-y-1.5 text-sm @xl/main:grid-cols-2">
-              {summary.environment.map((e) => (
-                <div key={e.key} className="flex gap-2">
-                  <dt className="shrink-0 text-muted">{e.label}:</dt>
-                  <dd className="min-w-0 truncate font-mono text-xs" title={e.value}>{e.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-        )}
+        {tab === "ambiente" && <EnvironmentCard environment={summary.environment} />}
       </div>
     </div>
   );

@@ -7,6 +7,24 @@ import { formatLogTime } from "../../format";
 import { SolutionLink } from "../solution-link";
 import { SEVERITY_LABEL, SEVERITY_STYLE } from "./log-styles";
 
+const BORDER = { alta: "border-l-danger", media: "border-l-warning", baixa: "border-l-border" } as const;
+
+/** Contagem por gravidade, visível com o cartão fechado. */
+function SeverityChips({ findings }: { findings: IssueFinding[] }) {
+  return (
+    <span className="hidden items-center gap-1 @xl/main:flex">
+      {(["alta", "media", "baixa"] as const).map((s) => {
+        const n = findings.filter((f) => f.issue.severity === s).length;
+        return n > 0 ? (
+          <span key={s} className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums", SEVERITY_STYLE[s])}>
+            {n} {SEVERITY_LABEL[s].toLowerCase()}
+          </span>
+        ) : null;
+      })}
+    </span>
+  );
+}
+
 /** Problemas conhecidos detectados no log, cada um com passos de investigação e solução oficial. */
 export function FindingsCard({
   findings,
@@ -16,7 +34,7 @@ export function FindingsCard({
   solutions: Map<string, IssueSolution>;
 }) {
   return (
-    <CollapsiblePanel title={`Problemas conhecidos (${findings.length})`} icon={Info}>
+    <CollapsiblePanel title={`Problemas conhecidos (${findings.length})`} icon={Info} aside={<SeverityChips findings={findings} />}>
       {findings.length === 0 ? (
         <p className="text-sm text-muted">
           Nenhum padrão de problema conhecido foi encontrado. Isso não garante ausência de problemas; veja os grupos
@@ -27,7 +45,7 @@ export function FindingsCard({
           {findings.map((f) => {
             const solution = solutions.get(f.issue.id);
             return (
-              <li key={f.issue.id} className="rounded-lg bg-surface-2 p-3">
+              <li key={f.issue.id} className={cn("rounded-lg border-l-4 bg-surface-2 p-3", BORDER[f.issue.severity])}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", SEVERITY_STYLE[f.issue.severity])}>
                     {SEVERITY_LABEL[f.issue.severity]}

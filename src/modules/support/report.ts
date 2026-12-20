@@ -133,3 +133,27 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
 
   return L.join("\n");
 }
+
+/** Seção de primeiro nível (##) do relatório; a primeira (sem título) é o cabeçalho. */
+export type ReportSection = { title: string; body: string };
+
+/** Divide o Markdown do relatório nas seções ##, para a tela exibir cada uma em um bloco. Pura. */
+export function splitReportSections(markdown: string): ReportSection[] {
+  const out: ReportSection[] = [];
+  let title = "";
+  let body: string[] = [];
+  const flush = () => {
+    const text = body.join("\n").trim();
+    if (title || text) out.push({ title, body: text });
+  };
+  for (const line of markdown.split("\n")) {
+    const m = /^## (.+)$/.exec(line);
+    if (m) {
+      flush();
+      title = m[1].trim();
+      body = [];
+    } else body.push(line);
+  }
+  flush();
+  return out;
+}

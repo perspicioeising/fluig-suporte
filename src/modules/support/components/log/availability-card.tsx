@@ -40,7 +40,15 @@ export function AvailabilityCard({ result }: { result: AnalysisResult }) {
   }
 
   return (
-    <CollapsiblePanel title={`Disponibilidade e reinícios (${restarts.length})`} icon={Power}>
+    <CollapsiblePanel
+      title={`Disponibilidade e reinícios (${restarts.length})`}
+      icon={Power}
+      aside={
+        crashLoop ? (
+          <span className="rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">possível crash loop</span>
+        ) : undefined
+      }
+    >
       {crashLoop && (
         <p className="rounded-md border border-danger/40 bg-danger/10 p-2.5 text-sm text-danger">
           <strong>Instabilidade grave:</strong> vários reinícios em janela curta (possível crash loop). O serviço subiu e

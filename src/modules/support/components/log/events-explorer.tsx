@@ -258,7 +258,10 @@ function DetailPanel({
   const retainedLines = new Set(row.events.map((e) => e.line));
 
   return (
-    <aside aria-label="Detalhe do evento" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-2/60 p-3 animate-slide-in-right">
+    <aside
+      aria-label="Detalhe do evento"
+      className="flex min-w-0 flex-col gap-3 self-start rounded-xl border border-border bg-surface-2/60 p-3 animate-slide-in-right @2xl/main:sticky @2xl/main:top-4 @2xl/main:max-h-[calc(100dvh-2rem)] @2xl/main:overflow-y-auto"
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span
@@ -288,7 +291,7 @@ function DetailPanel({
         )}
       </dl>
 
-      <p className="text-sm break-words">{event.message}</p>
+      <ClampedMessage key={event.line} text={event.message} />
 
       {event.detail ? (
         <pre className="max-h-72 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/90">
@@ -957,4 +960,23 @@ function indexOfLine(lines: number[], line: number): number {
     else hi = mid - 1;
   }
   return -1;
+}
+
+/**
+ * Mensagem do evento limitada a algumas linhas: há mensagens enormes (ex.: o XML inteiro de uma
+ * resposta do Solr) que empurravam o detalhe para baixo da página. "Ver tudo" abre o texto completo.
+ */
+function ClampedMessage({ text }: { text: string }) {
+  const [full, setFull] = useState(false);
+  const long = text.length > 420;
+  return (
+    <div className="space-y-1">
+      <p className={cn("text-sm break-words", long && !full && "line-clamp-5")}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setFull((v) => !v)} className="text-xs font-medium text-accent hover:underline">
+          {full ? "Mostrar menos" : `Ver mensagem completa (${text.length.toLocaleString("pt-BR")} caracteres)`}
+        </button>
+      )}
+    </div>
+  );
 }
