@@ -1,6 +1,6 @@
 # Configuração do Monitoramento automático
 
-Passo a passo para ligar a coleta de hora em hora, o histórico, os avisos no app e o Google Chat.
+Passo a passo para ligar a coleta agendada (a cada 15 minutos, com intervalo por ambiente), o histórico, os avisos no app, o Google Chat e o resumo semanal.
 
 ## 1. Variáveis na Vercel
 
@@ -27,7 +27,11 @@ O webhook é um segredo (contém `key` e `token`): quem tiver a URL pode postar 
    select vault.create_secret('<o mesmo valor de CRON_SECRET>', 'fis_cron_secret');
    ```
 
-4. `20261201000010_monitoring_cron.sql`: agenda a coleta (minuto 7 de cada hora) e a limpeza diária (histórico com mais de 30 dias e avisos com mais de 90 dias).
+4. `20261201000010_monitoring_cron.sql`: agenda a coleta e a limpeza diária (histórico com mais de 30 dias e avisos com mais de 90 dias).
+5. `20261205000013_monitoring_interval_weekly.sql`: passa a chamada para a cada 15 minutos (`7,22,37,52 * * * *`), cria o intervalo por ambiente e agenda o resumo semanal no Google Chat (segunda-feira, 08:00 de Brasília).
+6. As seguintes do monitoramento: `20261209000018_monitoring_jvm_cluster.sql` (memória da JVM inteira e nó do cluster), `20261219000021_monitoring_jvm_started_at.sql` (horário em que o Fluig subiu, para marcar reinícios) e `20261219000022_monitoring_interval_default_15.sql` (intervalo padrão de 15 min).
+
+**Intervalo por ambiente:** a rota é chamada a cada 15 minutos, mas cada ambiente só é coletado quando vence o intervalo dele: 15 min (padrão), 30 min ou 1 hora, escolhido no cadastro do ambiente (Ambientes). Só ambientes **ativos** e com **acesso ao portal** entram na coleta.
 
 As três migrations são idempotentes: reaplicar não duplica tabelas nem jobs.
 
@@ -45,6 +49,7 @@ As três migrations são idempotentes: reaplicar não duplica tabelas nem jobs.
 | Disco a partir de 90% | Alta |
 | Previsão de disco cheio em até 15 dias (até 7 dias: alta) | Média ou alta |
 | Solr ou servidor de licenças em falha | Média |
+| Pico de memória da JVM: Old Gen acima de 90% entre uma coleta e outra | Alta |
 | Qualquer alerta de severidade alta (healthCheck fora do ar, heap a 90% e outros) | Alta |
 
 O mesmo aviso (ambiente + regra) não se repete por 24 horas. E-mail e tempo real em falha aparecem no painel, mas não geram aviso (impacto baixo).

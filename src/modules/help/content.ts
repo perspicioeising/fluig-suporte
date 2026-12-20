@@ -18,7 +18,7 @@ export type HelpSection = {
 };
 
 const md = (strings: TemplateStringsArray, ...values: unknown[]) =>
-  String.raw(strings, ...values).replaceAll("‵", "`").trim();
+  String.raw(strings, ...values).replaceAll("‵", "`").replaceAll("\\${", "${").trim();
 
 export const HELP_SECTIONS: HelpSection[] = [
   /* ------------------------------ Começando ------------------------------ */
@@ -42,13 +42,14 @@ O **Hubble** é uma ferramenta para desenvolvedores e analistas que trabalham co
 | **Assistente IA** | Responde perguntas com base na documentação oficial importada, citando as fontes. |
 | **Diagnóstico** | Analisa um erro de integração e sugere causas, validações e próximos passos. |
 | **Monitoramento** | Saúde do ambiente Fluig: healthCheck, memória da JVM, disco, logs, pools, banco, licenças e artefatos, com alertas por severidade. |
-| **Análises** | Investiga o server.log e os arquivos de configuração (indisponibilidade/reinícios, problemas conhecidos, lentidão, busca e diagnóstico com IA) e, na aba DevTools, solicitações e datasets do ambiente. |
+| **Análises** | Investiga o server.log (reinícios, problemas conhecidos com artigo oficial, lentidão, explorador e IA), valida e compara arquivos de configuração e gera o relatório técnico; na aba DevTools, solicitações e datasets do ambiente. |
 | **Histórico** | Todas as execuções REST e SOAP do workspace, com filtros, detalhe, reabertura no API Tester e exclusão dos seus registros. |
 | **Ambientes** (menu da conta) | Cadastro dos ambientes Fluig e das credenciais. |
+| **Avaliações** | 👍/👎 nas respostas e nos artigos indicados; a equipe revisa e transforma em casos de teste. |
 
 ### Princípios que valem para o app inteiro
 
-- **Documentação oficial como fonte.** O catálogo e a base do assistente vêm de api.fluig.com, do Javadoc do SDK e de páginas oficiais do TDN. O que a documentação não informa **não é inventado**: aparece como marcador ou como "informação insuficiente".
+- **Documentação oficial como fonte.** O catálogo, a base do assistente e as regras do log e da configuração vêm de api.fluig.com, do Javadoc do SDK, do TDN e da Central de Atendimento TOTVS. O que a documentação não informa **não é inventado**: aparece como marcador ou como "informação insuficiente".
 - **Nada é alterado automaticamente.** O app só executa uma chamada quando **você** clica em enviar. Por padrão, os ambientes são **somente leitura**.
 - **Segredos protegidos.** As credenciais dos ambientes ficam cifradas no servidor e nunca voltam para o navegador.
 `,
@@ -332,7 +333,9 @@ Se os documentos não cobrem a pergunta, o assistente diz "**Não encontrei info
 
 ### Conversas e limites
 
-- As conversas ficam salvas por usuário e podem ser excluídas.
+- As conversas ficam salvas por usuário e podem ser excluídas. A lista lateral mostra **todas**: carrega 100 por vez e o restante ao rolar (ou em **Carregar mais**), com o total no rodapé, grupos por Hoje, Ontem, Últimos 7 dias e por mês, e busca pelo título que procura também nas conversas ainda não carregadas.
+- **Copiar** copia a resposta **sem** as marcas de citação ([1], [1, 3]), pronta para colar no ticket; código e links continuam.
+- 👍/👎 em cada resposta ajudam a equipe a corrigir a base (veja **Avaliações e qualidade das respostas**).
 - Até **4.000 caracteres** por pergunta, **8 perguntas por minuto** e **300 por dia** por usuário.
 - Todas as chamadas de IA do app dividem a mesma chave do LYNN: no máximo **18 por minuto** somando todos os usuários (o plano de desenvolvimento do LYNN aceita 20). Acima disso aparece "limite de requisições do LYNN"; aguarde um minuto.
 - **Parar** cancela a resposta em andamento.
@@ -386,59 +389,64 @@ Até **20.000 caracteres** por diagnóstico, **5 por minuto** e **100 por dia** 
     id: "analise",
     group: "Módulos",
     title: "Análises: logs e configurações",
-    summary: "Investigar o server.log e os arquivos de configuração do Fluig: indisponibilidade, problemas conhecidos, lentidão e diagnóstico.",
+    summary: "Investigar o server.log e os arquivos de configuração do Fluig: indisponibilidade, problemas conhecidos com artigo oficial, lentidão, validação e comparação de configurações e relatório técnico.",
     body: md`
-A tela **Análises** reúne, em quatro abas, a investigação de um atendimento: **Logs** (server.log), **Configurações** (standalone.xml, domain.xml, host.xml, standalone.conf), **Diagnóstico** (correlação dos dois + IA) e **DevTools** (solicitações e datasets do ambiente, veja a seção DevTools).
+A tela **Análises** reúne, em quatro abas, a investigação de um atendimento: **Logs** (server.log), **Configurações** (standalone.xml, domain.xml, host.xml, standalone.conf e standalone.conf.bat), **Diagnóstico** (placar, correlações e relatório) e **DevTools** (solicitações e datasets do ambiente, veja a seção DevTools).
 
-> **O arquivo nunca sai do seu navegador.** O server.log é lido **em streaming, localmente**, então suporta arquivos grandes (vários GB) sem enviar nada a servidor. Só um resumo agregado (sem o log bruto e com segredos ocultos) pode ser enviado ao diagnóstico com IA, quando você pede.
+> **O arquivo nunca sai do seu navegador.** O server.log e os arquivos de configuração são lidos **localmente**, em paralelo, então arquivos de vários GB funcionam (testado com 13,5 GB). Só um resumo agregado (sem o log bruto e com segredos ocultos) vai à IA, quando você pergunta.
 
-### Aba Logs
+### Aba Logs: enviar o arquivo
 
-Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Hubble pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo do servidor, em zip), repassa em streaming sem gravar e o navegador descompacta e analisa. Funciona no Fluig 1.8 (testado com 242 MB); em versões que não oferecem esse download, a tela avisa e você envia o arquivo manualmente. O download exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos por usuário. Na **Visão geral**, cada seção vem **recolhida** (o título mostra a contagem); clique na seção para abrir ou use o botão **Expandir todos** (com tudo aberto, ele vira **Recolher todos**). Os cartões de Reinícios e Problemas detectados abrem a Visão geral já expandida. O app processa e mostra:
+Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Hubble pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo, em zip), repassa sem gravar e o navegador descompacta e analisa. Exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos. Logs com linhas só com a hora (rotação diária do WildFly) usam a data do nome do arquivo, e a tela avisa "data deduzida".
 
-- **Resumo:** tamanho, total de eventos, período coberto e contagem por nível (ERROR, WARN, INFO...).
-- **Disponibilidade e reinícios:** detecta cada vez que o serviço **reiniciou** (pelo marco de subida "up and running" / WildFly started). Para cada reinício informa o horário, o tempo fora do ar (quando há uma parada registrada antes) e a causa provável: **precedido por OutOfMemory**, **precedido por erro FATAL**, **parada registrada antes** (possível manutenção) ou **sem parada limpa antes** (possível queda abrupta). Vários reinícios em janela curta são sinalizados como **possível crash loop**. É o caminho para investigar **indisponibilidade** — a detecção é pelo reinício em si, não por silêncio no log.
-- **Problemas conhecidos:** padrões reconhecidos (falha de conexão com o banco, violação de constraint, falta de memória, timeout de serviço externo, erro em evento customizado, personificação negada, entre outros). Cada um traz a severidade, a contagem, um trecho de exemplo, **Como investigar** (passos objetivos) e, quando a base de conhecimento tem a página correspondente, **Solução na documentação oficial** com link direto.
-- **Erros sem regra conhecida:** os problemas conhecidos são uma lista fechada de padrões (banco, Solr/Indexer, memória, portas, updates, eventos e datasets customizados, templates, e-mail, personificação, serviços externos e outros). O que não se encaixa em nenhum aparece neste cartão, com os mais frequentes e atalho para o Explorador. Linhas de stack trace gravadas uma a uma no ‵stderr‵ são juntadas num único erro, para não inflar a contagem.
-- **Operações lentas (JSChronos):** operações que o Fluig registrou como demoradas, da mais lenta para a menos, com os passos de investigação de lentidão.
+No topo ficam o arquivo, o total de eventos, o período e quatro **KPIs clicáveis**: Erros e Avisos (abrem o Explorador filtrado, com mini gráfico), Reinícios e Problemas conhecidos (abrem a Visão geral expandida).
 
-O resultado é dividido em três abas: **Visão geral**, **Explorador** e **Ambiente**.
+### Visão geral
+
+- **Leitura rápida:** uma frase com a situação ("Há problemas graves neste log", "Há pontos de atenção" ou "Nenhum problema conhecido nem reinício") e a lista **Por onde começar**: reinícios e crash loop, os três problemas conhecidos mais graves, a operação mais lenta e o erro sem regra mais frequente, cada um com atalho. Mostra também quantos % dos erros alguma regra reconheceu.
+- Abaixo, cartões **recolhidos** que já mostram a gravidade no título (ex.: "4 média · 1 baixa", "possível crash loop"); **Expandir todos** abre tudo.
+- **Disponibilidade e reinícios:** cada subida do serviço (marco "up and running" / WildFly started), com o tempo fora do ar quando há parada antes e a causa provável (OutOfMemory, FATAL, parada registrada, queda abrupta, falha na subida por banco, porta ou update). Vários reinícios em pouco tempo = **possível crash loop**.
+- **Problemas conhecidos:** padrões do catálogo (banco, Solr que caiu ou que recusou a indexação, memória, portas, updates, eventos e datasets customizados, templates, e-mail, LDAP, token, fuso horário, sincronização de dataset presa, permissões de dataset e de API, Identity 401, formulário em branco e outros). Cada um tem gravidade, contagem, primeira linha, trecho, **Como investigar** e o **artigo oficial**, com a pergunta "Este artigo resolveu?".
+- **Mensagens citadas na documentação oficial:** linhas do log iguais a mensagens que algum artigo cita (com prefixo de log ou citadas soltas, como "é recebido a mensagem: ...").
+- **Erros sem regra conhecida:** o que nenhuma regra reconheceu, do mais frequente para o menos, com atalho para o Explorador. As linhas do JSChronos não entram aqui (já estão em Operações lentas).
+- **Operações lentas (JSChronos):** da mais lenta para a menos, com datasets, processos e threads envolvidos, "thread presa" quando segue em execução há mais de 1 hora, e o artigo **Como avaliar lentidão em Datasets avançados** quando a operação envolve dataset.
 
 ### Explorador de eventos
 
-Mostra os erros e avisos do arquivo com detalhe: de cada padrão são guardadas as primeiras 15 e as últimas 5 ocorrências (avisos: 6 e 5), então todo padrão aparece com stack trace, mesmo os raros que surgem só no fim. As contagens (×) são do arquivo inteiro; ao selecionar um período no histograma são exatas para o período, e com busca por texto aparecem como aproximadas (≈), pois só consideram as amostras. Recursos:
+Erros e avisos com detalhe: de cada padrão ficam as primeiras 15 e as últimas 5 ocorrências (avisos: 6 e 5), e todas as linhas ficam indexadas para abrir qualquer ocorrência. As contagens (×) são do arquivo inteiro; com período selecionado são exatas, com busca por texto aparecem como aproximadas (≈).
 
-- **Histograma** no tempo, colorido por nível. Arraste sobre ele para filtrar um intervalo.
-- **Agrupar por padrão:** ocorrências equivalentes ficam juntas, da mais frequente para a menos.
-- **Filtros** em chips e facetas (nível, origem), mais busca por texto na mensagem e no stack trace.
-- **Painel de detalhe** ao selecionar um evento, sem abrir modal.
-- **Ver contexto:** no detalhe, lê as linhas antes e depois do evento direto do arquivo, no navegador (precisa do arquivo selecionado nesta sessão). **Copiar para ticket** gera um texto pronto com mensagem, stack trace e contexto.
-- **Reinícios** aparecem como marcas no histograma, e cada padrão mostra uma barra com o percentual do total.
-- **Atalhos:** / busca, j/k navegam, e alterna erros, g alterna agrupamento, Esc fecha o detalhe.
+- **Histograma** colorido por nível, com marcas de reinício; arraste para filtrar o intervalo.
+- **Agrupar por padrão:** mensagens equivalentes ficam juntas. Números, datas, ids e **URLs** são normalizados, então o mesmo erro com parâmetros diferentes na URL vira um padrão só.
+- **Detalhe** ao lado, fixo ao rolar: mensagem (as muito longas vêm recolhidas, com "Ver mensagem completa"), stack trace, **Ver contexto** (linhas antes e depois, lidas do arquivo) e **Copiar para ticket**.
+- **Atalhos:** / busca, j/k navegam, e só erros, g agrupa, Esc fecha.
 
-### Assistente de IA do log
+### Ambiente
 
-O botão flutuante **Perguntar à IA**, no canto inferior direito, abre um painel de conversa sobre o log analisado, de qualquer ponto da página. Só o **resumo da análise e os eventos retidos relacionados à pergunta** vão ao servidor, com segredos ocultos. O log inteiro nunca é enviado e a conversa **não é salva**. As respostas citam as linhas como [L123]; clicar leva ao evento no Explorador e **minimiza** o painel. Minimizado (botão **–** ou **Esc**), o painel guarda a conversa e volta pelo mesmo botão flutuante; o **X** fecha. Há limite de uso por usuário (12 por minuto, 200 por dia). As respostas vêm do agente do LYNN (TOTVS) configurado no servidor e chegam de uma vez, sem aparecer palavra por palavra.
+Versão do Fluig e codinome em destaque e blocos por assunto (plataforma, Java, sistema operacional, servidor), lidos do BootStrap do log. **Copiar ambiente** leva tudo para o ticket.
 
-### Exportar a investigação
+### Perguntar à IA
 
-O relatório técnico (ambiente, achados e correlações) para anexar ao ticket fica na aba **Diagnóstico**, com o botão **Copiar**.
-
-### Paleta de comandos
-
-**Ctrl+K** (ou **Cmd+K**) abre a paleta para ir a qualquer tela (inclusive as ferramentas avançadas que não aparecem no menu) e para buscar um erro do log já analisado: escolha um padrão da lista ou digite um texto e o Explorador abre já filtrado. O menu lateral começa recolhido (só ícones); Ctrl+B expande.
+O botão flutuante **Perguntar à IA** abre o chat sobre o log. Só o resumo da análise e os eventos relacionados à pergunta vão ao servidor, com segredos ocultos; o log inteiro nunca é enviado e a conversa não é salva. As respostas citam as linhas como [L123] (clique para abrir o evento) e, quando há vários problemas, trazem um bloco colorido por problema com a confiança e o **Próximo passo**. Limite: 12 por minuto e 200 por dia por usuário.
 
 ### Aba Configurações
 
-Envie os arquivos de configuração (processados **no navegador**, senhas mascaradas). O app mostra JVM (-Xms/-Xmx/Metaspace), datasources e os **achados da validação** (memória acima da RAM, pool invertido, logger suprimido...), cada achado também com a página oficial correspondente quando existe.
+Envie os arquivos (processados **no navegador**, senhas mascaradas). Valores no formato ‵\${env.VARIAVEL:padrão}‵ mostram o padrão, com aviso de que a variável pode trocá-lo.
+
+- **Validação:** placar (Críticos, Atenção, Informativos), uma aba por arquivo (dê uma **Identificação** como "PROD core" e remova pelo ×), blocos de resumo (memória da JVM, Metaspace, upload máximo, HTTPS, tempo de transação, filas EJB, rotação do server.log, nível do log, wsdl-host, JAVA_HOME) e os achados por assunto com **valor atual × recomendado** e o artigo. Exemplos: HTTPS só com TLSv1.3 (acesso falha sem TLS 1.2), pools do FluigDS abaixo de 300, filas EJB abaixo de 50/60, memória acima de 12g ou Metaspace abaixo de 2g (10 dicas para turbinar o Fluig), server.log sem limite de tamanho, wsdl-host com IP fixo, MySQL sem allowPublicKeyRetrieval, JAVA_HOME de Linux num .bat.
+- **Entre os arquivos enviados:** domain.xml sem host.xml (ou sem o conf), standalone.xml sem o conf, mistura de versões, HTTPS sem a chave DH de 2048 bits e memória do host.xml (‵\${env.FLUIG_SERVER_MEMORY_MAX:9g}‵) diferente da definida no conf.
+- **Comparar dois arquivos:** escolha A e B (ex.: Produção e Homologação ou dois nós do cluster). **Por assunto** compara cada item pelo nome e separa as diferenças esperadas (IP, servidor, banco, usuário). **Texto (linha a linha)** mostra os trechos diferentes, com o elemento de cada lado no cabeçalho (ex.: "DEV: datasource db_protheus × PROD: datasource AWS_ECOPOWER") e a opção de ocultar trechos que só mudam IP ou números.
 
 ### Aba Diagnóstico
-Reúne os achados do log e das configurações e mostra as **correlações** (ex.: falha de banco no log × datasource na config). Abaixo, o **Relatório técnico** pronto para copiar (ambiente, achados e correlações), em visão formatada ou Markdown, sem log bruto nem credenciais. Para conversar com a IA sobre o log, use o botão flutuante **Perguntar à IA**, no canto inferior direito.
-Reúne os achados do log e das configurações, mostra as **correlações** (ex.: falha de banco no log × datasource na config) e permite rodar o **Diagnóstico com IA** sobre esse pacote de evidências — que cita a página oficial que sustenta cada causa. Ao final, um **Relatório técnico** pronto para copiar (ambiente, achados, correlações e o diagnóstico), sem log bruto nem credenciais.
 
-### A análise fica guardada enquanto a aba está aberta
+Placar com o log (problemas conhecidos, gravidade alta, reinícios, operações lentas), a configuração (achados) e as **correlações** (ex.: falha de banco no log × datasource na configuração). Abaixo, o **Relatório técnico** no mesmo padrão do Resumo do monitoramento: selo de situação, cada seção num cartão (Ambiente, Log analisado, Reinícios, Problemas conhecidos, Principais erros, Operações lentas, achados de cada arquivo). **Copiar** leva o Markdown, sem log bruto nem credenciais.
 
-O resultado é salvo **neste navegador** (IndexedDB), completo e com os stack traces: se você navegar para outra tela, recarregar a página ou fechar a aba, a análise continua lá. Ela **não** é enviada a servidor, e só a conta que fez a análise a vê (outra conta no mesmo navegador não). O log em si não é guardado: para ver o contexto ou abrir qualquer ocorrência depois de voltar, use **Reabrir** (Chrome/Edge) ou selecione o mesmo arquivo, que é só anexado, sem analisar de novo. Use **Limpar análise** para apagar.
+### A análise fica guardada
+
+O resultado é salvo **neste navegador** (IndexedDB), completo: ao navegar, recarregar ou fechar a aba, a análise continua lá, visível só para a conta que a fez. O log em si não é guardado: para ver o contexto depois, use **Reabrir** (Chrome/Edge) ou selecione o mesmo arquivo, que é só anexado. **Limpar análise** apaga.
+
+### Paleta de comandos
+
+**Ctrl+K** vai a qualquer tela e busca um erro do log já analisado (o Explorador abre filtrado).
 `,
   },
   {
@@ -458,7 +466,8 @@ O **Monitoramento** reúne a situação de um ambiente Fluig em uma só tela, se
 
 - **Visão geral:** situação (saudável, atenção ou crítica), KPIs com mini-gráfico e variação em relação à coleta anterior (usuários, heap, threads, latência do healthCheck) e os blocos recolhíveis **Precisa de atenção** (do mais grave ao menos grave) e **Serviços de apoio**. O cabeçalho de cada bloco mostra o resumo mesmo fechado; **Precisa de atenção** abre sozinho quando há alerta de severidade alta; **Serviços de apoio** começa sempre fechado. Cada alerta traz ícone e rótulo de severidade, não só cor.
 - **Linha do tempo:** um gráfico por indicador (heap Old Gen com o pico da JVM, **memória da JVM** com heap + non-heap e a linha de 90% do -Xmx, memória do servidor, disco, Metaspace, usuários, threads, latência do healthCheck, diretório de logs e alertas), com período de 6 h, 12 h, 24 h, 7 ou 30 dias. Cada gráfico marca o **pico** e informa quando ocorreu, além de média e mínimo. Passe o mouse (ou use as setas) para ler o valor de cada coleta; as linhas tracejadas são os limites de 80% e 90%. Os botões **CSV** e **JSON** baixam as coletas do período (o CSV abre direto no Excel).
-- **Nó do cluster:** em ambiente com cluster, cada coleta guarda o nó que a atendeu (o sufixo do cookie JSESSIONID, por exemplo "abc123.node2" = node2). Na Linha do tempo, o seletor **Nó do cluster** filtra o histórico de um servidor só, para comparar a memória de cada nó. O nó da coleta atual aparece ao lado do horário da coleta e na aba Recursos. Instância única não tem sufixo, e o seletor não aparece.
+- **Leitura dos gráficos:** cada gráfico mostra o valor em números absolutos (GB, MB, ms), marca os **reinícios** do Fluig (pelo horário em que a JVM subiu) e informa a **idade da última leitura**; uma faixa fina mostra os períodos com e sem coleta.
+- **Nó do cluster:** em ambiente com cluster, cada coleta guarda o nó que a atendeu (o sufixo do cookie JSESSIONID, por exemplo "abc123.node2" = node2). Na Linha do tempo, o seletor **Nó do cluster** filtra o histórico de um servidor só; a opção **Todos** sobrepõe os nós no mesmo gráfico, para comparar a memória de cada um. O nó da coleta atual aparece ao lado do horário da coleta e na aba Recursos. Instância única não tem sufixo, e o seletor não aparece.
 - **Recursos:** medidores de heap (Old Gen e total), Metaspace, memória do servidor e disco, mais os dados do servidor (diretório de logs, temporário, heap e non-heap em uso, data em que o Fluig subiu, tempo ativo e nó do cluster).
 - **Banco e pools:** produto, versão e driver do banco, e os pools de conexão. Quando todos vêm zerados, o app avisa que a estatística de pool provavelmente está desligada.
 - **Licenças:** usuários ativos, total e restantes por tenant (GET /license/api/v1/licenses). Usuários acima do total geram alerta.
@@ -483,7 +492,7 @@ O **sino** no cabeçalho mostra os avisos do Monitoramento: disco a partir de 80
 
 ### Coleta automática
 
-O Supabase chama a coleta a cada 15 minutos (pg_cron), e cada ambiente Basic ativo é coletado no intervalo escolhido em **Coleta agendada**, na barra do Monitoramento: a cada 15 min, 30 min ou de hora em hora (padrão). Só owner e admin alteram. Intervalos menores pegam picos mais curtos, com mais chamadas ao Fluig. Assim a linha do tempo, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. **Atualizar a tela** é outra coisa: só recarrega enquanto a tela está aberta. O histórico guarda 30 dias e os avisos, 90 dias.
+O Supabase chama a coleta a cada 15 minutos (pg_cron), e cada ambiente ativo com acesso ao portal é coletado no intervalo escolhido **no cadastro do ambiente** (Ambientes): a cada 15 min (padrão), 30 min ou 1 hora. Só owner e admin alteram. Intervalos menores pegam picos mais curtos, com mais chamadas ao Fluig. Assim a linha do tempo, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. **Atualizar a tela** é outra coisa: só recarrega enquanto a tela está aberta. O histórico guarda 30 dias e os avisos, 90 dias.
 
 ### Resumo semanal
 
@@ -575,6 +584,46 @@ No SOAP, o histórico guarda o envelope **com os marcadores** ‵{{ENV_USERNAME}
 5. **Excluir meus registros filtrados** remove de uma vez **todos os seus** registros que correspondem aos filtros, inclusive os de outras páginas. Sem filtros, o botão vira **Excluir todo o meu histórico**. Sempre há uma confirmação antes.
 
 > Você vê os registros de todos os membros do workspace (marcados como **outro membro**), mas só pode excluir os seus. A exclusão não pode ser desfeita.
+`,
+  },
+  {
+    id: "avaliacoes",
+    group: "Módulos",
+    title: "Avaliações e qualidade das respostas",
+    summary: "👍/👎 nas respostas da IA e nos artigos indicados, lacunas automáticas, fila de revisão da equipe e avaliação automática.",
+    body: md`
+As avaliações mostram onde a IA e as indicações de artigo acertam ou erram, para a equipe corrigir a base e as regras e medir a evolução.
+
+### Avaliar uma resposta
+
+Embaixo de cada resposta há **👍** e **👎**:
+
+- **Assistente IA**, **Perguntar à IA do log** e o assistente do **Catálogo**.
+- **Artigo indicado para um problema do log:** em Problemas conhecidos, a pergunta **"Este artigo resolveu?"** avalia a ligação problema → artigo.
+
+No 👎 você pode dizer o motivo (Informação incorreta, Incompleta, Fonte errada ou fora do assunto, Desatualizada para a versão, Não respondeu a pergunta, Outro) e escrever um comentário. Clicar de novo desfaz. Antes de gravar, a pergunta e a resposta passam por anonimização: senhas, tokens, cookies, e-mails, CPF, CNPJ, IPs e o domínio de URLs que não são da documentação oficial viram marcadores (a equipe que revisa não vê dado de cliente).
+
+### Lacunas automáticas
+
+Quando o assistente responde que a documentação importada não traz a informação, a resposta entra sozinha na fila como **Detectada automaticamente**, sem esperar o 👎. É assim que aparecem os assuntos que faltam na base.
+
+### Fila de revisão (equipe da plataforma)
+
+Em **/interno/avaliacoes** (atalho no menu para quem é da equipe):
+
+- Abas **Para revisar**, **Revisadas**, **Casos de teste**, **Descartadas** e **Todas**; busca por texto e filtros por tela, nota (👍/👎), motivo e origem (usuário ou automática).
+- Métricas: total, % de 👎 por superfície e os motivos mais comuns.
+- Cada item mostra a pergunta, a resposta, as fontes citadas e a **versão da configuração** (modelo e regras) que respondeu, para comparar antes e depois de um ajuste.
+- Revisar: **Revisado**, **Virou caso de teste** ou **Descartado**, com anotação. No caso de teste, a anotação guarda a resposta esperada e as URLs que a resposta deveria citar.
+- **Exportar casos de teste** baixa um CSV.
+
+### Avaliação automática
+
+Quem administra roda ‵npm run avaliar‵: o script refaz cada pergunta marcada como **Virou caso de teste** no app publicado, confere se a resposta citou a URL esperada e, se configurado, pede a um juiz (LYNN) que compare com a resposta esperada (certo, parcial, errado). O resultado vai para ‵scripts/eval/resultados/‵ e aponta **regressões** em relação à rodada anterior.
+
+### Base de conhecimento
+
+Em **/interno/base-conhecimento** a equipe consulta os documentos e os trechos importados (TDN, Central de Atendimento, API, SDK, Ajuda), útil para conferir se um artigo citado está na base.
 `,
   },
   {

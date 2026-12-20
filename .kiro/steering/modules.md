@@ -4,61 +4,64 @@ inclusion: manual
 
 # Módulos (telas) — referência
 
-As 11 telas da área logada. Puxe este arquivo com `#modules` quando for mexer numa tela específica. Cada módulo segue o padrão `queries.ts` / `actions.ts` / `schemas.ts` / `components/` (ver `app-overview.md`).
+As telas da área logada. Puxe este arquivo com `#modules` quando for mexer numa tela específica. Cada módulo segue o padrão `queries.ts` / `actions.ts` / `schemas.ts` / `components/` (ver `app-overview.md`). Para o comportamento visto pelo usuário, o manual é `docs/funcionalidades.md`.
 
-## Dashboard (`/dashboard`)
+## Início (`/dashboard`)
 
-Contadores reais (ambientes, requisições salvas, WSDLs), últimas requisições e diagnósticos, atalhos para os módulos. Lê contagens com `head: true` e colunas explícitas (nunca `select("*")` em `fluig_environments`).
+Resumo e lista: avisos pendentes, painel **Saúde dos ambientes** (última coleta de cada ambiente com acesso ao portal nos últimos 7 dias, do pior para o melhor, 8 linhas + "Ver todos"), atalhos e execuções recentes. Contagens com `head: true` e colunas explícitas (nunca `select("*")` em `fluig_environments`).
 
-## APIs Fluig / Catálogo (`/catalogo`, `/catalogo/[id]`)
+## Catálogo (`/catalogo`, `/catalogo/[id]`)
 
-- Busca **ao digitar**, case-insensitive, vários termos (AND) via `ILIKE`. Filtros: tipo (`kind`), método HTTP, **assunto** e grupo (`tags`).
-- **Assunto** = classificação do **próprio Studio** (`catalog/topics.ts`), **não** da doc oficial. Em soap/sdk ignora `path` (é assinatura). Depende da migration 7 → degrada se faltar.
-- `queries.ts`: `searchEntries` (filtros + termos), `getFacets` (grupos distintos + flag de topics), `getEntry`.
-- **Detalhe unificado em duas colunas** (`catalog/components/entry-tabs.tsx`): hub que centraliza ver/testar/código/chat/diagnóstico.
-  - Coluna esquerda: abas **Documentação** (server-rendered, passada como children), **Testar** (só REST; `tester/components/inline-tester.tsx`) e **Código** (`builder/components/builder-panel.tsx` com `showCatalogLink={false}`).
-  - Coluna direita (`catalog/components/entry-assist.tsx`, recolhível): abas **Assistente** (`assistant/components/inline-assistant.tsx`, sugestões contextualizadas na API) e **Diagnóstico** (`diagnostics/components/inline-diagnostics.tsx`). Um erro na aba Testar dispara `onDiagnose`, que abre o Diagnóstico com o resumo preenchido.
-  - O `InlineTester` tem paridade com o Tester completo (Query/Headers/Corpo sempre visíveis, com adicionar e tipo de corpo); os documentados vêm preenchidos. Coleções/salvar ficam só no `/tester`.
-- Lógica reutilizada por hooks: `tester/use-execute.ts` (`useExecuteRequest`), `assistant/use-chat.ts` (`useChatStream`), `diagnostics/use-diagnose.ts` (`useDiagnoseStream`) — compartilhados entre as versões embutidas e as telas `/tester`, `/assistente`, `/diagnostico` (todas mantidas; agora em "Ferramentas avançadas" na sidebar).
+- Busca **ao digitar**, case-insensitive, vários termos (AND) via `ILIKE`, nos textos originais e traduzidos. Filtros: tipo (`kind`), método HTTP, **assunto** e grupo (`tags`); registros por página salvos.
+- **Assunto** = classificação do **próprio app** (`catalog/topics.ts`), **não** da doc oficial. Em soap/sdk ignora `path` (é assinatura). Depende da migration 7 → degrada se faltar.
+- Detalhe em duas colunas (`catalog/components/entry-tabs.tsx`): esquerda com **Código** (antes) e **Testar** (só REST) e a documentação; direita recolhível com **Assistente** (sugestões da própria API) e **Diagnosticar**. Erro no Testar abre o Diagnóstico com o resumo preenchido.
+- Hooks compartilhados com as telas completas: `tester/use-execute.ts`, `assistant/use-chat.ts`, `diagnostics/use-diagnose.ts`.
 
-## Construtor (`/construtor`)
+## Ferramentas avançadas (Ctrl+K e seção recolhível do menu)
 
-- Gera exemplos (cURL, JS, Java, JSON, XML/SOAP) **só com o que a doc informa**; o resto vira marcador. Geradores em `builder/generators/` (`rest`, `soap`, `sdk`, `json`, `common`). OAuth1 embutido em JS/Java; cURL deixa a assinatura como marcador.
-- `builder/tester-link.ts` — ponte para o Tester via **query string** (link compartilhável): `documentedRows` (obrigatórios habilitados primeiro, com `*`; opcionais desabilitados), `buildTesterHref` (corpo some se o link passar de ~6500 chars), `parseTesterPrefill`.
-- `rest-builder.tsx` mostra todos os parâmetros documentados (obrigatórios primeiro, opcionais em `<details>`).
-
-## API Tester (`/tester`)
-
-- Executa REST contra os ambientes. Fluxo em `tester/execute.ts` (resolve ambiente → monta URL na base → SSRF → auth → executa → grava histórico mascarado); rota `app/api/tester/execute`.
-- Coleções e histórico na lateral (`tester-sidebar.tsx`); detalhe de resposta em `response-view.tsx` com atalho de diagnóstico em erro.
-- Pré-preenchível por URL (`parseTesterPrefill`): ambiente, método, caminho com `{param}`, query/headers, corpo. `{param}` não resolvido **bloqueia** o envio; obrigatório vazio **avisa**.
-
-## Webservices SOAP (`/soap`)
-
-- Importa WSDL (`soap/wsdl-parser.ts`, suporta rpc e document/wrapped; Storage bucket `wsdl-files`; `soap/import.ts`).
-- Monta envelope (`soap/envelope.ts`) com placeholders `{{ENV_USERNAME}}`/`{{ENV_PASSWORD}}`, trocados **no servidor**. Executa via `soap/execute.ts` / `app/api/soap/execute`.
-- **Guarda de escrita** por nome da operação (`soap/guard.ts`): só nomes claramente de leitura (`get`, `find`, `list`, `is`...) passam sem o ambiente permitir escrita. `inspectEnvelope`/`parseSoapFault` leem resposta e Fault (1.1/1.2).
+- **Construtor (`/construtor`)** — exemplos cURL/JS/Java/JSON/XML-SOAP só com o que a doc informa (`builder/generators/`). `builder/tester-link.ts` pré-preenche o Tester por query string.
+- **API Tester (`/tester`)** — REST contra o ambiente (`tester/execute.ts`: ambiente → URL na base → SSRF → auth → executa → histórico mascarado). Multipart com arquivo até 3 MB. `{param}` não resolvido bloqueia; obrigatório vazio avisa.
+- **SOAP (`/soap`)** — WSDL por arquivo ou do ambiente (`soap/wsdl-parser.ts`, rpc e document/wrapped), envelope com `{{ENV_USERNAME}}`/`{{ENV_PASSWORD}}` trocados no servidor, guarda de escrita por nome da operação (`soap/guard.ts`).
+- **Diagnóstico (`/diagnostico`)** — erro colado ou execução do histórico; `diagnostics/redact.ts` oculta segredos **antes** do LYNN e de gravar.
 
 ## Assistente IA (`/assistente`)
 
-- RAG sobre a doc oficial. `retrieve.ts`: full-text (`search_kb_chunks`) + reforço por **identificadores citados** (nome de método/serviço) + **glossário pt→en** (`glossary.ts`, ex.: "usuários ativos" → `user`/`active`), com relaxamento de termos. Prioriza rest_new.
-- `prompt.ts`: fidelidade à fonte, cita `[n]`, nunca inventa, trata o `<documento>` como dado (anti-injeção), usa `/api/public` ao montar chamadas do REST antigo. Stream **NDJSON** em `chat.ts` / `app/api/assistant/chat`.
-- Limites: 8/min, 300/dia por usuário, 2048 tokens. Sem fontes relevantes → não chama o modelo.
+- RAG sobre a doc oficial (`assistant/retrieve.ts`): full-text (`search_kb_chunks`) + identificadores citados + glossário pt→en + busca semântica no LYNN (opcional, vagas reservadas). Sem fonte relevante → não chama o modelo. Cita `[n]`, conteúdo recuperado é dado (anti-injeção).
+- Histórico de conversas paginado (100 por vez, carrega ao rolar, busca no título pelo servidor, agrupado por Hoje/Ontem/7 dias/mês); conversa antiga abre pelo id (`?c=`). **Copiar** tira as citações `[n]` (`assistant/copy-text.ts`).
+- Cada resposta tem 👍/👎 (`feedback`); resposta "a documentação não informa" vira lacuna automática (`feedback/gaps.ts` + `auto.ts`).
 
-## Diagnóstico (`/diagnostico`)
+## Análises (`/analise`, abas na URL `?aba=`)
 
-- Analisa um erro colado (HTTP, timeout, SOAP Fault, JSON/XML inválido, falha de SDK). **`redact.ts` oculta segredos ANTES** de enviar ao modelo e de gravar.
-- `signals.ts` detecta pistas; pode anexar um registro do histórico como evidência. Saída: resumo, evidências, causas prováveis (com confiança e `(hipótese)`), validações, próximos passos. 4096 tokens; rota `app/api/diagnostics/analyze`.
+Tudo de log e configuração roda **no navegador**. Código em `src/modules/support/`.
+
+- **Logs** — `stream-reader.ts` / `parallel-analysis.ts` (Web Workers, `log-worker.ts`): parser (`log-parser.ts`, aceita linha só com hora e deduz a data), agregação e assinaturas (`log-analysis.ts`, URLs viram `<url>`), retenção de amostras (`retention.ts`), problemas conhecidos (`known-issues.ts`: `pattern`, `exclude`, `levels`, `hint`, `reference`, `checks`), operações lentas (`slow-ops.ts`, JSChronos), citações da documentação (`log-citations*.ts`: linhas com prefixo de log e mensagens citadas soltas). UI em `components/log-results.tsx` e `components/log/*` (leitura rápida, acordeões, explorador, ambiente). Análise salva em IndexedDB por usuário (`persistence.ts`). Baixar do ambiente: `/api/logs/server`.
+- **Chat do log** — `components/log-chat-panel.tsx` + `/api/support/chat`: só o resumo e eventos relacionados vão ao LYNN; respostas citam `[L123]` e trazem blocos por problema (confiança, próximo passo).
+- **Configurações** — `config-parser.ts` (standalone.xml, domain.xml, host.xml, standalone.conf e .conf.bat; resolve `${env.X:padrão}`; senhas mascaradas), `config-validation.ts` (regras por arquivo e `validateConfigSet` entre arquivos; categorias, atual × recomendado, artigo), `config-diff.ts` (comparação por assunto e linha a linha) e `config-format.ts`. UI: `config-validator.tsx` e `config-compare.tsx`. Mapa das regras: `docs/cenarios-configuracao.md`.
+- **Diagnóstico** — `support-diagnosis.tsx`: placar (log, configuração, correlações), `correlation.ts` e o relatório técnico (`report.ts`, cartões no padrão do Resumo do monitoramento).
+- **DevTools** — solicitação e dataset do ambiente, só GET com a sessão do portal (`inspector/`). O antigo `/inspetor` redireciona.
+
+## Monitoramento (`/monitoramento`)
+
+- Coleta só leitura com a **sessão do portal** (`monitoring/fetch.ts`): statistics/report, monitors, licenças, healthCheck. `analysis.ts` gera o snapshot e os alertas (`alert-rules.ts`).
+- Abas (`tabs.ts`): Visão geral, Linha do tempo (gráficos com pico, comparação entre nós do cluster, reinícios, idade da leitura), Recursos, Banco e pools, Licenças, Artefatos, Resumo (técnico/cliente, `customer-report.ts`).
+- Agendamento: pg_cron chama `/api/cron/monitoring` a cada 15 min; cada ambiente tem intervalo 15/30/60 min (`schedule.ts`, padrão 15, no cadastro do ambiente). Avisos no sino e no Google Chat (`notify.ts`), resumo semanal (`weekly-report.ts`).
 
 ## Histórico (`/historico`)
 
-- Todas as execuções REST/SOAP do workspace (`history/queries.ts`, 25/página). Busca ao digitar + filtros: tipo, resultado (sucesso 2xx / erro), período (24h/7d/30d), ambiente, "somente as minhas". `applyHistoryFilters` é compartilhado entre listagem e exclusão em lote.
-- Detalhe mascarado; **Reabrir no API Tester** (`history/reopen.ts` — recusa SOAP/outro host/ambiente removido; mascarados voltam vazios/desligados); **Diagnosticar**; **Excluir** (os próprios, respeitando a RLS append-only; `actions.ts`).
+Execuções REST/SOAP do workspace (25/página), busca + filtros, detalhe mascarado, **Reabrir no API Tester** (`history/reopen.ts`), Diagnosticar, Excluir (só as próprias; RLS append-only).
 
-## Configurações (`/configuracoes`)
+## Conta e administração
 
-- Cadastro de ambientes e credenciais (owner/admin). Tipos de auth em `environments/constants.ts` (`none`, `basic`, `bearer`, `header`, `oauth1`). Credenciais cifradas via admin client; o navegador nunca as lê.
+- **Ambientes (`/ambientes`)** — cadastro, credenciais (owner/admin; cifradas via admin client), acesso ao portal, Ativo/Inativo, intervalo de coleta. Tipos de auth em `environments/constants.ts` (`none`, `basic`, `bearer`, `header`, `oauth1`).
+- **Membros (`/clientes`)** — workspaces e membros (`workspaces/`).
+- **Perfil (`/conta`)** — dados do usuário e avatar (`profile/`).
+- **Widget do Fluig** — tokens `hbw_` (`widget-api/`), rotas `/api/widget/v1/*`; pacote gerado por `npm run build:fluig-widget`.
+
+## Área interna (`/interno`, só equipe da plataforma)
+
+- **Avaliações (`/interno/avaliacoes`)** — fila de 👍/👎 e lacunas (`feedback/`): filtros por superfície, motivo, origem e status; revisão (Revisado, Virou caso de teste, Descartado) com anotação; exportação CSV dos casos de teste; métricas por superfície e motivo; versão da configuração de cada resposta (`config-version.ts`). `npm run avaliar` usa os casos de teste.
+- **Base de conhecimento (`/interno/base-conhecimento`)** — visualizador dos documentos e trechos ingeridos (`kb-viewer/`).
 
 ## Ajuda (`/ajuda`)
 
-- Guia em `help/content.ts` (18 seções, agrupadas). Também **ingerido na base do assistente** (`--source=help`): ao mudar o conteúdo, reingerir. Usa `‵` como placeholder de crase no `content.ts`.
+Guia em `help/content.ts`, agrupado (Começando, Módulos, Segurança e limites, Referência, Administração). Também **ingerido na base do assistente** (`--source=help`): ao mudar o conteúdo, reingerir. Usa `‵` como placeholder de crase no `content.ts`.

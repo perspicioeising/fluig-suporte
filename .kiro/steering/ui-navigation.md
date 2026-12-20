@@ -11,7 +11,7 @@ Tema escuro de ferramenta técnica (inspiração Postman/VS Code). Cores e varia
 
 O `<main>` da área logada é **`@container/main`**. As páginas respondem à **largura real disponível** (que muda ao recolher a sidebar), não à largura da tela. Então, em páginas de `(app)`:
 
-- Use as variantes **`@.../main:`** para grade/colunas/disposição: `@md/main:` (28rem), `@xl/main:` (36rem), `@2xl/main:` (42rem), `@5xl/main:` (64rem), `@6xl/main:` (72rem).
+- Use as variantes **`@.../main:`** para grade/colunas/disposição: `@md/main:` (28rem), `@xl/main:` (36rem), `@2xl/main:` (42rem), `@3xl/main:` (48rem), `@4xl/main:` (56rem), `@5xl/main:` (64rem), `@6xl/main:` (72rem).
 - **Não use** `sm:`/`md:`/`lg:` de tela para layout dessas páginas. (Breakpoints de tela seguem valendo na sidebar/cabeçalho e nas telas de `(auth)`, que ficam fora do `@container/main`.)
 
 ## Sidebar responsiva (`src/modules/navigation/`)
@@ -32,4 +32,6 @@ O `<main>` da área logada é **`@container/main`**. As páginas respondem à **
 - **Carregamento:** usar `LoadingState` (`src/components/ui/`) nos `fallback` de `<Suspense>`, não um `<p>` solto.
 - **Busca ao digitar:** componente cliente fora do `<Suspense>` dos resultados, `debounce` ~250ms, `router.replace(..., { scroll: false })`, estado na URL, reset de página. Padrão em catálogo, histórico e construtor.
 - **React Compiler:** o ESLint bloqueia padrões proibidos (ex.: acessar `ref.current` durante o render; passar handler que lê ref). Use handlers inline/efeitos. Isso quebra o build se violado.
-- Ícones: `lucide-react`. Markdown: `react-markdown` + `remark-gfm`.
+- Ícones: `lucide-react`. Markdown: `react-markdown` + `remark-gfm` (componente `Markdown` do assistente).
+- **Padrão visual das telas de análise e monitoramento:** cartões `Panel`/`CollapsiblePanel` (`src/components/ui/`) com ícone em `bg-accent/12`, blocos `Tile` (rótulo em caixa alta pequena + valor), KPIs com número grande e dica, achados com borda esquerda por gravidade (`border-l-danger`/`border-l-warning`), selo de situação (Crítico/Atenção/OK) e cartões de seção em duas colunas (`columns-2` + `break-inside-avoid`) como no Resumo do monitoramento. Severidade sempre com ícone e rótulo, não só cor.
+- **Prévia visual sem login:** empacotar o componente com esbuild num `.tl-entry.tsx` (stubs para `../actions`, `server-only`, `next/navigation`), usar o CSS de `.next/static/chunks/*.css` de um build recente, `<html data-theme="light">`, e tirar o print com Edge headless (`--screenshot`). Apagar os `.tl-*` antes do build.

@@ -26,10 +26,15 @@ Regra-mãe: **segredos nunca chegam ao navegador** e **o app não alcança rede 
 
 ## Rotas `/api` e CSRF
 
-As 4 rotas POST (`tester/execute`, `soap/execute`, `assistant/chat`, `diagnostics/analyze`):
+As rotas POST de sessão (`tester/execute`, `soap/execute`, `assistant/chat`, `diagnostics/analyze`, `support/chat`, `support/solutions`, `support/log-citations`):
 - Exigem **`Content-Type: application/json`** e sessão válida.
 - Recusam requisições **cross-site** via **`lib/security/same-origin.ts`** (`isCrossSiteRequest`: checa `sec-fetch-site` e `origin` vs host). Clientes fora do navegador não mandam esses headers, mas também não têm o cookie de sessão.
-- Limite de tamanho de corpo; `Cache-Control: no-store`.
+- Limite de tamanho de corpo; `Cache-Control: no-store`; limite de uso por usuário (`private.rate_limits`).
+
+Exceções com regra própria:
+- `/api/logs/server` (baixar o log do Fluig): sessão + administrador no portal, auditoria (`audit_events`) e limite de 6 a cada 10 minutos.
+- `/api/cron/monitoring`: sem sessão; exige `CRON_SECRET` (chamada pelo pg_cron).
+- `/api/widget/v1/*`: sem sessão (quem chama é o servidor do Fluig); exige token `hbw_` no `Authorization: Bearer`, guardado só como hash SHA-256 (`widget-api/token.ts`). O `proxy` deixa essas rotas passarem.
 
 ## Headers HTTP (`next.config.ts`)
 
@@ -39,4 +44,5 @@ CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Polic
 
 - Histórico REST: `maskHeaders` / `maskUrl` (`environments/runtime.ts`).
 - Histórico SOAP: `maskSensitiveXml` (mantém os placeholders `{{ENV_*}}`).
-- Antes da IA (diagnóstico): `diagnostics/redact.ts` oculta senhas, tokens, `Authorization`, cookies e JWT. Reabrir no Tester a partir do histórico deixa campos mascarados vazios/desligados (`history/reopen.ts`).
+- Antes da IA (diagnóstico, chat do log, avaliações): `diagnostics/redact.ts` e `feedback/anonymize.ts` ocultam senhas, tokens, `Authorization`, cookies, JWT e dados pessoais.
+- Log e configuração: lidos no navegador; `maskConfigSecrets` mascara `<password>` e propriedades/opções com senha antes de exibir ou guardar. Reabrir no Tester a partir do histórico deixa campos mascarados vazios/desligados (`history/reopen.ts`).

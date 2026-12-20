@@ -1,175 +1,129 @@
 # Hubble: manual de funcionalidades
 
-Ferramenta web para suporte e desenvolvimento no **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações REST e SOAP, analisa logs e configurações, monitora ambientes e usa IA com fonte citada.
+Ferramenta web para suporte e desenvolvimento no **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações REST e SOAP, analisa o server.log e os arquivos de configuração, monitora ambientes e usa IA (LYNN, da TOTVS) com fonte citada.
 
-Produção: `https://fluig-suporte.vercel.app`
+Produção: `https://fluig-suporte.vercel.app` · Guia detalhado de Análise de logs, Monitoramento e Avaliações: PDF `docs/hubble-guia-analise-monitoramento-avaliacoes.pdf`.
 
 ## Princípios
 
-1. **Só documentação oficial.** O catálogo e a base do assistente vêm de api.fluig.com, Javadoc do SDK, TDN e Central de Atendimento. O que a documentação não diz vira marcador (`SUA_SENHA`, `{param}`) ou "informação insuficiente".
-2. **O app não altera o Fluig sozinho.** Escrita (POST, PUT, PATCH, DELETE e SOAP que não seja consulta) exige liberação explícita no ambiente. O padrão é somente leitura.
+1. **Só documentação oficial.** Catálogo, base do assistente e regras de log e configuração vêm de api.fluig.com, Javadoc do SDK, TDN e Central de Atendimento TOTVS. O que a documentação não diz vira marcador (`SUA_SENHA`, `{param}`) ou "informação insuficiente". Orientação do time de suporte aparece identificada como tal.
+2. **O app não altera o Fluig sozinho.** Escrita (POST, PUT, PATCH, DELETE e SOAP que não seja consulta) exige liberação explícita no ambiente. O padrão é somente leitura; Monitoramento e DevTools só fazem GET.
 3. **Segredos não chegam ao navegador.** Credenciais dos ambientes são cifradas (AES-256-GCM) e usadas só no servidor.
-4. **Dados isolados por workspace** (Row Level Security no Supabase).
-5. **O log não sai do navegador.** O server.log é lido localmente; só um resumo, sem segredos, vai à IA quando você pede.
+4. **Log e configuração não saem do navegador.** São lidos localmente; só um resumo, sem segredos, vai à IA quando você pede.
+5. **Dados isolados por workspace** (Row Level Security no Supabase).
 
 ## Mapa das telas
 
 | Tela | Para que serve | Rota |
 |---|---|---|
-| Início | Avisos pendentes, semáforo dos ambientes, atalhos e execuções recentes | `/dashboard` |
+| Início | Avisos, saúde de todos os ambientes, atalhos e execuções recentes | `/dashboard` |
 | Catálogo | Pesquisar APIs, testar, gerar código e perguntar à IA no mesmo lugar | `/catalogo` |
-| Análises | server.log, configurações, diagnóstico e DevTools (solicitações e datasets) | `/analise` |
-| Monitoramento | Saúde, recursos, banco, serviços e licenças de um ambiente | `/monitoramento` |
+| Assistente IA | Perguntas sobre o Fluig com resposta citando a documentação | `/assistente` |
+| Análises | server.log, configurações, diagnóstico e DevTools | `/analise` |
+| Monitoramento | Saúde, linha do tempo, recursos, banco, licenças e artefatos de um ambiente | `/monitoramento` |
 | Histórico | Execuções REST e SOAP do workspace | `/historico` |
-| Ambientes (menu da conta) | Cadastro de ambientes e credenciais, com busca e filtros | `/ambientes` |
+| Ambientes · Membros · Perfil (menu da conta) | Cadastro e credenciais · workspaces e membros · dados do usuário | `/ambientes`, `/clientes`, `/conta` |
 | Ajuda (menu da conta) | Guia de uso | `/ajuda` |
-| Ferramentas avançadas | Construtor, API Tester, SOAP, Assistente e Diagnóstico completos. Ficam fora do menu e abrem pelo Ctrl+K | `/construtor`, `/tester`, `/soap`, `/assistente`, `/diagnostico` |
+| Ferramentas avançadas | Construtor, API Tester, SOAP e Diagnóstico completos (menu recolhível e Ctrl+K) | `/construtor`, `/tester`, `/soap`, `/diagnostico` |
+| Área interna (equipe) | Fila de avaliações e visualizador da base de conhecimento | `/interno/avaliacoes`, `/interno/base-conhecimento` |
 
-Navegação: menu lateral recolhido por padrão (só ícones, `Ctrl+B` expande), paleta de comandos `Ctrl+K`, tema claro e escuro.
+Navegação: menu lateral recolhido por padrão (`Ctrl+B` expande), paleta de comandos `Ctrl+K`, tema claro e escuro.
 
 ## 1. Catálogo de APIs
 
-- **Base:** 1.441 entradas oficiais: 273 REST novo, 572 REST antigo, 230 SOAP e 366 SDK, com 10.691 parâmetros.
-- **Busca** ao digitar, sem diferenciar maiúsculas, com vários termos (todos precisam aparecer). Filtros: tipo, método HTTP, assunto e grupo.
-- **Detalhe em duas colunas:**
-  - Esquerda: aba Documentação, aba Testar (REST) e aba Código.
-  - Direita (recolhível): aba Assistente (IA com sugestões da própria API) e aba Diagnóstico.
-- Um erro na aba Testar abre o Diagnóstico com o resumo preenchido.
-- "Assunto" é uma classificação do próprio app e não da documentação oficial.
-- **Textos em português:** a documentação oficial do REST e do SDK é publicada quase toda em inglês. Resumos, descrições e descrições de parâmetros recebem tradução automática (marcada como "tradução automática", com opção de ver o original). A busca procura nos dois idiomas. Para gerar ou atualizar: `npm run ingest -- --source=translate` (requer a migration 20261202000011 e créditos na conta Anthropic; só traduz o que é novo ou mudou).
+- **Base:** 1.441 entradas oficiais (273 REST novo, 572 REST antigo, 230 SOAP, 366 SDK) e 10.691 parâmetros.
+- Busca ao digitar, vários termos, nos textos originais e traduzidos. Filtros: tipo, método, assunto e grupo; registros por página salvos.
+- Detalhe em duas colunas: **Código** e **Testar** (REST) à esquerda, **Assistente** e **Diagnosticar** à direita (recolhível). Um erro no Testar abre o Diagnóstico preenchido.
+- Textos em inglês recebem tradução automática, marcada e com opção de ver o original.
 
 ## 2. Testar e gerar código
 
-**Teste embutido (REST)**
-- Query, headers e corpo sempre visíveis; campos documentados vêm preenchidos (obrigatórios primeiro, com `*`).
-- `{param}` não resolvido bloqueia o envio; obrigatório vazio avisa.
-- Corpos aceitos: JSON, XML, texto, formulário e **multipart com arquivo** (até 3 MB; o arquivo não vai para o histórico).
-- Autenticação do ambiente aplicada no servidor: Basic, Bearer, header customizado ou OAuth 1.0a.
-- O histórico guarda a requisição mascarada (Authorization, cookies e tokens viram `***`).
+- **Teste embutido e API Tester (`/tester`):** query, headers e corpo (JSON, XML, texto, formulário, multipart com arquivo até 3 MB). Autenticação aplicada no servidor (Basic, Bearer, header, OAuth 1.0a). `{param}` não resolvido bloqueia o envio. Histórico mascarado.
+- **Construtor (`/construtor`):** exemplos em cURL, JavaScript, Java, JSON e XML/SOAP só com o que a documentação informa; link para abrir no API Tester.
+- **SOAP (`/soap`):** WSDL por arquivo ou do ambiente, envelope com valores de exemplo, credenciais trocadas no servidor, guarda de escrita por nome da operação, leitura do Fault.
 
-**API Tester completo (`/tester`)**
-- Coleções salvas e histórico na lateral, detalhe da resposta e atalho para Diagnóstico em erro.
-- Pré-preenchível por link (ambiente, método, caminho, query, headers, corpo).
+## 3. Assistente IA (`/assistente`)
 
-**Construtor (`/construtor`)**
-- Gera exemplos em cURL, JavaScript, Java, JSON e XML/SOAP usando só o que a documentação informa.
-- OAuth 1.0a embutido em JS e Java; no cURL, a assinatura fica como marcador.
-- Link direto para abrir o exemplo no API Tester.
+- Busca híbrida na documentação oficial (palavras-chave no Supabase + base semântica no LYNN) e resposta com fontes `[n]`. Sem fonte relevante, não chama o modelo.
+- **Histórico completo:** carrega 100 conversas por vez e o restante ao rolar, com busca pelo título no servidor e grupos por Hoje, Ontem, Últimos 7 dias e por mês. Link de conversa antiga (`?c=`) abre direto.
+- **Copiar** tira as marcas `[1]`, `[1, 3]`, mantendo código e links, para colar no ticket.
+- 👍/👎 em cada resposta (veja a seção 9).
 
-## 3. Webservices SOAP (`/soap`)
+## 4. Diagnóstico de erros (`/diagnostico`)
 
-- Importa WSDL por arquivo ou direto do ambiente (`/webdesk/<Servico>?wsdl`), com schemas importados. Suporta rpc e document/wrapped, SOAP 1.1 e 1.2.
-- Gera o envelope com valores de exemplo, comentários de opcional, repetição e valores permitidos.
-- Usuário e senha entram como `{{ENV_USERNAME}}` e `{{ENV_PASSWORD}}`; o servidor troca pelas credenciais do ambiente (exige Basic).
-- **Guarda de escrita:** só operações com nome de consulta (`get`, `find`, `list`, `is`, `has`, `count`, `search` e semelhantes) rodam em ambiente somente leitura. O resto exige escrita liberada.
-- Interpreta o Fault e mostra a mensagem. Gera exemplos em cURL, JavaScript e Java.
-- Testado no 200qa: criar pasta, anexar arquivo (conteúdo em base64), consultar usuário, pasta e filhos.
+Cole um erro (HTTP, timeout, SOAP Fault, JSON/XML inválido, SDK) ou anexe uma execução do histórico. Segredos são ocultados antes da IA e antes de gravar. Resultado: resumo, evidências, causas prováveis com confiança, validações e próximos passos.
 
-## 4. Assistente IA (`/assistente`)
+## 5. Análises (`/analise`)
 
-- Responde com base na documentação oficial (busca por texto, nomes de métodos citados e glossário português-inglês).
-- Cada resposta cita as fontes `[n]` com link. Sem fonte relevante, não chama o modelo.
-- O conteúdo recuperado é tratado como dado, não como instrução (proteção contra injeção).
-- Limites: 8 por minuto e 300 por dia por usuário.
+Quatro abas: **Logs**, **Configurações**, **Diagnóstico** e **DevTools**. O detalhe passo a passo, com exemplos, está no PDF.
 
-## 5. Diagnóstico de erros (`/diagnostico`)
+**Logs (server.log)**
+- Arraste o arquivo ou use **Baixar do ambiente** (log completo do Controle de log do Fluig, em zip). Leitura em paralelo no navegador; arquivos de vários GB (testado com 13,5 GB).
+- **KPIs** clicáveis (erros, avisos, reinícios, problemas conhecidos) com mini gráfico.
+- **Visão geral:** leitura rápida no topo ("Há problemas graves neste log" + **Por onde começar**, com atalhos) e acordeões com gravidade visível fechados: Disponibilidade e reinícios (crash loop), Problemas conhecidos (causa, passos e artigo oficial, "Este artigo resolveu?"), Mensagens citadas na documentação, Erros sem regra conhecida e Operações lentas (JSChronos, com o artigo de datasets avançados quando envolve dataset).
+- **Explorador:** histograma com reinícios, agrupamento por padrão (URLs e números normalizados), filtros, detalhe fixo ao rolar, mensagem longa recolhida, Ver contexto, Copiar para ticket, atalhos de teclado.
+- **Ambiente:** versão do Fluig em destaque e blocos (plataforma, Java, sistema, servidor), com **Copiar ambiente**.
+- **Perguntar à IA:** chat sobre o log com evidências `[L123]` clicáveis e blocos por problema (confiança, próximo passo).
+- A análise fica salva neste navegador (IndexedDB), por usuário, até **Limpar análise**.
 
-- Cole um erro (HTTP, timeout, SOAP Fault, JSON ou XML inválido, falha de SDK) ou anexe uma execução do histórico.
-- Segredos são ocultados **antes** de ir ao modelo e antes de gravar.
-- Resultado: resumo, evidências, causas prováveis com nível de confiança (hipóteses marcadas), validações e próximos passos.
+**Configurações**
+- Valida `standalone.xml` (2.0+), `domain.xml` e `host.xml` (até 1.8.2), `standalone.conf` e `standalone.conf.bat`, no navegador, com senhas mascaradas e valores `${env.X:padrão}` resolvidos.
+- Placar por gravidade, abas por arquivo (com identificação e remoção), resumo (memória, upload, HTTPS, tempo de transação, filas EJB, rotação do log, wsdl-host, JAVA_HOME) e achados por assunto com valor **atual × recomendado** e artigo. São 41 cenários mapeados (`docs/cenarios-configuracao.md`), entre eles o HTTPS só com TLS 1.3, pools abaixo de 300, filas EJB, memória acima de 12g, server.log sem limite de tamanho e o JAVA_HOME de Linux num `.bat`. Regras entre arquivos: domain sem host, standalone sem conf, mistura de versões, host.xml × conf com memória divergente.
+- **Comparar dois arquivos:** por assunto (diferenças reais separadas das esperadas, como IP, servidor e banco) ou linha a linha (trechos recolhíveis com o elemento de cada lado e opção de ocultar mudanças só de IP/números).
 
-## 6. Análises (`/analise`)
+**Diagnóstico**
+- Placar (log, configuração, correlações), correlações automáticas e o **Relatório técnico** em cartões com selo de situação, no padrão do Resumo do monitoramento; **Copiar** leva o Markdown.
 
-**Aba Logs (server.log)**
-- Leitura em streaming no navegador, sem carregar o arquivo inteiro na memória, desenhado para arquivos de vários GB (o limite citado no projeto é 5 GB; o teste desta rodada usou um arquivo de 40 mil eventos).
-- Cabeçalho do arquivo, **4 KPIs clicáveis**: erros, avisos, reinícios e problemas detectados.
-- **Visão geral:** disponibilidade e reinícios (causa provável: OutOfMemory, FATAL, parada limpa, queda abrupta, possível crash loop), problemas conhecidos com passos de investigação e link para o artigo oficial, operações lentas.
-- **Explorador de eventos:**
-  - Histograma por nível com marcas de reinício; arraste para filtrar o período.
-  - Agrupamento por padrão com barra de proporção; filtros por nível, categoria e texto.
-  - Painel de detalhe: stack trace, **Ver contexto** (linhas antes e depois, lidas do arquivo), **Copiar para ticket**.
-  - Atalhos: `/` busca, `j` e `k` navegam, `e` só erros, `g` agrupa, `Esc` fecha.
-- **Contagens:** do arquivo inteiro. Os detalhes guardam as primeiras 15 e as últimas 5 ocorrências de cada padrão (avisos: 6 e 5), então todo padrão aparece. Com período selecionado a contagem é exata; com busca por texto aparece como aproximada (≈).
-- **Operações lentas (JSChronos):** a partir de 30 s, com máximo, total acumulado, período e quantidade. Entende segundos, minutos e horas.
-- **Perguntar à IA:** gaveta lateral sobre o log. Envia só o resumo da análise e os eventos relacionados à pergunta. Respostas com causa provável, confiança, evidências clicáveis `[L123]` (abrem a linha no explorador) e próximo passo. Sem armazenar a conversa.
-- Regras de suporte embutidas: constraint duplicada em `FLUIG_RUNTIMEDATA` e `HISTOR_ACES` é tratada como benigna; Solr/Indexer fora do ar suprime falsos positivos de banco e timeout.
+**DevTools** (`?aba=devtools`): solicitação (resumo, dicas, campos, tarefas, histórico, anexos) e dataset (campos, filtros, ordenação, CSV, código DatasetFactory), só leitura com a sessão do portal.
 
-**Aba Configurações**
-- Valida `standalone.xml`, `domain.xml`, `host.xml` e `standalone.conf` no navegador, com senhas mascaradas: JVM (`-Xms`, `-Xmx`, Metaspace), datasources e achados (memória acima da RAM, pool invertido, logger suprimido), com página oficial correspondente.
+## 6. Monitoramento (`/monitoramento`)
 
-**Aba Diagnóstico**
-- Correlações entre log e configuração (por exemplo, falha de banco no log contra o datasource da configuração).
-- **Relatório técnico** em visão formatada ou Markdown, para copiar ou baixar (`.md`).
+Requer ambiente com **acesso ao portal** (usuário administrador). Só GET: statistics/report, monitors, licenças e healthCheck.
 
-A análise fica no armazenamento da sessão do navegador e some ao fechar a aba.
+- **Visão geral:** situação, KPIs com variação, Precisa de atenção, Serviços de apoio, projeção de disco.
+- **Linha do tempo:** gráficos por indicador (heap Old Gen, memória da JVM com 90% do -Xmx, servidor, disco, Metaspace, usuários, threads, latência, logs, alertas) de 6 h a 30 dias, com pico, reinícios marcados, idade da leitura e **comparação entre os nós do cluster**. CSV e JSON.
+- **Recursos, Banco e pools, Licenças, Artefatos** e **Resumo** (técnico ou para o cliente).
+- **Coleta agendada** pelo Supabase a cada 15 min; intervalo por ambiente (15, 30 ou 60 min, padrão 15) no cadastro do ambiente. Histórico de 30 dias.
+- **Avisos** no sino e no Google Chat (disco, previsão de disco cheio, Solr/licenças, pico de memória, alertas altos), sem repetir por 24 h; **resumo semanal** às segundas 08:00.
+- Saúde de todos os ambientes no **Início**. Configuração: `docs/configuracao-monitoramento.md`.
 
-## 7. Monitoramento (`/monitoramento`)
+## 7. Histórico (`/historico`)
 
-Requer ambiente com autenticação **Basic** (usuário administrador). O endpoint aceita só a sessão do portal.
+Execuções REST e SOAP do workspace, com busca e filtros, detalhe mascarado, reabrir no API Tester, diagnosticar e excluir (só as próprias).
 
-Fontes consultadas, todas por GET:
-- `/monitoring/api/v1/statistics/report` (equivalente a `/environment/api/v2/statistics`)
-- `/environment/api/v2/monitors`
-- `/license/api/v1/licenses`
-- `/healthCheck` (público)
+## 8. Ambientes, membros e widget
 
-Abas:
-- **Visão geral:** situação (saudável, atenção, crítico), KPIs com mini gráfico e variação, alertas por severidade e **Serviços de apoio** (Solr, servidor de licenças, e-mail, tempo real, OpenOffice, Analytics, Viewer, MS Office).
-- **Recursos:** heap, memória do sistema, disco, diretório de logs; versão, uptime, threads, núcleos.
-- **Banco e pools:** versão e driver; pools de conexão com alerta de estatística desligada.
-- **Licenças:** usuários ativos, total e restantes por tenant.
-- **Artefatos:** aplicativos, core e sistema instalados com md5.
-- **Resumo:** texto formatado para colar no atendimento, com alternância para Markdown.
+- **Ambientes (`/ambientes`):** nome, URL, autenticação da API, acesso ao portal, escrita liberada ou não, Ativo/Inativo e intervalo de coleta. Só owner e admin; o navegador nunca lê as credenciais.
+- **Membros (`/clientes`):** workspaces e papéis (owner, admin, member, viewer).
+- **Widget do Fluig:** o pacote `hubble_painel` (`npm run build:fluig-widget`) leva o painel para dentro do portal; o widget chama `/api/widget/v1/*` com token `hbw_`.
 
-Ambiente e aba ficam na URL (link compartilhável). Atualização manual ou automática. A sessão do portal é reaproveitada por 10 minutos.
+## 9. Avaliações e qualidade das respostas
 
-Automação e avisos:
-- **Semáforo de todos os ambientes** no topo, pela última coleta guardada.
-- **Tendência** (30 dias) e **previsão de disco cheio**.
-- **Coleta de hora em hora** pelo Supabase (pg_cron).
-- **Avisos** no sino do cabeçalho e, se configurado, no **Google Chat**: disco a partir de 80%, previsão de disco cheio em até 15 dias, Solr ou licenças em falha e alertas altos. Sem repetição por 24 h.
-- **Resumo para o cliente** em linguagem simples e **exportação JSON**.
-
-Configuração: `docs/configuracao-monitoramento.md`.
-
-## 7.1 DevTools, aba de Análises (`/analise?aba=devtools`)
-
-- Somente leitura, com a sessão do portal (exige ambiente Basic; com OAuth as APIs de processo e dataset negam acesso).
-- **Solicitação:** resumo (processo, situação, atividade atual, responsável, prazo), dicas (ex.: parada em subprocesso), campos do formulário agrupados com busca e filtro "Só preenchidos", tarefas, histórico e anexos.
-- **Dataset:** busca por nome, escolha de campos pela estrutura, filtros (MUST, MUST_NOT, SHOULD), ordenação e limite. Exporta CSV e gera o código DatasetFactory equivalente.
-- Aba, ambiente, visão e número ficam na URL. O antigo `/inspetor` redireciona para cá.
-
-## 8. Histórico (`/historico`)
-
-- Todas as execuções REST e SOAP do workspace, 25 por página, com busca e filtros (tipo, resultado, período, ambiente, só as minhas).
-- Detalhe mascarado. Ações: reabrir no API Tester, diagnosticar, excluir (só as próprias).
-
-## 9. Ambientes (`/ambientes`)
-
-- Cadastro de ambientes (nome, URL base, tipo de autenticação, escrita liberada ou não) e credenciais. Apenas owner e admin.
-- Tipos: nenhuma, Basic, Bearer, header customizado, OAuth 1.0a.
-- O navegador nunca lê as credenciais.
+- **👍/👎** no Assistente, no chat do log, no Catálogo e no artigo indicado para um problema do log ("Este artigo resolveu?"). No 👎, motivo opcional (incorreta, incompleta, fonte errada, desatualizada, não respondeu, outro) e comentário.
+- **Lacunas automáticas:** quando o assistente responde que a documentação não traz a informação, a resposta entra sozinha na fila ("Detectada automaticamente").
+- **Fila de revisão (`/interno/avaliacoes`, equipe):** filtros, métricas por superfície e motivo, versão da configuração de cada resposta, revisão (Revisado, **Virou caso de teste**, Descartado) com anotação e exportação CSV.
+- **Avaliação automática (`npm run avaliar`):** refaz as perguntas dos casos de teste no app publicado, confere se a fonte esperada foi citada e, opcionalmente, pede a um juiz (LYNN) que compare com a resposta esperada; aponta regressões em relação à rodada anterior.
 
 ## 10. Ajuda e Ctrl+K
 
-- **Ajuda:** guia com 21 seções, também ingerido na base do assistente.
-- **Ctrl+K:** vai a qualquer tela, alterna tema e menu, e busca erros do log já analisado (abre o explorador filtrado).
+- **Ajuda:** guia por seções, também ingerido na base do assistente.
+- **Ctrl+K:** vai a qualquer tela, alterna tema e menu e busca erros do log já analisado.
 
 ## Segurança
 
 | Camada | Proteção |
 |---|---|
 | Rede | Bloqueio de faixas internas (IPv4 e IPv6), validação no DNS, sem redirecionamentos, só http e https |
-| URL | Sempre montada a partir da base do ambiente; caminho que sai da base é recusado |
-| Credenciais | AES-256-GCM, só no servidor; leitura apenas pelo admin client |
-| Rotas `/api` | Exigem JSON e sessão; recusam requisição cross-site |
+| URL | Sempre montada a partir da base do ambiente |
+| Credenciais | AES-256-GCM, só no servidor |
+| Rotas `/api` | JSON, sessão, mesma origem, limite de uso; cron por segredo; widget por token |
 | Cabeçalhos | CSP, X-Frame-Options, HSTS, nosniff |
-| Dados enviados à IA | Segredos ocultados no servidor; log bruto nunca enviado |
-| Banco | Row Level Security por workspace; papéis owner, admin, member, viewer |
+| IA | Segredos e dados pessoais ocultados no servidor; log bruto nunca enviado |
+| Banco | Row Level Security por workspace |
 
 ## Limites conhecidos
 
-- Monitoramento só com ambiente Basic.
-- IA depende de créditos na conta Anthropic do servidor.
-- Análise de log restaurada após recarregar a página não permite "Ver contexto" (o arquivo precisa ser selecionado de novo) e tem stack traces truncados.
-- A interface não altera o Fluig sem a liberação de escrita no ambiente.
+- Monitoramento e DevTools exigem acesso ao portal com usuário administrador.
+- As respostas de IA dependem do agente do LYNN configurado no servidor.
+- "Ver contexto" de uma análise restaurada pede o arquivo de novo (só é anexado, sem reanalisar).
+- Regras de log e configuração cobrem o que a documentação descreve; erros de customização do cliente costumam aparecer em "Erros sem regra conhecida".

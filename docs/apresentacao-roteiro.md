@@ -59,9 +59,9 @@ Mostrar o mapa: Catálogo, Análise, Monitoramento, Histórico, Configurações,
 - Credenciais cifradas, nunca no navegador; sem acesso a rede interna; dados isolados por workspace.
 
 **12. Próximos passos**
-- Histórico de métricas e alertas (disco, memória) para antecipar problemas.
-- Relatório humanizado para clientes sem equipe técnica.
-- Versão leve como widget no portal Fluig.
+- Regras para os erros de customização mais frequentes.
+- Comparar dois logs (antes e depois de uma correção).
+- Medir o impacto (tempo de análise, chamados resolvidos).
 - Detalhes em `docs/roadmap.md`.
 
 ## Roteiro de demonstração (8 minutos)
@@ -70,7 +70,7 @@ Mostrar o mapa: Catálogo, Análise, Monitoramento, Histórico, Configurações,
 2. **Log (4 min).** Subir o `server.log` de demonstração. Clicar no KPI Erros. Selecionar um período no histograma. Abrir um padrão, clicar em Ver contexto e em Copiar para ticket. Ir para Visão geral e mostrar a operação lenta. Clicar em Perguntar à IA e abrir uma evidência `[L...]`.
 3. **Catálogo (2 min).** Buscar `createFolder`. Abrir a aba Testar, executar no 200qa e mostrar o histórico.
 
-Antes de demonstrar a IA, confirmar que a conta Anthropic tem créditos.
+Antes de demonstrar a IA, confirmar que o agente do LYNN responde (abrir o Assistente e fazer uma pergunta).
 
 ## Perguntas que costumam surgir
 
@@ -78,6 +78,6 @@ Antes de demonstrar a IA, confirmar que a conta Anthropic tem créditos.
 |---|---|
 | O log do cliente vai para algum servidor? | Não. A leitura é no navegador. Só um resumo, sem segredos, vai à IA quando você pede. |
 | O app pode alterar o ambiente do cliente? | Só se a escrita estiver liberada no ambiente. O padrão é somente leitura. |
-| Funciona com qualquer ambiente? | O Monitoramento exige usuário administrador com autenticação Basic. Catálogo, testes e logs funcionam com todos os tipos. |
+| Funciona com qualquer ambiente? | O Monitoramento e o DevTools exigem acesso ao portal com usuário administrador (cadastrado no ambiente, mesmo que a API use OAuth). Catálogo, testes, logs e configurações funcionam com todos os tipos. |
 | A IA inventa? | Ela só usa o contexto do log e a documentação oficial, cita a fonte e marca hipóteses. Pode errar; a evidência clicável existe para conferir. |
-| Dá para virar módulo do Fluig? | É um dos próximos passos discutidos (widget leve no portal). |
+| Dá para virar módulo do Fluig? | Já existe o widget hubble_painel para o portal Fluig (npm run build:fluig-widget), que usa a API do Hubble com token. |

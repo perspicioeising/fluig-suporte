@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hubble
 
-## Getting Started
+Ferramenta web do suporte e do desenvolvimento **TOTVS Fluig**: catálogo da documentação oficial, testes REST e SOAP, análise de server.log e de arquivos de configuração, monitoramento de ambientes e assistente de IA (LYNN) com fonte citada.
 
-First, run the development server:
+Produção: https://fluig-suporte.vercel.app
+
+## Documentação
+
+| Para quem | Onde |
+|---|---|
+| Quem usa o app | Ajuda dentro do app (`/ajuda`) e `docs/funcionalidades.md` |
+| Guia detalhado: Análise de logs, Monitoramento e Avaliações | `docs/hubble-guia-analise-monitoramento-avaliacoes.pdf` |
+| Quem configura o monitoramento automático | `docs/configuracao-monitoramento.md` |
+| Regras da análise de configuração | `docs/cenarios-configuracao.md` |
+| Mensagens de log citadas na base de conhecimento | `docs/mensagens-de-log-na-base.md` |
+| Quem desenvolve | `AGENTS.md` e `.kiro/steering/` (visão geral, banco, segurança, UI, telas) |
+| Planejamento | `docs/roadmap.md` e `docs/auditoria/` |
+
+## Rodar localmente
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env   # preencha as variáveis (veja os comentários)
+npm install
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Em rede corporativa com inspeção TLS, o Node precisa de `--use-system-ca` (os scripts `ingest` e `avaliar` já usam).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Verificação
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx next typegen   # após criar ou renomear rotas
+npx tsc --noEmit
+npx eslint src
+npm test
+npm run build
+```
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Comando | O que faz |
+|---|---|
+| `npm run ingest -- --source=<fonte>` | Importa a documentação (rest-new, rest-old, sdk, tdn, central, fluig-skills, help, translate, lynn-kb, topics, all). Roda na máquina do admin, com service role |
+| `npm run avaliar` | Refaz as perguntas dos casos de teste no app publicado e mede o acerto de fonte |
+| `npm run build:fluig-widget` | Gera o widget `hubble_painel` (WAR) e o dataset `dsHubble.js` para o portal Fluig |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Migrations ficam em `supabase/migrations/` e são aplicadas manualmente no SQL Editor do Supabase, na ordem.
