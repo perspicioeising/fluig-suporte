@@ -79,11 +79,15 @@ export async function portalLogin(
   let res: SafeResponse;
   let preCookie = "";
   try {
-    if (tenant) {
-      const page = buildTargetUrl(env, `/portal/p/${tenant}/home`);
-      if (!page.ok) return page;
+    // Como o navegador: abre antes a página de login (da empresa, se houver) para receber a sessão
+    // e envia o formulário com ela. Alguns servidores recusam o login sem a sessão iniciada.
+    const page = buildTargetUrl(env, tenant ? `/portal/p/${tenant}/home` : "/portal/home");
+    if (!page.ok) return page;
+    try {
       const first = await safeRequest({ url: page.url, method: "GET", headers: { Accept: "text/html", "User-Agent": "FluigRadar/1.0" }, timeoutMs: TIMEOUT_MS });
       preCookie = cookieHeaderFrom(first.headers["set-cookie"]);
+    } catch {
+      // Sem a página, tenta o login direto (como antes).
     }
     res = await safeRequest({
       url: target.url,
@@ -118,7 +122,10 @@ export async function portalLogin(
     return {
       ok: false,
       status: 401,
-      error: `O portal recusou o login com o usuário e a senha cadastrados no ambiente (HTTP ${res.status}${where}). Confira as credenciais em Ambientes.`,
+      error:
+        `O portal recusou o login com o usuário e a senha cadastrados no ambiente (HTTP ${res.status}${where}). ` +
+        "Causas comuns: senha errada ou vencida, usuário bloqueado ou inativo, troca de senha obrigatória no primeiro acesso, ou usuário que só entra por login integrado (Identity/SSO). " +
+        "Teste entrar no portal pelo navegador com o mesmo usuário; uma chamada SOAP pode responder 200 mesmo com a senha errada. Confira as credenciais em Ambientes.",
     };
   }
   return { ok: true, cookie };
