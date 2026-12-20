@@ -663,10 +663,10 @@ O login usa **Supabase Auth**. Os dados são isolados por **workspace** com **Ro
 
 ### Workspaces: times, clientes e analistas TOTVS
 
-Cada **time TOTVS** (Suporte padrão, Prime, Cloud, Consultoria...) e cada **cliente** (empresa) é um workspace, e os ambientes dele (por exemplo HML e PRD) ficam lá. Cada pessoa só enxerga os workspaces de que participa. Em **Workspaces** (menu do avatar), owner e admin convidam pessoas e definem o papel de duas formas:
+Cada **time TOTVS** (Suporte padrão, Prime, Cloud, Consultoria...) e cada **cliente** (empresa) é um workspace, e os ambientes dele (por exemplo HML e PRD) ficam lá. Cada pessoa só enxerga os workspaces de que participa. Em **Workspaces** (menu do avatar), owner e admin usam **Convidar pessoas**: escolhem o papel e a forma de convidar (as duas ficam no mesmo painel):
 
 - **Por e-mail:** quem ainda não tem conta recebe um convite, define a senha no primeiro acesso e entra direto no workspace. Enquanto a pessoa não entra, a lista mostra **convite pendente** e o botão **Reenviar convite** (até 3 vezes por hora para a mesma pessoa).
-- **Por link:** em **Links de convite**, gere um link com o papel, a validade (1, 7 ou 30 dias), um limite de usos opcional e, se quiser, um domínio de e-mail aceito (por exemplo ‵totvs.com.br‵, que vale também para subdomínios como ‵ext.totvs.com.br‵). O link aparece **uma vez só**, na criação; copie e envie. Quem abre o link entra na conta (ou cria uma) e clica em **Entrar no workspace**. Um link pode ser cancelado a qualquer momento.
+- **Por link:** no mesmo painel **Convidar pessoas**, escolha **Por link** e gere um link com o papel, a validade (1, 7 ou 30 dias), um limite de usos opcional e, se quiser, um domínio de e-mail aceito (por exemplo ‵totvs.com.br‵, que vale também para subdomínios como ‵ext.totvs.com.br‵). O link aparece **uma vez só**, na criação; copie e envie. Quem abre o link entra na conta (ou cria uma) e clica em **Entrar no workspace**. Um link pode ser cancelado a qualquer momento.
 
 Quem participa de mais de um workspace escolhe o **workspace ativo** no menu do avatar; escolher um ambiente no cabeçalho também ativa o workspace dele. Coleções, conversas e avisos seguem o workspace ativo.
 

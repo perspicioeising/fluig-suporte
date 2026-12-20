@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   ArrowRightLeft,
   Building2,
+  Link2,
   Check,
   LoaderCircle,
   LogIn,
+  Mail,
   MailPlus,
   Pencil,
   Plus,
@@ -29,7 +31,7 @@ import type { MemberRow, WorkspaceSummary } from "../queries";
 import type { InviteListItem } from "../invites";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
-import { InviteLinks } from "./invite-links";
+import { InviteLinkForm, InviteLinkList } from "./invite-links";
 import { StaffBulkTransfer, StaffDeleteWorkspace, StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
 import { MoveEnvironmentForm } from "./staff-directory";
 import type { StaffEnvironment } from "../staff-queries";
@@ -111,33 +113,62 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Convite por e-mail com a escolha do papel em cartões (cada um diz o que o papel pode fazer). */
-function InvitePanel({ workspaceId, canGrantOwner, onClose }: { workspaceId: string; canGrantOwner: boolean; onClose: () => void }) {
+/**
+ * Convidar pessoas: um painel só. Escolhe o papel e a forma: por e-mail (o Supabase manda o
+ * convite) ou por link (quem abrir entra; dá para limitar domínio, validade e usos). Os links já
+ * criados ficam na aba do link, com a opção de cancelar.
+ */
+function InvitePanel({
+  workspaceId,
+  canGrantOwner,
+  invites,
+  defaultDomain,
+  onClose,
+}: {
+  workspaceId: string;
+  canGrantOwner: boolean;
+  invites: InviteListItem[] | null;
+  defaultDomain: string;
+  onClose: () => void;
+}) {
   const [state, action, pending] = useActionState(addMember, undefined);
   const ref = useRef<HTMLFormElement>(null);
   const [role, setRole] = useState<MemberRole>("member");
+  const [via, setVia] = useState<"email" | "link">("email");
   useEffect(() => {
     if (state?.ok) ref.current?.reset();
   }, [state]);
-  const roles = ROLE_ORDER.filter((r) => r !== "owner" || canGrantOwner);
+  // Link não concede owner: owner só por e-mail (e por quem pode conceder).
+  const roles = ROLE_ORDER.filter((r) => r !== "owner" || (canGrantOwner && via === "email"));
+  const linkRole = role === "owner" ? "admin" : role;
+  const activeLinks = (invites ?? []).filter((i) => i.state === "ativo").length;
+  const tab = (value: "email" | "link", label: string, Icon: LucideIcon) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={via === value}
+      onClick={() => setVia(value)}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+        via === value ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {label}
+    </button>
+  );
   return (
-    <form ref={ref} action={action} className="space-y-4 rounded-xl bg-surface-2/50 p-4 ring-1 ring-border/60">
-      <input type="hidden" name="workspaceId" value={workspaceId} />
+    <div className="space-y-4 rounded-xl bg-surface-2/50 p-4 ring-1 ring-border/60">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold">Convidar pessoa</p>
-          <p className="text-xs text-muted">Quem ainda não tem conta recebe um convite por e-mail e define a senha no primeiro acesso.</p>
+          <p className="text-sm font-semibold">Convidar pessoas</p>
+          <p className="text-xs text-muted">Escolha o papel e como convidar. Quem ainda não tem conta cria a senha no primeiro acesso.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar convite" className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-foreground">
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <div className="space-y-1.5">
-        <label htmlFor="invite-email" className="text-xs font-medium">
-          E-mail
-        </label>
-        <input id="invite-email" name="email" type="email" required autoFocus placeholder="nome@empresa.com.br" className={cn(field, "w-full")} />
-      </div>
+
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-medium">Papel</legend>
         <div className="grid gap-2 @2xl/main:grid-cols-2">
@@ -146,10 +177,17 @@ function InvitePanel({ workspaceId, canGrantOwner, onClose }: { workspaceId: str
               key={r}
               className={cn(
                 "flex cursor-pointer items-start gap-2.5 rounded-lg bg-surface p-2.5 ring-1 transition-colors",
-                role === r ? "ring-2 ring-accent" : "ring-border hover:ring-muted/40",
+                (via === "link" ? linkRole : role) === r ? "ring-2 ring-accent" : "ring-border hover:ring-muted/40",
               )}
             >
-              <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} className="mt-0.5 accent-[var(--color-accent)]" />
+              <input
+                type="radio"
+                name="invite-role"
+                value={r}
+                checked={(via === "link" ? linkRole : role) === r}
+                onChange={() => setRole(r)}
+                className="mt-0.5 accent-[var(--color-accent)]"
+              />
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{ROLE_LABEL[r]}</span>
                 <span className="block text-xs text-muted">{ROLE_HINT[r]}</span>
@@ -158,14 +196,46 @@ function InvitePanel({ workspaceId, canGrantOwner, onClose }: { workspaceId: str
           ))}
         </div>
       </fieldset>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className={primary}>
-          {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
-          {pending ? "Enviando..." : "Enviar convite"}
-        </button>
-        <Message state={state} />
+
+      <div className="space-y-3">
+        <div role="tablist" aria-label="Como convidar" className="inline-flex gap-1 rounded-lg bg-surface-2 p-1">
+          {tab("email", "Por e-mail", Mail)}
+          {tab("link", activeLinks > 0 ? `Por link (${activeLinks} ativo${activeLinks > 1 ? "s" : ""})` : "Por link", Link2)}
+        </div>
+
+        {via === "email" ? (
+          <form ref={ref} action={action} className="space-y-3">
+            <input type="hidden" name="workspaceId" value={workspaceId} />
+            <input type="hidden" name="role" value={role} />
+            <div className="space-y-1.5">
+              <label htmlFor="invite-email" className="text-xs font-medium">
+                E-mail
+              </label>
+              <input id="invite-email" name="email" type="email" required autoFocus placeholder="nome@empresa.com.br" className={cn(field, "w-full")} />
+              <p className="text-[11px] text-muted">A pessoa recebe o convite do Hubble por e-mail. Se já tem conta, entra no workspace na hora.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={pending} className={primary}>
+                {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
+                {pending ? "Enviando..." : "Enviar convite"}
+              </button>
+              <Message state={state} />
+            </div>
+          </form>
+        ) : invites === null ? (
+          <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted">Links de convite ficam disponíveis depois de aplicar a migration 0025 no Supabase.</p>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted">
+              Um link serve para várias pessoas: copie e mande no chat ou e-mail do time. Quem abrir entra (ou cria a conta) com o papel escolhido. O link aparece uma
+              vez só.
+            </p>
+            <InviteLinkForm workspaceId={workspaceId} role={linkRole as "admin" | "member" | "viewer"} defaultDomain={defaultDomain} />
+            <InviteLinkList workspaceId={workspaceId} invites={invites} />
+          </div>
+        )}
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -448,7 +518,7 @@ export function WorkspacesManager({
                   {selected.canManage && !inviting && (
                     <button type="button" onClick={() => setInviting(true)} className={cn(primary, "h-9")}>
                       <UserPlus className="size-4" aria-hidden />
-                      Convidar pessoa
+                      Convidar pessoas
                     </button>
                   )}
                 </div>
@@ -462,7 +532,16 @@ export function WorkspacesManager({
                     <StaffDeleteWorkspace key={selected.id} workspace={selected} />
                   </div>
                 )}
-                {selected.canManage && inviting && <InvitePanel workspaceId={selected.id} canGrantOwner={canGrantOwner} onClose={() => setInviting(false)} />}
+                {selected.canManage && inviting && (
+                  <InvitePanel
+                    key={selected.id}
+                    workspaceId={selected.id}
+                    canGrantOwner={canGrantOwner}
+                    invites={invites}
+                    defaultDomain={selected.kind === "time" ? TEAM_DEFAULT_DOMAIN : ""}
+                    onClose={() => setInviting(false)}
+                  />
+                )}
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -592,14 +671,6 @@ export function WorkspacesManager({
                   </div>
                 )}
 
-                {selected.canManage && (
-                  <InviteLinks
-                    key={selected.id}
-                    workspaceId={selected.id}
-                    invites={invites}
-                    defaultDomain={selected.kind === "time" ? TEAM_DEFAULT_DOMAIN : ""}
-                  />
-                )}
 
                 <details className="group rounded-xl bg-surface-2/40 px-3.5 py-2.5 text-sm">
                   <summary className="cursor-pointer text-xs font-medium text-muted select-none group-open:text-foreground">O que cada papel pode fazer</summary>
