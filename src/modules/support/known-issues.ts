@@ -389,6 +389,25 @@ export const KNOWN_ISSUES: KnownIssue[] = [
       "Confira se existe o login-module com.totvs.foundation.auth.FoundationJwtLoginModule acima do login-module principal.",
     ],
   },
+  {
+    id: "timezone-server-db-mismatch",
+    title: "Fuso horário do servidor e do banco de dados fora de sincronia",
+    severity: "media",
+    // Aparece no login (FoundationDatabaseServerLoginModule) e no LDAP (AbstractFoundationLdap),
+    // com e sem "the": "There is no timezone for the user or tenant!" / "for user or tenant!".
+    pattern: /There is no timezone for (?:the )?user or tenant/i,
+    levels: ["ERROR", "WARN"],
+    hint: "O Fluig não conseguiu determinar o fuso horário do usuário ou do tenant no login. Esse erro ocorre quando o fuso horário do servidor do Fluig e o do banco de dados não estão sincronizados. (Orientação do time de suporte Fluig.)",
+    reference: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56891744028563-Fluig-Plataforma-CON-Hora-incorreta-no-Fluig",
+    kbQuery: "hora incorreta no Fluig fuso horário do servidor",
+    checks: [
+      "Compare a data, a hora e o fuso do servidor do Fluig (date no Linux, tzutil /g no Windows) com os do banco (MySQL: SELECT NOW(), @@system_time_zone; SQL Server: SELECT SYSDATETIMEOFFSET(); Oracle: SELECT SYSTIMESTAMP FROM dual).",
+      "Na aba Ambiente desta análise, confira o user.timezone que o Fluig registrou ao subir.",
+      "Confira a opção -Duser.timezone da JVM: host.xml até a 1.8.2, standalone.conf / standalone.conf.bat a partir da 2.0.",
+      "Garanta que os dois servidores sincronizam a hora pela mesma fonte (NTP).",
+      "Confira se os Locais cadastrados (Painel de controle > Pessoas > Locais) têm fuso horário definido.",
+    ],
+  },
 ];
 
 const SLOW_HIGH_SECONDS = 60; // acima de 1 min: severidade alta

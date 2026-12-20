@@ -1,7 +1,26 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, FileText, GitMerge, ScrollText, Settings2, type LucideIcon } from "lucide-react";
+import { createElement, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Bug,
+  Check,
+  CircleCheck,
+  Clock,
+  Copy,
+  FileText,
+  GitMerge,
+  OctagonAlert,
+  Power,
+  ScrollText,
+  Server,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { Panel } from "@/components/ui/panel";
 import { Markdown } from "@/modules/assistant/components/markdown";
 import { cn } from "@/lib/utils";
 import type { AnalysisResult } from "../stream-reader";
@@ -9,7 +28,7 @@ import type { ParsedConfig } from "../config-parser";
 import { validateConfigSet, type ConfigIssue } from "../config-validation";
 import { correlate } from "../correlation";
 import { hasEvidence } from "../evidence";
-import { buildReport, splitReportSections } from "../report";
+import { buildReport, reportCards, type ReportCard as ReportCardData } from "../report";
 
 type ConfigAnalyzed = { fileName: string; parsed: ParsedConfig; issues: ConfigIssue[] };
 
@@ -103,7 +122,18 @@ export function SupportDiagnosis({
         </section>
       )}
 
-      {evidenceReady && <ReportCard markdown={buildReport({ pkg, diagnosisMarkdown: null, diagnosisSources: [] })} />}
+      {evidenceReady && (
+        <ReportCard
+          markdown={buildReport({ pkg, diagnosisMarkdown: null, diagnosisSources: [] })}
+          status={
+            logHigh > 0 || cfgHigh > 0 || logResult?.summary.availability.crashLoop
+              ? "critico"
+              : findings.length > 0 || cfgMed > 0 || (logResult?.summary.availability.restarts.length ?? 0) > 0
+                ? "atencao"
+                : "ok"
+          }
+        />
+      )}
     </div>
   );
 }
@@ -130,20 +160,42 @@ function SummaryTile({ icon: Icon, label, value, sub, tone }: { icon: LucideIcon
   );
 }
 
-const FOOTER_RE = /\n*---\n_([^_]+)_\s*$/;
+/** Situação geral da análise, no mesmo padrão do Resumo do monitoramento. */
+export type DiagnosisStatus = "ok" | "atencao" | "critico";
+
+const STATUS: Record<DiagnosisStatus, { label: string; icon: LucideIcon; cls: string }> = {
+  ok: { label: "Sem pontos graves", icon: CircleCheck, cls: "bg-success/12 text-success" },
+  atencao: { label: "Atenção", icon: TriangleAlert, cls: "bg-warning/15 text-warning" },
+  critico: { label: "Crítico", icon: OctagonAlert, cls: "bg-danger/15 text-danger" },
+};
+
+const ICONS: [RegExp, LucideIcon][] = [
+  [/ambiente/i, Server],
+  [/reinício|reinicio|disponibilidade/i, Power],
+  [/problemas conhecidos/i, AlertTriangle],
+  [/erros e avisos/i, Bug],
+  [/operações lentas|operacoes lentas/i, Clock],
+  [/achados/i, ShieldCheck],
+  [/configuração/i, Settings2],
+  [/correla/i, GitMerge],
+  [/diagnóstico|fontes/i, Sparkles],
+  [/log analisado/i, ScrollText],
+];
+const iconFor = (title: string) => ICONS.find(([re]) => re.test(title))?.[1] ?? FileText;
+/** Cartões longos, que leem melhor na largura toda. */
+const WIDE = /problemas conhecidos|erros e avisos|operações lentas|achados|correla|diagnóstico/i;
 
 /**
- * Relatório técnico em seções recolhíveis (com atalhos no topo), alternável para o Markdown cru,
- * e botão de copiar o relatório inteiro.
+ * Relatório técnico: cabeçalho com a situação e cada seção num cartão (longas na largura toda,
+ * curtas em duas colunas), como o Resumo do monitoramento. É o mesmo texto do "Copiar".
  */
-function ReportCard({ markdown }: { markdown: string }) {
+function ReportCard({ markdown, status }: { markdown: string; status: DiagnosisStatus }) {
   const [copied, setCopied] = useState(false);
   const [raw, setRaw] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const sections = useMemo(() => splitReportSections(markdown), [markdown]);
-  const header = sections[0]?.title === "" ? sections[0] : null;
-  const body = header ? sections.slice(1) : sections;
-  const footer = FOOTER_RE.exec(markdown)?.[1] ?? null;
+  const { title, intro, cards, footer } = useMemo(() => reportCards(markdown), [markdown]);
+  const st = STATUS[status];
+  const StatusIcon = st.icon;
 
   async function copy() {
     let done = false;
@@ -172,46 +224,38 @@ function ReportCard({ markdown }: { markdown: string }) {
   }
 
   return (
-    <section className="rounded-xl bg-surface p-5 shadow-[var(--elevation-panel)]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <span className="grid size-7 place-items-center rounded-lg bg-accent/12 text-accent">
-              <FileText className="size-4" aria-hidden />
-            </span>
-            Relatório técnico
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            Pronto para colar no atendimento: ambiente, achados do log, configurações e correlações. Sem log bruto nem
-            credenciais.
-          </p>
+    <Panel
+      title="Relatório técnico"
+      icon={FileText}
+      aside={
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70"
+        >
+          {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+          {copied ? "Copiado" : "Copiar"}
+        </button>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Formato do relatório">
+          {([
+            { id: false, label: "Visual" },
+            { id: true, label: "Markdown" },
+          ] as const).map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={raw === o.id}
+              onClick={() => setRaw(o.id)}
+              className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground")}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Formato do relatório">
-            {([
-              { id: false, label: "Visual" },
-              { id: true, label: "Markdown" },
-            ] as const).map((o) => (
-              <button
-                key={o.label}
-                type="button"
-                aria-pressed={raw === o.id}
-                onClick={() => setRaw(o.id)}
-                className={cn("rounded px-2.5 py-1 transition-colors", raw === o.id ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-foreground")}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => void copy()}
-            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90"
-          >
-            {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-            {copied ? "Copiado" : "Copiar relatório"}
-          </button>
-        </div>
+        <p className="text-xs text-muted">Pronto para colar no atendimento. Sem log bruto nem credenciais.</p>
       </div>
 
       {raw ? (
@@ -219,61 +263,70 @@ function ReportCard({ markdown }: { markdown: string }) {
           ref={textareaRef}
           readOnly
           value={markdown}
-          rows={20}
+          rows={18}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Relatório técnico em Markdown"
-          className="mt-4 w-full resize-y rounded-lg bg-surface-2 p-3 font-mono text-xs"
+          className="w-full resize-y rounded-lg bg-surface-2 p-3 font-mono text-xs"
         />
       ) : (
-        <>
-          {body.length > 1 && (
-            <nav aria-label="Seções do relatório" className="mt-4 flex flex-wrap gap-1.5">
-              {body.map((s, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => {
-                    // Abre a seção (se estiver recolhida) e rola até ela; o onToggle sincroniza o estado.
-                    const el = document.getElementById(`relatorio-${i}`) as HTMLDetailsElement | null;
-                    if (!el) return;
-                    el.open = true;
-                    el.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className="rounded-full border border-border px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground"
-                >
-                  {s.title}
-                </button>
-              ))}
-            </nav>
-          )}
-          {header?.body && (
-            <div className="mt-3 text-xs text-muted">
-              <Markdown text={header.body.replace(/^# .*\n?/, "")} />
+        <div className="space-y-3">
+          <div className="rounded-xl bg-surface-2/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {title && <h3 className="text-base font-semibold">{title}</h3>}
+              <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", st.cls)}>
+                <StatusIcon className="size-3.5" aria-hidden />
+                {st.label}
+              </span>
             </div>
-          )}
-          <div className="mt-3 space-y-2">
-            {body.map((s, i) => (
-              <ReportSection key={i} id={`relatorio-${i}`} title={s.title} body={s.body.replace(FOOTER_RE, "")} defaultOpen={i === 0} />
-            ))}
+            {intro && (
+              <div className="mt-2 text-muted">
+                <Markdown text={intro} />
+              </div>
+            )}
           </div>
-          {footer && <p className="mt-3 text-xs text-muted italic">{footer}</p>}
-        </>
+          {/* Curtas em duas colunas (mural, sem buracos); longas na largura toda, na ordem do relatório. */}
+          {groupCards(cards).map((g, i) =>
+            g.wide || g.cards.length === 1 ? (
+              <SectionCard key={i} title={g.cards[0].title} body={g.cards[0].body} />
+            ) : (
+              <div key={i} className="gap-3 @3xl/main:columns-2">
+                {g.cards.map((c) => (
+                  <SectionCard key={c.title} title={c.title} body={c.body} className="mb-3 break-inside-avoid" />
+                ))}
+              </div>
+            ),
+          )}
+          {footer && <p className="text-xs text-muted italic">{footer}</p>}
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
-function ReportSection({ id, title, body, defaultOpen }: { id: string; title: string; body: string; defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+/** Agrupa cartões curtos consecutivos (viram colunas) e isola os longos, mantendo a ordem. */
+function groupCards(cards: ReportCardData[]): { wide: boolean; cards: ReportCardData[] }[] {
+  const out: { wide: boolean; cards: ReportCardData[] }[] = [];
+  for (const c of cards) {
+    const wide = WIDE.test(c.title);
+    const last = out[out.length - 1];
+    if (!wide && last && !last.wide) last.cards.push(c);
+    else out.push({ wide, cards: [c] });
+  }
+  return out;
+}
+
+function SectionCard({ title, body, className }: { title: string; body: string; className?: string }) {
   return (
-    <details id={id} open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group scroll-mt-4 rounded-lg bg-surface-2/50">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+    <section className={cn("rounded-xl border border-border/60 p-4", className)}>
+      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+        <span className="grid size-6 place-items-center rounded-md bg-accent/12 text-accent">
+          {createElement(iconFor(title), { className: "size-3.5", "aria-hidden": true })}
+        </span>
         {title}
-        <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} aria-hidden />
-      </summary>
-      <div className="px-4 pb-4 text-sm">
+      </h4>
+      <div className="text-sm [&_li]:my-0.5 [&_ul]:space-y-0.5">
         <Markdown text={body} />
       </div>
-    </details>
+    </section>
   );
 }

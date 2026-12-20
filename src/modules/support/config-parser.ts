@@ -78,6 +78,11 @@ export type ConfigFacts = {
   corsAllowOrigin?: string | null;
   systemProperties: { name: string; value: string }[];
   logHandlers: LogHandler[];
+  /** Interfaces de rede (<interface name><inet-address value>). */
+  interfaces?: { name: string; address: string | null }[];
+  /** Portas (<socket-binding name port>) e destinos externos (<outbound-socket-binding> → host:porta). */
+  socketBindings?: { name: string; port: string | null }[];
+  outboundBindings?: { name: string; destination: string | null }[];
   /** standalone.conf(.bat): variáveis FLUIG_*, JAVA_HOME e JBOSS_HOME já resolvidas. */
   confVariables?: Record<string, string>;
   /** standalone.conf: "sh" (Linux) ou "bat" (Windows), pela sintaxe. */
@@ -201,7 +206,27 @@ function parseFacts(tree: unknown, xml: string): ConfigFacts {
     const v = heap?.[`@_${name}`];
     return v === undefined || v === null ? [] : resolveExpression(String(v)).vars;
   };
+  const firstChild = (n: Record<string, unknown>, tag: string) => asArray(n[tag])[0] as Record<string, unknown> | undefined;
+  const interfaces = findAll(tree, "interface")
+    .filter((i) => i["@_name"] !== undefined)
+    .map((i) => {
+      const inet = firstChild(i, "inet-address");
+      const address = inet ? attr(inet, "value") : i["any-address"] !== undefined ? "any-address" : i["loopback"] !== undefined ? "loopback" : null;
+      return { name: String(i["@_name"]), address };
+    });
+  const socketBindings = findAll(tree, "socket-binding")
+    .filter((b) => b["@_name"] !== undefined)
+    .map((b) => ({ name: String(b["@_name"]), port: attr(b, "port") }));
+  const outboundBindings = findAll(tree, "outbound-socket-binding").map((b) => {
+    const d = firstChild(b, "remote-destination");
+    const host = d ? attr(d, "host") : null;
+    const port = d ? attr(d, "port") : null;
+    return { name: String(b["@_name"] ?? ""), destination: host ? `${host}${port ? `:${port}` : ""}` : null };
+  });
   return {
+    interfaces,
+    socketBindings,
+    outboundBindings,
     heapVars: { initial: exprVars("size"), max: exprVars("max-size") },
     heapInitial: attr(heap, "size"),
     heapMax: attr(heap, "max-size"),

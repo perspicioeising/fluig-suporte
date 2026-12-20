@@ -32,6 +32,19 @@ export const SLOW_KIND_HINT: Record<SlowKind, string> = {
   outro: "Operação demorada registrada pelo monitor do Fluig.",
 };
 
+/** Procedimento oficial para lentidão de datasets (indicado quando a operação envolve dataset). */
+export const ADVANCED_DATASET_ARTICLE = {
+  title: "Fluig - Plataforma - DES - Como avaliar lentidão em Datasets avançados",
+  url: "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56892788208531-Fluig-Plataforma-DES-Como-avaliar-lentid%C3%A3o-em-Datasets-avan%C3%A7ados",
+};
+
+/** A operação lenta envolve dataset (tipo de dataset/sincronização/consulta ou datasets nos parâmetros). */
+export function relatesToDatasets(op: { kind?: SlowKind; datasets?: unknown[]; name: string }): boolean {
+  return (
+    op.kind === "dataset" || op.kind === "consulta" || op.kind === "sincronizacao" || (op.datasets?.length ?? 0) > 0 || /dataset/i.test(op.name)
+  );
+}
+
 export function slowKind(name: string): SlowKind {
   if (/datasetSync/i.test(name)) return "sincronizacao";
   if (/invokeFunction\.servicetask/i.test(name)) return "processo";

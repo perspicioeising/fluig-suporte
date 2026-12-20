@@ -4,7 +4,7 @@
  * o diagnóstico da IA com as fontes citadas. Função pura.
  */
 
-import { describeSlowOperation } from "./slow-ops";
+import { ADVANCED_DATASET_ARTICLE, describeSlowOperation, relatesToDatasets } from "./slow-ops";
 import type { Source } from "@/modules/assistant/types";
 import type { EvidencePackage } from "./evidence";
 import { formatBytes, formatLogTime } from "./format";
@@ -85,6 +85,9 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
       for (const op of pkg.logAnalysis.slowOperations.slice(0, 10)) {
         L.push(`- ${describeSlowOperation(op, true)}`);
       }
+      if (pkg.logAnalysis.slowOperations.some(relatesToDatasets)) {
+        L.push(`- Procedimento oficial: [${ADVANCED_DATASET_ARTICLE.title}](${ADVANCED_DATASET_ARTICLE.url})`);
+      }
     }
   }
 
@@ -156,4 +159,34 @@ export function splitReportSections(markdown: string): ReportSection[] {
   }
   flush();
   return out;
+}
+
+/** Cartão do relatório na tela: uma seção ## ou uma subseção ### (ex.: "Reinícios do servidor"). */
+export type ReportCard = { title: string; body: string; section: string };
+
+/**
+ * Relatório organizado para leitura na tela (mesmo texto do "Copiar"): título, introdução,
+ * cartões (cada ### vira o seu, com a seção ## de origem) e a nota final. Pura.
+ */
+export function reportCards(markdown: string): { title: string; intro: string; cards: ReportCard[]; footer: string | null } {
+  const footerMatch = /\n*---\n_([^_]+)_\s*$/.exec(markdown);
+  const text = footerMatch ? markdown.slice(0, footerMatch.index) : markdown;
+  const sections = splitReportSections(text);
+  const head = sections[0]?.title === "" ? sections.shift()! : { title: "", body: "" };
+  const title = /^# (.+)$/m.exec(head.body)?.[1]?.trim() ?? "";
+  const intro = head.body.replace(/^# .*\n?/m, "").trim();
+  const cards: ReportCard[] = [];
+  for (const s of sections) {
+    const parts = s.body.split(/^### (.+)$/m);
+    const lead = parts[0].trim();
+    if (lead) cards.push({ title: s.title, body: lead, section: s.title });
+    for (let i = 1; i < parts.length; i += 2) {
+      const sub = parts[i].trim();
+      const body = (parts[i + 1] ?? "").trim();
+      // Subseção de um arquivo de configuração leva o nome do arquivo junto.
+      const file = /^Configuração: (.+)$/.exec(s.title)?.[1];
+      if (body) cards.push({ title: file ? `${sub} · ${file}` : sub, body, section: s.title });
+    }
+  }
+  return { title, intro, cards, footer: footerMatch?.[1] ?? null };
 }

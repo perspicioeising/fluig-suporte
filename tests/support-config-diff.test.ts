@@ -53,7 +53,7 @@ describe("compareConfigs", () => {
     const b = parseConfig(host("elastic1", "9g", "10.0.1.8"), "host.xml");
     const sum = diffSummary(compareConfigs(a, b));
     assert.equal(sum.different + sum.onlyA + sum.onlyB, 0);
-    assert.equal(sum.expected, 1); // nome do servidor
+    assert.equal(sum.expected, 2); // nome do servidor e IP da interface public
   });
 
   test("memória e opções da JVM", () => {

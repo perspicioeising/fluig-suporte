@@ -125,7 +125,16 @@ export function compareConfigs(a: ParsedConfig, b: ParsedConfig): DiffSection[] 
     );
   }
   net.push(row("wsdl-host", "wsdl-host", fa?.wsdlHost, fb?.wsdlHost), row("cors", "CORS (Allow-Origin)", fa?.corsAllowOrigin, fb?.corsAllowOrigin));
-  sections.push({ id: "rede", title: "HTTP, HTTPS e integrações", rows: net });
+  for (const [name, ia, ib] of byKey(fa?.interfaces ?? [], fb?.interfaces ?? [], (i) => i.name)) {
+    net.push(row(`iface:${name}`, `Interface ${name}`, ia ? ia.address ?? "definida" : null, ib ? ib.address ?? "definida" : null));
+  }
+  for (const [name, pa, pb] of byKey(fa?.socketBindings ?? [], fb?.socketBindings ?? [], (b) => b.name)) {
+    net.push(row(`port:${name}`, `Porta ${name}`, pa ? pa.port ?? "sem porta" : null, pb ? pb.port ?? "sem porta" : null));
+  }
+  for (const [name, oa, ob] of byKey(fa?.outboundBindings ?? [], fb?.outboundBindings ?? [], (b) => b.name)) {
+    net.push(row(`out:${name}`, `Destino externo ${name}`, oa ? oa.destination ?? "definido" : null, ob ? ob.destination ?? "definido" : null));
+  }
+  sections.push({ id: "rede", title: "Rede, portas, HTTP e integrações", rows: net });
 
   // Logs
   const logs: DiffRow[] = [row("root", "Nível do log raiz", a.rootLoggerLevel, b.rootLoggerLevel)];
@@ -189,15 +198,21 @@ export function diffSummary(sections: DiffSection[]) {
 // Diferença de texto
 
 export type LineOp = { kind: "igual" | "removida" | "adicionada"; a: number | null; b: number | null; text: string };
-export type DiffHunk = { lines: LineOp[] };
+/** `contextA`/`contextB`: elemento onde o trecho está em cada arquivo (ex.: "datasource FluigDS"). */
+export type DiffHunk = { lines: LineOp[]; contextA?: string | null; contextB?: string | null };
 
 /** Normaliza para comparar: sem \r, sem espaço nas pontas e sem linhas vazias (o Fluig grava muitas). */
 export function normalizeLines(text: string): { text: string; line: number }[] {
-  return text
+  const out: { text: string; line: number }[] = [];
+  text
     .replace(/\r/g, "")
     .split("\n")
-    .map((t, i) => ({ text: t.trim(), line: i + 1 }))
-    .filter((l) => l.text !== "");
+    .forEach((raw, i) => {
+      // Declaração XML colada na raiz (<?xml ...?><domain>): duas linhas, como no arquivo formatado.
+      const parts = raw.trim().replace(/^(<\?xml[^>]*\?>)\s*(?=<)/, "$1\n").split("\n");
+      for (const p of parts) if (p.trim()) out.push({ text: p.trim(), line: i + 1 });
+    });
+  return out;
 }
 
 /** Limite do produto n×m da tabela LCS (memória ~4 bytes por célula). */
@@ -251,6 +266,29 @@ export function diffLines(textA: string, textB: string, context = 3): DiffHunk[]
   }
   for (let k = 0; k < A.length - endA; k++) ops.push({ kind: "igual", a: A[endA + k].line, b: B[endB + k].line, text: A[endA + k].text });
 
+  // Elemento "dono" de cada linha: a última abertura com nome antes dela (datasource, logger, handler...).
+  const ownerA = owners(A.map((l) => l.text));
+  const ownerB = owners(B.map((l) => l.text));
+  const idxA = new Map(A.map((l, k) => [l.line, k]));
+  const idxB = new Map(B.map((l, k) => [l.line, k]));
+  // Contexto de cada lado: o dono da primeira linha alterada daquele lado; se o lado não mudou
+  // nada no trecho, o dono da linha igual que antecede a primeira mudança.
+  const withContext = (lines: LineOp[]): DiffHunk => {
+    const firstChange = lines.findIndex((l) => l.kind !== "igual");
+    const side = (kind: "removida" | "adicionada", key: "a" | "b") => {
+      const changed = lines.find((l) => l.kind === kind)?.[key];
+      if (changed != null) return changed;
+      return [...lines.slice(0, Math.max(0, firstChange))].reverse().find((l) => l[key] !== null)?.[key] ?? null;
+    };
+    const la = side("removida", "a");
+    const lb = side("adicionada", "b");
+    return {
+      lines,
+      contextA: la !== null ? ownerA[idxA.get(la) ?? -1] ?? null : null,
+      contextB: lb !== null ? ownerB[idxB.get(lb) ?? -1] ?? null : null,
+    };
+  };
+
   // Agrupa em trechos: cada mudança com até `context` linhas iguais antes e depois.
   const hunks: DiffHunk[] = [];
   let current: LineOp[] | null = null;
@@ -260,7 +298,7 @@ export function diffLines(textA: string, textB: string, context = 3): DiffHunk[]
       if (!current || k - lastChange > context * 2) {
         if (current) {
           current.push(...ops.slice(lastChange + 1, lastChange + 1 + context));
-          hunks.push({ lines: current });
+          hunks.push(withContext(current));
         }
         current = ops.slice(Math.max(0, k - context), k);
       } else {
@@ -272,7 +310,33 @@ export function diffLines(textA: string, textB: string, context = 3): DiffHunk[]
   }
   if (current) {
     current.push(...ops.slice(lastChange + 1, lastChange + 1 + context));
-    hunks.push({ lines: current });
+    hunks.push(withContext(current));
   }
   return hunks;
+}
+
+const OWNER_TAGS = /^<(datasource|xa-datasource|logger|periodic-rotating-file-handler|size-rotating-file-handler|console-handler|interface|socket-binding|outbound-socket-binding|server|jvm|property|https-listener|http-listener|strict-max-pool|security-domain|login-module|profile|subsystem)\b([^>]*)>?/;
+
+/** Rótulo do elemento que "contém" cada linha (a abertura nomeada mais recente). Puro. */
+function owners(lines: string[]): (string | null)[] {
+  let current: string | null = null;
+  return lines.map((t) => {
+    // Fechamento do elemento: a própria linha ainda é dele; as seguintes, não.
+    if (current && new RegExp(`</${current.split(" ")[0]}>\\s*$`).test(t)) {
+      const owner = current;
+      current = null;
+      return owner;
+    }
+    const m = OWNER_TAGS.exec(t);
+    if (m) {
+      const attrs = m[2];
+      const attr = (n: string) => new RegExp(`(?:^|\\s)${n}="([^"]+)"`).exec(attrs)?.[1];
+      const name = attr("pool-name") ?? attr("category") ?? attr("name") ?? attr("code") ?? /xmlns="urn:[^"]*?:([\w-]+):[\d.]+"/.exec(attrs)?.[1] ?? null;
+      const label = name ? `${m[1]} ${name}` : m[1];
+      // Elemento de uma linha só (<property .../>, <socket-binding .../>): vale só para ela.
+      if (/\/>\s*$/.test(t)) return label;
+      current = label;
+    }
+    return current;
+  });
 }

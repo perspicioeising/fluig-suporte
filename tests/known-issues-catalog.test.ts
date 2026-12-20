@@ -61,12 +61,20 @@ describe("catálogo de problemas conhecidos", () => {
     assert.deepEqual(idsOf(token), ["invalid-security-token"]);
   });
 
+  test("fuso horário: as duas formas da mensagem (login e LDAP)", () => {
+    const log = [
+      "2025-01-24 08:30:48,632 ERROR [com.totvs.foundation.auth.FoundationDatabaseServerLoginModule] (default task-1) There is no timezone for the user or tenant!",
+      "2026-12-11 00:44:34,474 ERROR [com.totvs.foundation.auth.AbstractFoundationLdap] (default task-7680) There is no timezone for user or tenant!",
+    ].join("\n");
+    const acc = createIssueAccumulator();
+    for (const e of parseLog(log).events) acc.feed(e);
+    assert.deepEqual(acc.result().map((f) => [f.issue.id, f.count]), [["timezone-server-db-mismatch", 2]]);
+  });
+
   test("não confunde mensagens parecidas", () => {
     const log = [
       // Falha de login genérica, sem os códigos do artigo de LDAP.
       "2026-12-11 08:00:00,000 ERROR [org.jboss.security.auth.spi.AbstractServerLoginModule] (task-1) javax.security.auth.login.FailedLoginException: null",
-      // Timezone do LDAP: sem artigo oficial, continua sem classificação.
-      "2026-12-11 08:00:00,001 ERROR [com.totvs.foundation.auth.AbstractFoundationLdap] (task-1) There is no timezone for user or tenant!",
       "2026-12-11 08:00:00,002 WARN  [com.fluig.Gestao] (task-1) Gestor do processo alterado para fulano",
     ].join("\n");
     assert.deepEqual(idsOf(log), []);

@@ -1,8 +1,8 @@
-import { Clock, Database, GitBranch, Hourglass, Workflow } from "lucide-react";
+import { BookOpen, Clock, Database, GitBranch, Hourglass, Workflow } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
 import type { SlowOperation } from "../../known-issues";
-import { SLOW_KIND_HINT, SLOW_KIND_LABEL, STUCK_SECONDS } from "../../slow-ops";
+import { ADVANCED_DATASET_ARTICLE, SLOW_KIND_HINT, SLOW_KIND_LABEL, STUCK_SECONDS, relatesToDatasets } from "../../slow-ops";
 import { SLOW_CHECKS, type IssueSolution } from "../../solutions-types";
 import { SolutionLink } from "../solution-link";
 import { formatLogTime } from "../../format";
@@ -107,6 +107,17 @@ export function SlowOperationsCard({
               ) : null}
 
               {op.kind && <p className="mt-2 text-xs text-muted">{isStuck ? "Ainda em execução há mais de 1 hora: provável thread presa, que pode atrasar outros jobs do agendador. " : ""}{SLOW_KIND_HINT[op.kind]}</p>}
+              {relatesToDatasets(op) && (
+                <a
+                  href={ADVANCED_DATASET_ARTICLE.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                >
+                  <BookOpen className="size-3.5" aria-hidden />
+                  Como avaliar lentidão em Datasets avançados
+                </a>
+              )}
               {op.firstEpochMs !== undefined && op.lastEpochMs !== undefined && (
                 <p className="mt-1 text-[11px] text-muted">
                   {formatLogTime(op.firstEpochMs, false)} → {formatLogTime(op.lastEpochMs, false)}

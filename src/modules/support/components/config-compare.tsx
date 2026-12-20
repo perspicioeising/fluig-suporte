@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeftRight, ChevronRight, Columns2, FileDiff, Rows3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KIND_INFO, type ParsedConfig } from "../config-parser";
-import { compareConfigs, diffLines, diffSummary, type DiffRow, type LineOp } from "../config-diff";
+import { compareConfigs, diffLines, diffSummary, type DiffHunk, type DiffRow, type LineOp } from "../config-diff";
 
 type FileItem = { fileName: string; parsed: ParsedConfig; text?: string; label?: string; displayName?: string };
 
@@ -118,6 +118,7 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
 
       {/* Placar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {view === "assunto" ? (
         <div className="flex flex-wrap gap-2 text-xs">
           <Count n={summary.different} label={summary.different === 1 ? "diferença" : "diferenças"} cls={STATUS.diferente.chip} />
           <Count n={summary.onlyA} label={`só em ${nameA}`} cls={STATUS["so-a"].chip} />
@@ -125,6 +126,9 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
           <Count n={summary.expected} label="esperadas (IP, servidor, banco)" cls="border-border bg-surface text-muted" />
           <Count n={summary.equal} label={summary.equal === 1 ? "igual" : "iguais"} cls="border-border bg-surface text-muted" />
         </div>
+        ) : (
+          <span />
+        )}
         <div role="tablist" aria-label="Visão da comparação" className="inline-flex rounded-lg bg-surface-2/70 p-0.5 text-xs">
           {(
             [
@@ -149,6 +153,10 @@ export function ConfigCompare({ files, initialView = "assunto" }: { files: FileI
 
       {view === "assunto" ? (
         <>
+          <p className="text-xs text-muted">
+            Compara os valores interpretados de cada item, pelo nome (memória, datasources, filas, portas, HTTPS, logs,
+            propriedades), independentemente da posição no arquivo. Mudanças fora desses assuntos aparecem só na visão Texto.
+          </p>
           <div className="flex flex-wrap gap-4 text-xs text-muted">
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={showExpected} onChange={(e) => setShowExpected(e.target.checked)} className="accent-[var(--accent)]" />
@@ -292,11 +300,16 @@ function TextDiff({
           </button>
         </div>
       </div>
-      <p className="mb-3 text-xs text-muted">Linhas em branco e espaços nas pontas são ignorados. Os números são as linhas originais de cada arquivo.</p>
+      <p className="mb-3 text-xs text-muted">
+        Compara o texto linha a linha, na ordem do arquivo; linhas em branco e espaços nas pontas são ignorados e os números
+        são as linhas originais. Elementos em posições diferentes (ex.: datasources em outra ordem) podem parecer alterados:
+        o cabeçalho de cada trecho mostra em qual elemento ele está em cada arquivo, e a visão Por assunto compara cada item
+        pelo nome.
+      </p>
       {visible.length === 0 && <p className="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">Só há diferenças de IP ou números entre os arquivos.</p>}
       <div className="space-y-2">
         {visible.slice(0, limit).map((h, i) => (
-          <Hunk key={`${openAll.nonce}-${i}`} lines={h.lines} defaultOpen={openAll.open} />
+          <Hunk key={`${openAll.nonce}-${i}`} hunk={h} nameA={nameA} nameB={nameB} defaultOpen={openAll.open} />
         ))}
       </div>
       {visible.length > limit && (
@@ -308,13 +321,24 @@ function TextDiff({
   );
 }
 
-function Hunk({ lines, defaultOpen }: { lines: LineOp[]; defaultOpen: boolean }) {
+function Hunk({ hunk, nameA, nameB, defaultOpen }: { hunk: DiffHunk; nameA: string; nameB: string; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  const lines = hunk.lines;
   const aLines = lines.map((l) => l.a).filter((n): n is number => n !== null);
   const bLines = lines.map((l) => l.b).filter((n): n is number => n !== null);
   const range = (ns: number[]) => (ns.length ? `${ns[0]}–${ns[ns.length - 1]}` : "—");
   const removed = lines.filter((l) => l.kind === "removida").length;
   const added = lines.filter((l) => l.kind === "adicionada").length;
+  const ctxA = removed > 0 || !hunk.contextB ? hunk.contextA : null;
+  const ctxB = added > 0 || !hunk.contextA ? hunk.contextB : null;
+  const context =
+    ctxA && ctxB && ctxA !== ctxB ? (
+      <span className="min-w-0 truncate">
+        <span className="text-danger">{nameA}: {ctxA}</span> <span className="text-muted">×</span> <span className="text-success">{nameB}: {ctxB}</span>
+      </span>
+    ) : ctxA || ctxB ? (
+      <span className="min-w-0 truncate text-foreground/80">em {ctxA ?? ctxB}</span>
+    ) : null;
   // Primeira linha alterada: dá uma ideia do assunto do trecho com ele recolhido.
   const first = lines.find((l) => l.kind !== "igual")?.text ?? "";
   return (
@@ -324,7 +348,7 @@ function Hunk({ lines, defaultOpen }: { lines: LineOp[]; defaultOpen: boolean })
         <span className="shrink-0 font-medium tabular-nums">linhas {range(aLines)} × {range(bLines)}</span>
         <span className="shrink-0 text-danger tabular-nums">−{removed}</span>
         <span className="shrink-0 text-success tabular-nums">+{added}</span>
-        {!open && <span className="min-w-0 truncate font-mono text-muted">{first}</span>}
+        {context ?? (!open && <span className="min-w-0 truncate font-mono text-muted">{first}</span>)}
       </summary>
       <div className="overflow-x-auto font-mono text-[11px] leading-5">
         {lines.map((l, k) => (
