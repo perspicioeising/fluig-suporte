@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { ExecuteResponse } from "../schemas";
 
 function statusClass(status: number | null) {
@@ -91,6 +92,7 @@ export function ResponseView({
         </p>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <div role="tablist" aria-label="Partes da resposta" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
         {(["body", "headers"] as const).map((t) => (
           <button
@@ -106,6 +108,13 @@ export function ResponseView({
             {t === "body" ? "Corpo" : `Headers (${Object.keys(response.headers).length})`}
           </button>
         ))}
+      </div>
+      {/* Copia o que está na aba: o corpo como aparece (formatado ou não) ou os headers, um por linha. */}
+      {tab === "body" ? (
+        pretty && <CopyButton text={pretty} label="Copiar resposta" />
+      ) : (
+        <CopyButton text={Object.entries(response.headers).map(([k, v]) => `${k}: ${v}`).join("\n")} label="Copiar headers" />
+      )}
       </div>
 
       {tab === "body" ? (

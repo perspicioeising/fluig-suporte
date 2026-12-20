@@ -35,7 +35,12 @@ export function EntryTabs({
   const canTest = (isRest && Boolean(entry.path && entry.http_method)) || isSoap;
   const activeEnvs = environments.filter((e) => e.is_active);
 
-  const [tab, setTab] = useState<TabId>("doc");
+  const [tab, setTabState] = useState<TabId>("doc");
+  const [visited, setVisited] = useState<Set<TabId>>(() => new Set<TabId>(["doc"]));
+  const setTab = (next: TabId) => {
+    setTabState(next);
+    setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+  };
   // Fechado (conversa nova ao abrir), aberto ou minimizado (conversa preservada), como no chat do log.
   const [assist, setAssist] = useState<"closed" | "open" | "min">("closed");
   const assistOpen = assist === "open";
@@ -91,30 +96,35 @@ export function EntryTabs({
         {/* O assistente abre pelo botão flutuante (canto inferior direito). */}
       </div>
 
-      <div key={tab} className="animate-fade-in">
-        <div hidden={tab !== "doc"}>{children}</div>
+      {/* As abas já abertas ficam montadas (só escondidas): trocar de aba não perde a resposta do
+          teste nem o que foi preenchido no Código. Cada uma monta na primeira visita. */}
+      <div>
+        <div hidden={tab !== "doc"} className="animate-fade-in">{children}</div>
 
-        {tab === "test" && isRest && (
-          <InlineTester entry={entry} parameters={parameters} environments={environments} onDiagnose={handleDiagnose} />
+        {visited.has("test") && (
+          <div hidden={tab !== "test"} className="animate-fade-in">
+            {isRest && <InlineTester entry={entry} parameters={parameters} environments={environments} onDiagnose={handleDiagnose} />}
+            {isSoap && (
+              <InlineSoapTester
+                op={builderEntry.soapOperation}
+                wsdlId={builderEntry.soapWsdlId}
+                serviceName={entry.name.includes(".") ? entry.name.split(".")[0] : entry.name}
+                environments={environments}
+                onDiagnose={handleDiagnose}
+              />
+            )}
+          </div>
         )}
 
-        {tab === "test" && isSoap && (
-          <InlineSoapTester
-            op={builderEntry.soapOperation}
-            wsdlId={builderEntry.soapWsdlId}
-            serviceName={entry.name.includes(".") ? entry.name.split(".")[0] : entry.name}
-            environments={environments}
-            onDiagnose={handleDiagnose}
-          />
-        )}
-
-        {tab === "code" && (
-          <BuilderPanel
-            data={builderEntry}
-            environments={activeEnvs.map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
-            showCatalogLink={false}
-            onAskAssistant={handleAsk}
-          />
+        {visited.has("code") && (
+          <div hidden={tab !== "code"} className="animate-fade-in">
+            <BuilderPanel
+              data={builderEntry}
+              environments={activeEnvs.map((e) => ({ id: e.id, name: e.name, base_url: e.base_url }))}
+              showCatalogLink={false}
+              onAskAssistant={handleAsk}
+            />
+          </div>
         )}
       </div>
 
