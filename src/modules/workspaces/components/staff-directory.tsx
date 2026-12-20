@@ -57,7 +57,10 @@ function WorkspaceOptions({ workspaces, exclude = [] }: { workspaces: StaffWorks
   );
 }
 
-/** Transferir: escolhe o destino, o papel e se a pessoa sai da origem ("mover") ou fica nos dois. */
+/**
+ * Transferir: escolhe o destino, o papel e se a pessoa sai da origem ("mover", levando os dados
+ * dela) ou fica nos dois ("adicionar").
+ */
 function TransferForm({ user, workspaces, byId, onClose }: { user: StaffUser; workspaces: StaffWorkspace[]; byId: Map<string, StaffWorkspace>; onClose: () => void }) {
   const [state, action, pending] = useActionState(transferMember, undefined);
   const [mode, setMode] = useState<"mover" | "adicionar">(user.memberships.length > 0 ? "mover" : "adicionar");
@@ -78,6 +81,25 @@ function TransferForm({ user, workspaces, byId, onClose }: { user: StaffUser; wo
           Adicionar (continua onde está)
         </label>
       </div>
+      {mode === "mover" ? (
+          <div className="space-y-1.5 rounded-lg bg-surface p-2.5 text-xs ring-1 ring-border/60">
+            <p className="text-muted">
+              Vão junto para o destino: as conversas do assistente, o histórico REST e SOAP, os diagnósticos, as avaliações, as coleções e os WSDLs que a
+              pessoa criou na origem. Nada é apagado.
+            </p>
+            <label className="inline-flex items-start gap-1.5 font-medium">
+              <input type="checkbox" name="withEnvironments" defaultChecked className="mt-0.5 accent-[var(--color-accent)]" />
+              <span>
+                Levar também os ambientes que a pessoa criou
+                <span className="block font-normal text-muted">
+                  Com coletas do Monitoramento, avisos, tokens do widget e credenciais. Quem fica na origem deixa de ver esses ambientes.
+                </span>
+              </span>
+            </label>
+          </div>
+        ) : (
+          <p className="text-xs text-muted">A pessoa passa a ver o destino e continua com acesso à origem; os dados dela ficam onde estão.</p>
+        )}
       <div className="grid gap-2 @3xl/main:grid-cols-[1fr_1fr_10rem_auto]">
         {mode === "mover" ? (
           <label className="space-y-1 text-xs font-medium">
@@ -214,21 +236,31 @@ function WorkspaceCard({ workspace, environments, workspaces, hasTeams }: { work
           {workspace.archived ? "Arquivado" : KIND_LABEL[workspace.kind]}
         </span>
       </div>
-      {hasTeams && (
+      {/* Renomear funciona sempre; tipo e arquivamento só com a migration 0025. */}
+      {(
         <form action={action} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="workspaceId" value={workspace.id} />
-          <input name="name" defaultValue={workspace.name} aria-label="Nome do workspace" className={cn(field, "h-8 min-w-0 flex-1 text-xs")} />
-          <select name="kind" defaultValue={workspace.kind} aria-label="Tipo" className={cn(field, "h-8 text-xs")}>
-            {(["time", "cliente", "pessoal"] as const).map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABEL[k]}
-              </option>
-            ))}
-          </select>
-          <select name="archived" defaultValue={workspace.archived ? "sim" : "nao"} aria-label="Situação" className={cn(field, "h-8 text-xs")}>
-            <option value="nao">Ativo</option>
-            <option value="sim">Arquivado</option>
-          </select>
+          <input name="name" defaultValue={workspace.name} aria-label="Nome do workspace" title="Renomear: edite e clique em Salvar" className={cn(field, "h-8 min-w-0 flex-1 text-xs")} />
+          {hasTeams ? (
+            <>
+              <select name="kind" defaultValue={workspace.kind} aria-label="Tipo" className={cn(field, "h-8 text-xs")}>
+                {(["time", "cliente", "pessoal"] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+              <select name="archived" defaultValue={workspace.archived ? "sim" : "nao"} aria-label="Situação" className={cn(field, "h-8 text-xs")}>
+                <option value="nao">Ativo</option>
+                <option value="sim">Arquivado</option>
+              </select>
+            </>
+          ) : (
+            <>
+              <input type="hidden" name="kind" value={workspace.kind} />
+              <input type="hidden" name="archived" value="nao" />
+            </>
+          )}
           <button type="submit" disabled={pending} className="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-2 px-2.5 text-xs font-medium hover:bg-border/70 disabled:opacity-60">
             {pending ? <Spinner /> : <Check className="size-3.5" aria-hidden />}
             Salvar
@@ -284,7 +316,8 @@ export function StaffDirectoryView({ directory }: { directory: StaffDirectory })
       {!directory.hasTeams && (
         <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3.5 py-2.5 text-sm">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          Aplique a migration 0025 no Supabase para definir o tipo dos workspaces, arquivar e mover ambientes. Transferir pessoas já funciona.
+          Aplique as migrations 0025 e 0026 no Supabase para definir o tipo dos workspaces, arquivar, mover ambientes e mover pessoas com os dados
+          delas. Renomear e adicionar pessoas já funcionam.
         </p>
       )}
 

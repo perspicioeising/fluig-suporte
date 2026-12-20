@@ -60,7 +60,7 @@ Execuções REST/SOAP do workspace (25/página), busca + filtros, detalhe mascar
 
 ## Área interna (`/interno`, só equipe da plataforma)
 
-- **Usuários e workspaces (`/interno/usuarios`)** — `workspaces/staff-queries.ts` (service role após `getPlatformRole()`) e `staff-actions.ts`: `transferMember` (mover/adicionar; não deixa origem com outros membros sem owner), `moveEnvironment` (rpc `move_environment`, só service_role) e `updateWorkspaceKind` (nome, tipo, arquivar). Auditoria `member.transfer`, `environment.move`, `workspace.update`.
+- **Usuários e workspaces (`/interno/usuarios`)** — `workspaces/staff-queries.ts` (service role após `getPlatformRole()`) e `staff-actions.ts`: `transferMember` (adicionar = upsert; mover = rpc `transfer_member` da 0026, leva os dados da pessoa e opcionalmente os ambientes que ela criou; sem a 0026 recusa em vez de mover sem os dados), `moveEnvironment` (rpc `move_environment`, só service_role) e `updateWorkspaceKind` (nome, tipo, arquivar; sem a 0025 só renomeia). Auditoria `member.transfer`, `environment.move`, `workspace.update`.
 
 - **Avaliações (`/interno/avaliacoes`)** — fila de 👍/👎 e lacunas (`feedback/`): filtros por superfície, motivo, origem e status; revisão (Revisado, Virou caso de teste, Descartado) com anotação; exportação CSV dos casos de teste; métricas por superfície e motivo; versão da configuração de cada resposta (`config-version.ts`). `npm run avaliar` usa os casos de teste.
 - **Base de conhecimento (`/interno/base-conhecimento`)** — visualizador dos documentos e trechos ingeridos (`kb-viewer/`).

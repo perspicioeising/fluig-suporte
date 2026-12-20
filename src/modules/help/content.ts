@@ -672,7 +672,7 @@ Quem participa de mais de um workspace escolhe o **workspace ativo** no menu do 
 
 No cadastro sem convite, só e-mails de fora da TOTVS ganham um **workspace pessoal**. Quem é da TOTVS (‵totvs.com.br‵ e subdomínios, ‵totvs.com‵, ‵fluig.com‵) entra sem workspace e pede ao admin do time o link de convite.
 
-A **equipe da plataforma** organiza os workspaces em **Usuários e workspaces** (menu do avatar): transfere pessoas (mover, saindo da origem, ou adicionar, ficando nos dois), move ambientes de um workspace para outro (as coletas do Monitoramento, os avisos e os tokens do widget vão junto; histórico e requisições salvas ficam onde estavam, sem o vínculo com o ambiente), define o tipo (time, cliente ou pessoal) e arquiva workspaces que ficaram vazios. Nada é apagado e tudo fica na auditoria.
+A **equipe da plataforma** organiza os workspaces em **Usuários e workspaces** (menu do avatar): renomeia workspaces, transfere pessoas (**mover**: sai da origem e leva as conversas do assistente, o histórico, os diagnósticos, as avaliações, as coleções, os WSDLs e, se marcado, os ambientes que criou; **adicionar**: fica nos dois e os dados não mudam de lugar), move ambientes de um workspace para outro (as coletas do Monitoramento, os avisos e os tokens do widget vão junto; histórico e requisições salvas ficam onde estavam, sem o vínculo com o ambiente), define o tipo (time, cliente ou pessoal) e arquiva workspaces que ficaram vazios. Nada é apagado e tudo fica na auditoria.
 
 **Analistas TOTVS** têm um papel de plataforma, gravado só pelo servidor: veem **todos os clientes**, mas em **modo leitura** (Monitoramento, DevTools, consultas no Tester e no SOAP). Para alterar ambientes ou credenciais de um cliente, o analista usa **Entrar como admin** no cliente; o acesso aos ambientes do cliente e a entrada ficam registrados na **auditoria do cliente**. Administradores TOTVS também criam clientes e gerenciam membros de qualquer cliente. Com vários clientes visíveis, o seletor de ambiente e as listas mostram e buscam pelo nome do cliente.
 
@@ -881,7 +881,7 @@ Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL
 5. ‵20261104000005_parameter_argument_location.sql‵ (argumentos de métodos SOAP/SDK)
 6. ‵20261104000006_kb_fulltext_search.sql‵ (busca do assistente)
 7. ‵20261104000007_catalog_topics.sql‵ (assuntos do catálogo); depois rode ‵npm run ingest -- --source=topics‵ para classificar as entradas já importadas
-8. As demais, na ordem do nome do arquivo, até ‵20261220000025_workspace_teams.sql‵ (times, links de convite e transferência pelo staff)
+8. As demais, na ordem do nome do arquivo, até ‵20261221000026_transfer_member_data.sql‵ (0025: times, links de convite e transferência pelo staff; 0026: mover a pessoa com os dados dela)
 
 Todas são idempotentes.
 

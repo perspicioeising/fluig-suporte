@@ -18,6 +18,7 @@ export type StaffState = { ok?: boolean; message?: string } | undefined;
 
 const NOT_STAFF = { message: "Só a equipe da plataforma faz esta operação." };
 const MIGRATION = { message: "Esta operação exige a migration 0025 aplicada no Supabase." };
+const MIGRATION_26 = { message: "Mover a pessoa com os dados dela exige a migration 0026 aplicada no Supabase. Nada foi alterado." };
 
 async function requireStaff() {
   if ((await getPlatformRole()) === null) return null;
@@ -35,9 +36,27 @@ function done(message: string): StaffState {
   return { ok: true, message };
 }
 
+/** Quantidades devolvidas por transfer_member (migration 0026), em ordem de exibição. */
+const MOVED_LABEL: [key: string, one: string, many: string][] = [
+  ["ambientes", "ambiente", "ambientes"],
+  ["conversas", "conversa", "conversas"],
+  ["historico", "registro do histórico", "registros do histórico"],
+  ["diagnosticos", "diagnóstico", "diagnósticos"],
+  ["colecoes", "coleção", "coleções"],
+  ["wsdls", "WSDL", "WSDLs"],
+  ["avaliacoes", "avaliação", "avaliações"],
+];
+
+function movedSummary(counts: Record<string, number>): string {
+  const parts = MOVED_LABEL.filter(([k]) => (counts[k] ?? 0) > 0).map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
+  return parts.length > 0 ? `Foram junto: ${parts.join(", ")}.` : "A pessoa não tinha dados nesse workspace.";
+}
+
 /**
- * Transfere uma pessoa: "adicionar" coloca no destino e mantém onde está; "mover" também tira da
- * origem. Não deixa um workspace com outras pessoas sem owner.
+ * Transfere uma pessoa. "adicionar" coloca no destino e mantém onde está (os dados ficam onde
+ * estão, ela continua vendo). "mover" tira da origem e leva os dados dela numa transação só
+ * (função transfer_member, migration 0026): conversas, histórico, diagnósticos, avaliações,
+ * coleções, WSDLs e, se marcado, os ambientes que ela criou. Não deixa a origem sem owner.
  */
 export async function transferMember(_s: StaffState, formData: FormData): Promise<StaffState> {
   const parsed = z
@@ -47,6 +66,7 @@ export async function transferMember(_s: StaffState, formData: FormData): Promis
       from: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
       role: z.enum(["owner", "admin", "member", "viewer"]),
       mode: z.enum(["mover", "adicionar"]),
+      withEnvironments: z.boolean(),
     })
     .safeParse({
       userId: formData.get("userId"),
@@ -54,38 +74,39 @@ export async function transferMember(_s: StaffState, formData: FormData): Promis
       from: formData.get("from") ?? undefined,
       role: formData.get("role"),
       mode: formData.get("mode"),
+      withEnvironments: formData.get("withEnvironments") === "on",
     });
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const who = await requireStaff();
   if (!who) return NOT_STAFF;
   if ("limited" in who) return { message: who.limited };
-  const { userId, to, from, role, mode } = parsed.data;
+  const { userId, to, from, role, mode, withEnvironments } = parsed.data;
   if (mode === "mover" && !from) return { message: "Escolha de qual workspace a pessoa sai." };
   if (mode === "mover" && from === to) return { message: "Origem e destino são o mesmo workspace." };
 
   const admin = createAdminClient();
-  if (mode === "mover" && from) {
-    const { data: current } = await admin.from("workspace_members").select("role").eq("workspace_id", from).eq("user_id", userId).maybeSingle();
-    if (!current) return { message: "A pessoa não está no workspace de origem." };
-    if (current.role === "owner") {
-      const { data: rest } = await admin.from("workspace_members").select("role").eq("workspace_id", from).neq("user_id", userId);
-      const others = rest ?? [];
-      if (others.length > 0 && !others.some((m) => m.role === "owner")) {
-        return { message: "A pessoa é a única owner da origem, que tem outros membros. Promova outro owner antes de mover." };
-      }
-    }
+  if (mode === "adicionar") {
+    const { error } = await admin.from("workspace_members").upsert({ workspace_id: to, user_id: userId, role }, { onConflict: "workspace_id,user_id" });
+    if (error) return { message: "Não foi possível colocar a pessoa no destino." };
+    await audit({ workspaceId: to, userId: who.uid, action: "member.transfer", detail: { member: userId, from: null, to, role, mode } });
+    return done("Pessoa adicionada ao workspace. Os dados dela continuam onde estavam.");
   }
 
-  const { error } = await admin.from("workspace_members").upsert({ workspace_id: to, user_id: userId, role }, { onConflict: "workspace_id,user_id" });
-  if (error) return { message: "Não foi possível colocar a pessoa no destino." };
-  if (mode === "mover" && from) {
-    const { error: delError } = await admin.from("workspace_members").delete().eq("workspace_id", from).eq("user_id", userId);
-    if (delError) return { message: "A pessoa entrou no destino, mas não saiu da origem. Tente remover de novo." };
+  // Mover: tudo ou nada no banco. Sem a migration 0026 não move, para não deixar dados para trás.
+  const { data, error } = await admin.rpc("transfer_member", { p_user: userId, p_from: from, p_to: to, p_role: role, p_with_environments: withEnvironments });
+  if (error) {
+    if (isMissingSchema(error) || error.code === "PGRST202") return MIGRATION_26;
+    if (/única owner/i.test(error.message)) return { message: "A pessoa é a única owner da origem, que tem outros membros. Promova outro owner antes de mover." };
+    if (/mesmo nome/i.test(error.message)) return { message: "O destino já tem um ambiente com o mesmo nome de um ambiente da pessoa. Renomeie antes de mover." };
+    if (/não está no workspace de origem/i.test(error.message)) return { message: "A pessoa não está no workspace de origem." };
+    return { message: "Não foi possível mover a pessoa. Nada foi alterado." };
   }
-  const detail = { member: userId, from: from ?? null, to, role, mode };
+  const counts = (data ?? {}) as Record<string, number>;
+  const detail = { member: userId, from: from ?? null, to, role, mode, with_environments: withEnvironments, moved: counts };
   await audit({ workspaceId: to, userId: who.uid, action: "member.transfer", detail });
-  if (from && from !== to) await audit({ workspaceId: from, userId: who.uid, action: "member.transfer", detail });
-  return done(mode === "mover" ? "Pessoa movida." : "Pessoa adicionada ao workspace.");
+  if (from) await audit({ workspaceId: from, userId: who.uid, action: "member.transfer", detail });
+  revalidatePath("/", "layout");
+  return done(`Pessoa movida. ${movedSummary(counts)}`);
 }
 
 /** Move um ambiente com as coletas, os avisos e os tokens do widget (função move_environment, 0025). */
@@ -114,7 +135,7 @@ export async function moveEnvironment(_s: StaffState, formData: FormData): Promi
   return done(`Ambiente "${env.name}" movido.`);
 }
 
-/** Tipo (time, cliente, pessoal) e arquivamento do workspace. */
+/** Nome, tipo (time, cliente, pessoal) e arquivamento do workspace. */
 export async function updateWorkspaceKind(_s: StaffState, formData: FormData): Promise<StaffState> {
   const parsed = z
     .object({
@@ -130,10 +151,12 @@ export async function updateWorkspaceKind(_s: StaffState, formData: FormData): P
   if ("limited" in who) return { message: who.limited };
   const { workspaceId, kind, name, archived } = parsed.data;
   const admin = createAdminClient();
-  const { data: before } = await admin.from("workspaces").select("archived_at").eq("id", workspaceId).maybeSingle();
+  const { data: before, error: readError } = await admin.from("workspaces").select("archived_at").eq("id", workspaceId).maybeSingle();
+  // Sem a migration 0025 não há tipo nem arquivamento: renomeia só.
+  const nameOnly = Boolean(readError && isMissingSchema(readError));
   const { error } = await admin
     .from("workspaces")
-    .update({ kind, name, archived_at: archived === "sim" ? ((before?.archived_at as string | null) ?? new Date().toISOString()) : null })
+    .update(nameOnly ? { name } : { kind, name, archived_at: archived === "sim" ? ((before?.archived_at as string | null) ?? new Date().toISOString()) : null })
     .eq("id", workspaceId);
   if (error) {
     if (isMissingSchema(error)) return MIGRATION;
