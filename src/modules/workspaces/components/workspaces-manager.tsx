@@ -29,7 +29,7 @@ import type { InviteListItem } from "../invites";
 import { KIND_LABEL, type WorkspaceKind } from "../active";
 import { TEAM_DEFAULT_DOMAIN } from "../invite-shared";
 import { InviteLinks } from "./invite-links";
-import { StaffDeleteWorkspace, StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
+import { StaffBulkTransfer, StaffDeleteWorkspace, StaffMemberTransfer, StaffWorkspaceEdit } from "./staff-inline";
 import { MoveEnvironmentForm } from "./staff-directory";
 import type { StaffEnvironment } from "../staff-queries";
 
@@ -295,12 +295,17 @@ export function WorkspacesManager({
   // Staff: edição do workspace e transferência de um membro (abertas uma de cada vez).
   const [editing, setEditing] = useState(false);
   const [transferring, setTransferring] = useState<string | null>(null);
+  // Staff: seleção para transferir várias pessoas de uma vez.
+  const [picked, setPicked] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [seenClient, setSeenClient] = useState(selectedId);
   if (seenClient !== selectedId) {
     setSeenClient(selectedId);
     setInviting(members.length <= 1);
     setEditing(false);
     setTransferring(null);
+    setPicked([]);
+    setBulkOpen(false);
   }
   const shown = useMemo(() => {
     const words = norm(query).split(/\s+/).filter(Boolean);
@@ -309,6 +314,9 @@ export function WorkspacesManager({
   const { mine, others } = useMemo(() => splitClients(shown), [shown]);
   const selected = workspaces.find((w) => w.id === selectedId) ?? null;
   const sorted = useMemo(() => sortMembers(members), [members]);
+  // Quem já saiu (depois de transferir) deixa de contar na seleção.
+  const chosen = picked.filter((id) => members.some((m) => m.userId === id));
+  const togglePick = (id: string) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   // Usuário de um cliente só: sem a lista de clientes, vai direto aos membros.
   const singleClient = workspaces.length === 1 && !platformRole;
   const canGrantOwner = platformRole === "admin" || selected?.myRole === "owner";
@@ -431,11 +439,44 @@ export function WorkspacesManager({
                 {selected.canManage && inviting && <InvitePanel workspaceId={selected.id} canGrantOwner={canGrantOwner} onClose={() => setInviting(false)} />}
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold">Quem tem acesso</h3>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    {platformRole && sorted.length > 0 && (
+                      <input
+                        type="checkbox"
+                        aria-label="Selecionar todos"
+                        title="Selecionar todos para transferir"
+                        checked={chosen.length === sorted.length}
+                        onChange={(e) => setPicked(e.currentTarget.checked ? sorted.map((m) => m.userId) : [])}
+                        className="size-4 accent-[var(--color-accent)]"
+                      />
+                    )}
+                    Quem tem acesso
+                  </h3>
                   {roleCounts.length > 0 && (
                     <p className="text-xs text-muted">{roleCounts.map(([r, n]) => `${n} ${n === 1 ? ROLE_LABEL[r].toLowerCase() : ROLE_PLURAL[r]}`).join(" · ")}</p>
                   )}
                 </div>
+
+                {platformRole && (chosen.length > 0 || bulkOpen) && (
+                  bulkOpen ? (
+                    <StaffBulkTransfer workspaceId={selected.id} userIds={chosen} workspaces={workspaces} onClose={() => setBulkOpen(false)} />
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent/8 px-3.5 py-2 ring-1 ring-accent/25">
+                      <p className="text-sm">
+                        <strong>{chosen.length}</strong> {chosen.length === 1 ? "pessoa selecionada" : "pessoas selecionadas"}
+                      </p>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => setPicked([])} className="h-8 rounded-lg px-2.5 text-xs text-muted hover:bg-surface-2">
+                          Limpar
+                        </button>
+                        <button type="button" onClick={() => setBulkOpen(true)} className={cn(primary, "h-8 px-3 text-xs")}>
+                          <ArrowRightLeft className="size-3.5" aria-hidden />
+                          Transferir selecionadas
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
 
                 {sorted.length === 0 ? (
                   <p className="rounded-xl bg-surface-2/50 py-8 text-center text-sm text-muted">Ninguém ainda. Convide o responsável pelo workspace como owner.</p>
@@ -445,7 +486,16 @@ export function WorkspacesManager({
                       const isMe = m.userId === currentUserId;
                       const label = m.name ?? m.email ?? "—";
                       return (
-                        <li key={m.userId} className={cn("flex flex-wrap items-center gap-3 px-3.5 py-2.5", isMe && "bg-accent/5")}>
+                        <li key={m.userId} className={cn("flex flex-wrap items-center gap-3 px-3.5 py-2.5", isMe && "bg-accent/5", chosen.includes(m.userId) && "bg-accent/8")}>
+                          {platformRole && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Selecionar ${label}`}
+                              checked={chosen.includes(m.userId)}
+                              onChange={() => togglePick(m.userId)}
+                              className="size-4 shrink-0 accent-[var(--color-accent)]"
+                            />
+                          )}
                           <Avatar label={label} className="size-9 text-xs" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5">

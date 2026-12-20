@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { ArrowRightLeft, Check, LoaderCircle, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { deleteWorkspace, transferMember, updateWorkspaceKind, type StaffState } from "../staff-actions";
+import { deleteWorkspace, transferMember, transferMembers, updateWorkspaceKind, type StaffState } from "../staff-actions";
 import { KIND_LABEL } from "../active";
 import { ROLE_LABEL, ROLE_ORDER, type MemberRole } from "../members-view";
 import type { WorkspaceSummary } from "../queries";
@@ -121,6 +121,102 @@ export function StaffDeleteWorkspace({ workspace }: { workspace: WorkspaceSummar
         <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-sm text-muted hover:bg-surface-2">
           Cancelar
         </button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** Transferência em lote dos membros selecionados (staff). */
+export function StaffBulkTransfer({
+  workspaceId,
+  userIds,
+  workspaces,
+  onClose,
+}: {
+  workspaceId: string;
+  userIds: string[];
+  workspaces: WorkspaceSummary[];
+  onClose: () => void;
+}) {
+  const [state, action, pending] = useActionState(transferMembers, undefined);
+  const [mode, setMode] = useState<"mover" | "adicionar">("mover");
+  const targets = workspaces.filter((w) => w.id !== workspaceId && !w.archived);
+  const n = userIds.length;
+  return (
+    <form action={action} className="space-y-3 rounded-xl bg-surface-2/50 p-4 ring-1 ring-accent/30">
+      <input type="hidden" name="from" value={workspaceId} />
+      {userIds.map((id) => (
+        <input key={id} type="hidden" name="userId" value={id} />
+      ))}
+      <p className="text-sm font-semibold">
+        {n === 0 ? "Nenhuma pessoa selecionada: marque na lista abaixo" : `Transferir ${n} ${n === 1 ? "pessoa selecionada" : "pessoas selecionadas"}`}
+      </p>
+      <div className="flex flex-wrap gap-3 text-xs">
+        <label className="inline-flex items-center gap-1.5">
+          <input type="radio" name="mode" value="mover" checked={mode === "mover"} onChange={() => setMode("mover")} className="accent-[var(--color-accent)]" />
+          Mover (saem deste workspace)
+        </label>
+        <label className="inline-flex items-center gap-1.5">
+          <input type="radio" name="mode" value="adicionar" checked={mode === "adicionar"} onChange={() => setMode("adicionar")} className="accent-[var(--color-accent)]" />
+          Adicionar (continuam aqui também)
+        </label>
+      </div>
+      {mode === "mover" ? (
+        <div className="space-y-1.5 rounded-lg bg-surface p-2.5 text-xs ring-1 ring-border/60">
+          <p className="text-muted">
+            Cada pessoa leva as conversas do assistente, o histórico REST e SOAP, os diagnósticos, as avaliações, as coleções e os WSDLs dela. Cada uma é
+            transferida separadamente: se uma não puder, as outras seguem e a mensagem diz quem ficou e por quê.
+          </p>
+          <label className="inline-flex items-start gap-1.5 font-medium">
+            <input type="checkbox" name="withEnvironments" defaultChecked className="mt-0.5 accent-[var(--color-accent)]" />
+            <span>
+              Levar também os ambientes que cada pessoa criou
+              <span className="block font-normal text-muted">Com credenciais, coletas, avisos e tokens do widget.</span>
+            </span>
+          </label>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">As pessoas passam a ver o destino e continuam aqui; os dados ficam onde estão.</p>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-56 flex-1 space-y-1 text-xs font-medium">
+          Para
+          <select name="to" defaultValue="" required className={cn(field, "w-full")}>
+            <option value="" disabled>
+              Escolha o workspace
+            </option>
+            {(["time", "cliente", "pessoal"] as const).map((kind) => {
+              const list = targets.filter((w) => w.kind === kind);
+              if (list.length === 0) return null;
+              return (
+                <optgroup key={kind} label={KIND_LABEL[kind]}>
+                  {list.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+        </label>
+        <label className="space-y-1 text-xs font-medium">
+          Papel no destino
+          <select name="role" defaultValue="manter" className={cn(field, "block")}>
+            <option value="manter">Manter o papel de cada um</option>
+            {ROLE_ORDER.map((r) => (
+              <option key={r} value={r}>
+                Todos como {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" disabled={pending || n === 0} className={primary}>
+          {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ArrowRightLeft className="size-4" aria-hidden />}
+          {pending ? "Transferindo..." : "Confirmar"}
+        </button>
+        <CloseButton onClose={onClose} />
       </div>
       <Feedback state={state} />
     </form>

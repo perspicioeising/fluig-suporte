@@ -49,17 +49,54 @@ const MOVED_LABEL: [key: string, one: string, many: string][] = [
   ["avaliacoes", "avaliação", "avaliações"],
 ];
 
+function movedParts(counts: Record<string, number>): string[] {
+  return MOVED_LABEL.filter(([k]) => (counts[k] ?? 0) > 0).map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
+}
+
 function movedSummary(counts: Record<string, number>): string {
-  const parts = MOVED_LABEL.filter(([k]) => (counts[k] ?? 0) > 0).map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);
+  const parts = movedParts(counts);
   return parts.length > 0 ? `Foram junto: ${parts.join(", ")}.` : "A pessoa não tinha dados nesse workspace.";
 }
 
+type Role = "owner" | "admin" | "member" | "viewer";
+type TransferResult = { ok: true; counts: Record<string, number> } | { ok: false; message: string; stop?: boolean };
+
 /**
- * Transfere uma pessoa. "adicionar" coloca no destino e mantém onde está (os dados ficam onde
- * estão, ela continua vendo). "mover" tira da origem e leva os dados dela numa transação só
- * (função transfer_member, migration 0026): conversas, histórico, diagnósticos, avaliações,
- * coleções, WSDLs e, se marcado, os ambientes que ela criou. Não deixa a origem sem owner.
+ * Uma transferência. "adicionar" coloca no destino e mantém onde está (os dados ficam onde estão).
+ * "mover" tira da origem e leva os dados numa transação só (transfer_member, migration 0026).
+ * `stop`: erro que vale para todas (ex.: migration ausente), interrompe um lote.
  */
+async function transferOne(
+  actor: string,
+  input: { userId: string; from?: string | undefined; to: string; role: Role; mode: "mover" | "adicionar"; withEnvironments: boolean },
+): Promise<TransferResult> {
+  const { userId, from, to, role, mode, withEnvironments } = input;
+  const admin = createAdminClient();
+  if (mode === "adicionar") {
+    const { error } = await admin.from("workspace_members").upsert({ workspace_id: to, user_id: userId, role }, { onConflict: "workspace_id,user_id" });
+    if (error) return { ok: false, message: "não foi possível colocar a pessoa no destino" };
+    await audit({ workspaceId: to, userId: actor, action: "member.transfer", detail: { member: userId, from: null, to, role, mode } });
+    return { ok: true, counts: {} };
+  }
+  // Mover: tudo ou nada no banco. Sem a migration 0026 não move, para não deixar dados para trás.
+  const { data, error } = await admin.rpc("transfer_member", { p_user: userId, p_from: from, p_to: to, p_role: role, p_with_environments: withEnvironments });
+  if (error) {
+    if (isMissingSchema(error) || error.code === "PGRST202") return { ok: false, message: MIGRATION_26.message, stop: true };
+    if (/única owner/i.test(error.message)) return { ok: false, message: "é a única owner da origem, que tem outros membros (promova outro owner antes)" };
+    if (/mesmo nome/i.test(error.message)) return { ok: false, message: "o destino já tem um ambiente com o mesmo nome de um ambiente da pessoa (renomeie antes)" };
+    if (/não está no workspace de origem/i.test(error.message)) return { ok: false, message: "não está no workspace de origem" };
+    // Só a equipe chega aqui: mostrar o motivo do banco ajuda a resolver (não há segredo nele).
+    console.error("[staff] transfer_member falhou", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+    return { ok: false, message: `${error.message}${error.code ? ` (${error.code})` : ""}` };
+  }
+  const counts = (data ?? {}) as Record<string, number>;
+  const detail = { member: userId, from: from ?? null, to, role, mode, with_environments: withEnvironments, moved: counts };
+  await audit({ workspaceId: to, userId: actor, action: "member.transfer", detail });
+  if (from) await audit({ workspaceId: from, userId: actor, action: "member.transfer", detail });
+  return { ok: true, counts };
+}
+
+/** Transfere uma pessoa (tela Pessoas ou ícone do membro). */
 export async function transferMember(_s: StaffState, formData: FormData): Promise<StaffState> {
   const parsed = z
     .object({
@@ -82,35 +119,84 @@ export async function transferMember(_s: StaffState, formData: FormData): Promis
   const who = await requireStaff();
   if (!who) return NOT_STAFF;
   if ("limited" in who) return { message: who.limited };
-  const { userId, to, from, role, mode, withEnvironments } = parsed.data;
-  if (mode === "mover" && !from) return { message: "Escolha de qual workspace a pessoa sai." };
-  if (mode === "mover" && from === to) return { message: "Origem e destino são o mesmo workspace." };
+  const input = parsed.data;
+  if (input.mode === "mover" && !input.from) return { message: "Escolha de qual workspace a pessoa sai." };
+  if (input.mode === "mover" && input.from === input.to) return { message: "Origem e destino são o mesmo workspace." };
+  const result = await transferOne(who.uid, input);
+  if (!result.ok) {
+    return { message: result.stop ? result.message : `Não foi possível transferir a pessoa: ${result.message}. Nada foi alterado.` };
+  }
+  if (input.mode === "adicionar") return done("Pessoa adicionada ao workspace. Os dados dela continuam onde estavam.");
+  revalidatePath("/", "layout");
+  return done(`Pessoa movida. ${movedSummary(result.counts)}`);
+}
+
+/**
+ * Transfere várias pessoas do mesmo workspace de uma vez (seleção na tela Workspaces). Cada pessoa
+ * é uma transação própria: se uma falhar, as outras seguem, e a mensagem diz quem ficou e por quê.
+ * Papel "manter" usa o papel atual de cada um na origem.
+ */
+export async function transferMembers(_s: StaffState, formData: FormData): Promise<StaffState> {
+  const parsed = z
+    .object({
+      userIds: z.array(z.uuid()).min(1, { error: "Selecione pelo menos uma pessoa." }).max(50, { error: "Selecione no máximo 50 pessoas por vez." }),
+      from: z.uuid(),
+      to: z.uuid({ error: "Escolha o workspace de destino." }),
+      role: z.enum(["manter", "owner", "admin", "member", "viewer"]),
+      mode: z.enum(["mover", "adicionar"]),
+      withEnvironments: z.boolean(),
+    })
+    .safeParse({
+      userIds: [...new Set(formData.getAll("userId").map(String))],
+      from: formData.get("from"),
+      to: formData.get("to"),
+      role: formData.get("role"),
+      mode: formData.get("mode"),
+      withEnvironments: formData.get("withEnvironments") === "on",
+    });
+  if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const who = await requireStaff();
+  if (!who) return NOT_STAFF;
+  if ("limited" in who) return { message: who.limited };
+  const { userIds, from, to, role, mode, withEnvironments } = parsed.data;
+  if (from === to) return { message: "Origem e destino são o mesmo workspace." };
 
   const admin = createAdminClient();
-  if (mode === "adicionar") {
-    const { error } = await admin.from("workspace_members").upsert({ workspace_id: to, user_id: userId, role }, { onConflict: "workspace_id,user_id" });
-    if (error) return { message: "Não foi possível colocar a pessoa no destino." };
-    await audit({ workspaceId: to, userId: who.uid, action: "member.transfer", detail: { member: userId, from: null, to, role, mode } });
-    return done("Pessoa adicionada ao workspace. Os dados dela continuam onde estavam.");
+  const [{ data: rows }, { data: profiles }] = await Promise.all([
+    admin.from("workspace_members").select("user_id, role").eq("workspace_id", from).in("user_id", userIds),
+    admin.from("profiles").select("id, full_name, email").in("id", userIds),
+  ]);
+  const currentRole = new Map((rows ?? []).map((r) => [r.user_id as string, r.role as Role]));
+  const label = new Map((profiles ?? []).map((p) => [p.id as string, ((p.full_name as string | null) ?? (p.email as string | null) ?? "pessoa") as string]));
+  // Owners por último: assim a regra "não deixar a origem sem owner" considera quem ainda vai sair.
+  const order = [...userIds].sort((x, y) => Number(currentRole.get(x) === "owner") - Number(currentRole.get(y) === "owner"));
+
+  let moved = 0;
+  const totals: Record<string, number> = {};
+  const failures: string[] = [];
+  for (const userId of order) {
+    const own = currentRole.get(userId);
+    if (!own) {
+      failures.push(`${label.get(userId) ?? "pessoa"}: não está no workspace de origem`);
+      continue;
+    }
+    const result = await transferOne(who.uid, { userId, from: mode === "mover" ? from : undefined, to, role: role === "manter" ? own : role, mode, withEnvironments });
+    if (!result.ok) {
+      if (result.stop) return moved > 0 ? { message: `${moved} transferida(s); as demais pararam: ${result.message}` } : { message: result.message };
+      failures.push(`${label.get(userId) ?? "pessoa"}: ${result.message}`);
+      continue;
+    }
+    moved += 1;
+    for (const [k, v] of Object.entries(result.counts)) totals[k] = (totals[k] ?? 0) + (typeof v === "number" ? v : 0);
   }
 
-  // Mover: tudo ou nada no banco. Sem a migration 0026 não move, para não deixar dados para trás.
-  const { data, error } = await admin.rpc("transfer_member", { p_user: userId, p_from: from, p_to: to, p_role: role, p_with_environments: withEnvironments });
-  if (error) {
-    if (isMissingSchema(error) || error.code === "PGRST202") return MIGRATION_26;
-    if (/única owner/i.test(error.message)) return { message: "A pessoa é a única owner da origem, que tem outros membros. Promova outro owner antes de mover." };
-    if (/mesmo nome/i.test(error.message)) return { message: "O destino já tem um ambiente com o mesmo nome de um ambiente da pessoa. Renomeie antes de mover." };
-    if (/não está no workspace de origem/i.test(error.message)) return { message: "A pessoa não está no workspace de origem." };
-    // Só a equipe chega aqui: mostrar o motivo do banco ajuda a resolver (não há segredo nele).
-    console.error("[staff] transfer_member falhou", { code: error.code, message: error.message, details: error.details, hint: error.hint });
-    return { message: `Não foi possível mover a pessoa. Nada foi alterado. Motivo: ${error.message}${error.code ? ` (${error.code})` : ""}` };
-  }
-  const counts = (data ?? {}) as Record<string, number>;
-  const detail = { member: userId, from: from ?? null, to, role, mode, with_environments: withEnvironments, moved: counts };
-  await audit({ workspaceId: to, userId: who.uid, action: "member.transfer", detail });
-  if (from) await audit({ workspaceId: from, userId: who.uid, action: "member.transfer", detail });
   revalidatePath("/", "layout");
-  return done(`Pessoa movida. ${movedSummary(counts)}`);
+  revalidatePath("/clientes");
+  const verb = mode === "mover" ? (moved === 1 ? "movida" : "movidas") : moved === 1 ? "adicionada" : "adicionadas";
+  const head = moved > 0 ? `${moved} ${moved === 1 ? "pessoa" : "pessoas"} ${verb}.` : "Ninguém foi transferido.";
+  const extra = mode === "mover" && moved > 0 && movedParts(totals).length > 0 ? ` Foram junto: ${movedParts(totals).join(", ")}.` : "";
+  const fail = failures.length > 0 ? ` Não transferidas: ${failures.join("; ")}.` : "";
+  return { ok: failures.length === 0, message: `${head}${extra}${fail}` };
 }
 
 /** Move um ambiente com as coletas, os avisos e os tokens do widget (função move_environment, 0025). */
