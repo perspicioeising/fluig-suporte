@@ -1,7 +1,8 @@
 import { Suspense } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, Code2, ExternalLink, FileText, History, Info, type LucideIcon } from "lucide-react";
+import { Panel } from "@/components/ui/panel";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ExternalLink, Info } from "lucide-react";
 import { CatalogBackLink } from "@/modules/catalog/components/catalog-back-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -148,15 +149,20 @@ async function EntryDetail({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
+/** Ícone de cada bloco do detalhe (mesmo cartão `Panel` da Análise e do Monitoramento). */
+const BLOCK_ICON: Record<string, LucideIcon> = {
+  Descrição: FileText,
+  Entrada: ArrowDownToLine,
+  Saída: ArrowUpFromLine,
+  "Exemplos da documentação": Code2,
+  Compatibilidade: History,
+};
+
 function Block({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-xl bg-surface p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {aside}
-      </div>
+    <Panel title={title} icon={BLOCK_ICON[title] ?? FileText} aside={aside}>
       {children}
-    </section>
+    </Panel>
   );
 }
 

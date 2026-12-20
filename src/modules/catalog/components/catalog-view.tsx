@@ -34,9 +34,9 @@ export async function CatalogView({
   const facets = await getFacets(search.kind);
 
   return (
-    <>
+    <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm">
       <CatalogFilters search={search} groups={facets.groups} topicsAvailable={facets.topicsAvailable} />
       <CatalogResults search={search} />
-    </>
+    </section>
   );
 }

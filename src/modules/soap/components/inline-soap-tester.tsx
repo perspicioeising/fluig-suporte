@@ -42,6 +42,15 @@ export function InlineSoapTester({
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<SoapExecuteResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // O WSDL pode ser importado com a aba aberta: `op` chega depois do primeiro render e o envelope
+  // (iniciado vazio) precisa ser montado nessa hora. Padrão "ajustar estado durante o render".
+  const [seenOp, setSeenOp] = useState(op?.id ?? null);
+  if ((op?.id ?? null) !== seenOp) {
+    setSeenOp(op?.id ?? null);
+    setEnvelope(op ? buildSoapEnvelope(op) : "");
+    setResponse(null);
+    setError(null);
+  }
 
   // Sem WSDL importado: oferece importar o WSDL ali mesmo (do ambiente ou por arquivo).
   // Ao importar, a página revalida e esta aba passa a receber `op`, mostrando o testador.
