@@ -7,6 +7,21 @@ import { SLOW_CHECKS, type IssueSolution } from "../../solutions-types";
 import { SolutionLink } from "../solution-link";
 import { formatLogTime } from "../../format";
 import { SEVERITY_LABEL, SEVERITY_STYLE } from "./log-styles";
+import { partnerDatasetsInText, partnerNote, partnerOfDataset, type PartnerProduct } from "../../partners";
+
+/** Etiqueta do produto do parceiro (ex.: Admissão Digital), com a explicação no hover. */
+function PartnerTag({ product }: { product: PartnerProduct }) {
+  return (
+    <span className="rounded bg-accent/15 px-1.5 py-px font-sans text-[10px] font-medium text-accent" title={partnerNote(product)}>
+      {product.product} · {product.partner}
+    </span>
+  );
+}
+
+/** Produto do parceiro citado na operação (nome ou datasets). */
+function partnerOfOperation(op: SlowOperation): PartnerProduct | null {
+  return partnerDatasetsInText(op.name)[0]?.product ?? op.datasets?.map((d) => partnerOfDataset(d.name)).find(Boolean) ?? null;
+}
 
 /** 125 -> "2min 5s"; 4000 -> "1h 6min"; 171004 -> "47h 30min". */
 export function formatSeconds(total: number): string {
@@ -77,7 +92,10 @@ export function SlowOperationsCard({
                   {!op.running && op.totalSeconds !== undefined && op.count > 1 && <> · {formatSeconds(op.totalSeconds)} no total</>}
                 </span>
               </div>
-              <p className="mt-1.5 truncate font-mono text-xs" title={op.name}>{op.name}</p>
+              <p className="mt-1.5 flex min-w-0 items-center gap-2 font-mono text-xs">
+                <span className="truncate" title={op.name}>{op.name}</span>
+                {partnerOfOperation(op) && <PartnerTag product={partnerOfOperation(op)!} />}
+              </p>
 
               {(op.datasets?.length || op.processes?.length || op.threads?.length) ? (
                 <div className="mt-2 space-y-1.5 text-xs">
@@ -89,6 +107,12 @@ export function SlowOperationsCard({
                       {op.datasets.slice(0, 8).map((d) => (
                         <span key={d.name} className="rounded-full bg-surface px-2 py-0.5 font-mono ring-1 ring-border/60" title={`${d.count} ocorrência(s); maior tempo ${d.maxSeconds} s`}>
                           {d.name} <span className="text-muted">{formatSeconds(d.maxSeconds)} · {d.count}×</span>
+                          {partnerOfDataset(d.name) && (
+                            <>
+                              {" "}
+                              <PartnerTag product={partnerOfDataset(d.name)!} />
+                            </>
+                          )}
                         </span>
                       ))}
                     </p>
@@ -155,6 +179,7 @@ export function SlowOperationsCard({
                   {op.name}
                   {op.datasets && op.datasets.length > 0 && <span className="text-muted"> · {op.datasets.slice(0, 3).map((d) => d.name).join(", ")}</span>}
                 </span>
+                {partnerOfOperation(op) && <PartnerTag product={partnerOfOperation(op)!} />}
                 {op.kind && <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-muted ring-1 ring-border/60">{SLOW_KIND_LABEL[op.kind]}</span>}
                 <span className="shrink-0 text-muted tabular-nums">{op.count}×</span>
               </li>

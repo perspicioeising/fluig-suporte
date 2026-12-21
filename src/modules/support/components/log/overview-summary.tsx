@@ -1,8 +1,9 @@
-import { ArrowRight, CircleCheck, Clock, HelpCircle, OctagonAlert, Power, Search, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, CircleCheck, Clock, HelpCircle, OctagonAlert, Power, Search, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isSlowMonitorLine, issueMatches, KNOWN_ISSUES, type Severity } from "../../known-issues";
 import type { AnalysisResult } from "../../stream-reader";
 import { formatLogTime } from "../../format";
+import { partnerDatasetsInAnalysis, partnerLabel, partnerNote } from "../../partners";
 
 type Tone = "danger" | "warning" | "muted";
 const TONE = {
@@ -114,6 +115,7 @@ export function OverviewSummary({
           ? "Nenhum problema conhecido nem reinício neste log"
           : "Só pontos informativos neste log";
   const StatusIcon = status === "muted" ? CircleCheck : status === "danger" ? OctagonAlert : TriangleAlert;
+  const partners = partnerDatasetsInAnalysis(result);
 
   return (
     <section className={cn("rounded-xl bg-gradient-to-br to-surface to-60% p-5 shadow-[var(--elevation-panel)]", TONE[status].tint)}>
@@ -130,6 +132,22 @@ export function OverviewSummary({
           </p>
         </div>
       </div>
+
+      {partners.map(({ product, datasets }) => (
+        <div key={product.id} className="mt-3 flex items-start gap-2.5 rounded-lg bg-accent/10 px-3 py-2.5 text-xs ring-1 ring-accent/25">
+          <Building2 className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+          <p className="min-w-0">
+            <span className="font-semibold">{partnerLabel(product)}</span>: {partnerNote(product)} Neste log:{" "}
+            {datasets.slice(0, 8).map((d, i) => (
+              <span key={d}>
+                {i > 0 && ", "}
+                <code className="font-mono">{d}</code>
+              </span>
+            ))}
+            {datasets.length > 8 && ` e mais ${datasets.length - 8}`}.
+          </p>
+        </div>
+      ))}
 
       {items.length > 0 && (
         <>

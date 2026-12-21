@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { datasetFields, runDataset, searchDatasets, type DatasetInfo, type DatasetOutcome } from "../actions";
 import { CONSTRAINT_TYPES, datasetSnippet, toCsv } from "../dataset";
 import { loadDevtools, saveDevtools } from "../persistence";
+import { partnerNote, partnerOfDataset } from "@/modules/support/partners";
 
 const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none";
 type Constraint = { field: string; initial: string; final: string; type: (typeof CONSTRAINT_TYPES)[number] };
@@ -127,6 +128,9 @@ export function DatasetView({ environmentId }: { environmentId: string }) {
                 placeholder="Ex.: colleague, ds_meu_dataset…"
                 className={cn(field, "w-full font-mono")}
               />
+              {partnerOfDataset(datasetId) && (
+                <p className="text-[11px] text-accent">{partnerNote(partnerOfDataset(datasetId)!)}</p>
+              )}
               <datalist id="ds-suggestions">
                 {suggestions.map((s) => (
                   <option key={s.id} value={s.id}>{s.description ?? ""}{s.type ? ` · ${s.type}` : ""}</option>

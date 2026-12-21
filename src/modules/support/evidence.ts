@@ -5,6 +5,7 @@
  * ainda redige segredos no servidor, mas aqui já evitamos despejar o log inteiro.
  */
 
+import { partnerDatasetsInAnalysis, partnerNote } from "./partners";
 import { describeSlowOperation } from "./slow-ops";
 import type { AnalysisResult } from "./stream-reader";
 import type { ParsedConfig } from "./config-parser";
@@ -81,6 +82,12 @@ export function buildEvidenceText(pkg: EvidencePackage, maxErrorGroups = 8): str
           .map((g) => `- [${g.level} ${g.count}×] ${g.exception ? `${g.exception}: ` : ""}${g.sample.slice(0, 160)}`)
           .join("\n"),
       );
+    }
+
+    const partners = partnerDatasetsInAnalysis(pkg.logAnalysis);
+    if (partners.length > 0) {
+      parts.push("### Produtos de parceiros no log (informe ao usuário ao citar esses datasets)");
+      parts.push(partners.map(({ product, datasets }) => `- ${partnerNote(product)} Datasets no log: ${datasets.slice(0, 10).join(", ")}.`).join("\n"));
     }
 
     if (pkg.logAnalysis.slowOperations.length > 0) {

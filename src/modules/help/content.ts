@@ -408,6 +408,10 @@ No topo ficam o arquivo, o total de eventos, o período e quatro **KPIs clicáve
 - **Erros sem regra conhecida:** o que nenhuma regra reconheceu, do mais frequente para o menos, com atalho para o Explorador. As linhas do JSChronos não entram aqui (já estão em Operações lentas).
 - **Operações lentas (JSChronos):** conta como lenta o que "executou por" mais de **30 segundos** e o que "já está sendo executado" (ainda rodando). Datasets e customizações que terminaram entre 5 e 30 segundos aparecem à parte, em **Atenção**, sem contar como lentas. A lista vai da mais lenta para a menos, com datasets, processos e threads envolvidos, "thread presa" quando segue em execução há mais de 1 hora, e o artigo **Como avaliar lentidão em Datasets avançados** quando a operação envolve dataset.
 
+### Produtos de parceiros
+
+Datasets com o prefixo ‵ds_dpf‵ são do **Admissão Digital**, solução da parceira **Digite** construída sobre o Fluig (Fluig personalizado). Quando aparecem no log, a Visão geral avisa, as operações lentas mostram a etiqueta **Admissão Digital · Digite**, o relatório técnico e a IA do log informam o produto, e o DevTools avisa ao consultar um desses datasets.
+
 ### Explorador de eventos
 
 Erros e avisos com detalhe: de cada padrão ficam as primeiras 15 e as últimas 5 ocorrências (avisos: 6 e 5), e todas as linhas ficam indexadas para abrir qualquer ocorrência. As contagens (×) são do arquivo inteiro; com período selecionado são exatas, com busca por texto aparecem como aproximadas (≈).

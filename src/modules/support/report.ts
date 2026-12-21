@@ -8,6 +8,7 @@ import { ADVANCED_DATASET_ARTICLE, relatesToDatasets, slowOperationMarkdown } fr
 import type { Source } from "@/modules/assistant/types";
 import type { EvidencePackage } from "./evidence";
 import { formatBytes, formatLogTime } from "./format";
+import { partnerDatasetsInAnalysis, partnerLabel, partnerNote } from "./partners";
 
 const SEVERITY_ORDER = { alta: 0, media: 1, baixa: 2 } as const;
 const SEVERITY_LABEL = { alta: "Alta", media: "Média", baixa: "Baixa" } as const;
@@ -54,6 +55,9 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
     L.push(`- **Eventos:** ${s.totalEvents.toLocaleString("pt-BR")} — ERROR: ${s.counts.ERROR}, WARN: ${s.counts.WARN}, FATAL: ${s.counts.FATAL}`);
     if (s.firstEpochMs !== null && s.lastEpochMs !== null) {
       L.push(`- **Período:** ${formatLogTime(s.firstEpochMs)} a ${formatLogTime(s.lastEpochMs)}`);
+    }
+    for (const { product, datasets } of partnerDatasetsInAnalysis(pkg.logAnalysis)) {
+      L.push(`- **${partnerLabel(product)}:** ${partnerNote(product)} Neste log: ${datasets.slice(0, 8).map((d) => `\`${d}\``).join(", ")}${datasets.length > 8 ? ` e mais ${datasets.length - 8}` : ""}.`);
     }
 
     const av = s.availability;

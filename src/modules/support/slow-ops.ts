@@ -1,3 +1,4 @@
+import { partnerOfDataset } from "./partners";
 /**
  * Regras das operações lentas registradas pelo JSChronos (monitor do Fluig). Código puro, testado.
  *
@@ -181,7 +182,10 @@ export function slowOperationMarkdown(op: SlowSummary): string {
   }
   if (op.datasets?.length) {
     L.push(op.datasets.length === 1 ? "  - Dataset envolvido:" : "  - Datasets envolvidos:");
-    for (const d of op.datasets.slice(0, 5)) L.push(`    - \`${d.name}\`: ${vezes(d.count)}, até ${formatSeconds(d.maxSeconds)}`);
+    for (const d of op.datasets.slice(0, 5)) {
+      const partner = partnerOfDataset(d.name);
+      L.push(`    - \`${d.name}\`: ${vezes(d.count)}, até ${formatSeconds(d.maxSeconds)}${partner ? ` — ${partner.product} (${partner.partner})` : ""}`);
+    }
     if (op.datasets.length > 5) L.push(`    - e mais ${op.datasets.length - 5}`);
   }
   if (op.processes?.length) L.push(`  - Processos: ${op.processes.slice(0, 5).map((p) => `\`${p}\``).join(", ")}`);
