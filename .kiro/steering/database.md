@@ -37,7 +37,7 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 26. `transfer_member_data` — FKs compostas (`saved_requests`, `request_history`, `soap_operations`, `ai_messages`) com `ON UPDATE CASCADE`; `transfer_member(user, from, to, role, with_environments)` (só service_role) move a participação e os dados da pessoa numa transação (conversas, histórico, diagnósticos, avaliações, coleções, WSDLs e, opcional, os ambientes que ela criou). Vínculos de outras pessoas com ambientes que saem ficam na origem sem o `environment_id`; nada é apagado.
 27. `support_cases` — casos resolvidos do Zendesk/Jira (`support_cases`, `support_case_signals` com a assinatura normalizada do log, `support_case_refs` com o número do ticket). Casos e sinais: leitura para `authenticated`; refs: só `private.can_see_case_refs()` (staff ou membro de workspace `kind = 'time'`). Gravação só pela importação (service role). Módulo puro em `src/modules/cases/`.
 
-Aplicadas pelo usuário até a 26; a 27 ainda não.
+Aplicadas pelo usuário até a 27.
 
 ## Regras de RLS e gravação
 
