@@ -1,0 +1,88 @@
+/**
+ * Limpeza e anonimização do texto dos tickets, antes de qualquer processamento ou envio à IA.
+ * Ordem: HTML → texto; corta resposta citada e e-mail encaminhado; tira assinatura, saudações e
+ * rodapés automáticos; anonimiza (segredos, e-mails, CPF, CNPJ, IPs, telefones, domínios de cliente e
+ * os nomes conhecidos do ticket). O trecho de log é preservado (é a evidência). Código puro.
+ */
+import { anonymize } from "@/modules/feedback/anonymize";
+
+const ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
+
+/** HTML do Zendesk → texto, mantendo quebras de parágrafo, itens de lista e blocos de código. */
+export function htmlToText(input: string): string {
+  if (!/<[a-z][\s\S]*>/i.test(input)) return input;
+  return input
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6]|pre|blockquote)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "- ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(?:nbsp|amp|lt|gt|quot|#39|apos);/g, (m) => ENTITIES[m] ?? m)
+    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCharCode(Number(n)));
+}
+
+/** Onde começa a resposta citada / encaminhada (o resto do e-mail repete a conversa). */
+const QUOTE_START = [
+  /^\s*(?:Em|On)\s.{4,120}(?:escreveu|wrote)\s*:\s*$/im,
+  /^\s*-{2,}\s*(?:Mensagem original|Original Message|Forwarded message|Mensagem encaminhada)\s*-{2,}/im,
+  /^\s*(?:De|From)\s*:.+\n\s*(?:Enviad[oa](?: em)?|Sent|Data|Date)\s*:/im,
+  /^\s*##-\s*(?:Digite sua resposta acima desta linha|Please type your reply above this line)/im,
+];
+
+/** Assinatura e despedida: daqui para baixo, só contato e cargo. */
+const SIGNATURE_START = [
+  /^\s*(?:Atenciosamente|Att\.?|Abraços?|Obrigad[oa]|Grat[oa]|Cordialmente|Saudações|Regards|Best regards|Thanks)[,!.]?\s*$/im,
+  /^\s*--\s*$/m,
+  /^\s*Enviado do meu (?:iPhone|Android|celular)/im,
+];
+
+/** Linhas sem conteúdo técnico (cumprimentos, avisos automáticos, rodapés de pesquisa). */
+const NOISE_LINES = [
+  /^\s*(?:Olá|Oi|Bom dia|Boa tarde|Boa noite|Prezad[oa]s?|Caro|Hello|Hi)\b[^.\n]{0,60}[,!.]?\s*$/i,
+  /^\s*(?:Este é um e-mail automático|Esta mensagem foi enviada automaticamente|Não responda este e-mail)/i,
+  /^\s*(?:Avalie (?:o|nosso) atendimento|Como você avalia|Responda a pesquisa)/i,
+  /^\s*\[?(?:imagem|image|anexo|attachment)[^\]]*\]?\s*$/i,
+];
+
+function cutAt(text: string, patterns: RegExp[]): string {
+  let end = text.length;
+  for (const re of patterns) {
+    const m = re.exec(text);
+    // Ignora "assinatura" logo no começo (texto curto que só cumprimenta).
+    if (m && m.index > 0 && m.index < end) end = m.index;
+  }
+  return text.slice(0, end);
+}
+
+/** Texto limpo de um comentário (ainda sem anonimizar). */
+export function cleanComment(raw: string): string {
+  let t = htmlToText(raw).replace(/\r\n?/g, "\n");
+  t = cutAt(t, QUOTE_START);
+  t = t
+    .split("\n")
+    .filter((l) => !/^\s*>/.test(l))
+    .join("\n");
+  t = cutAt(t, SIGNATURE_START);
+  t = t
+    .split("\n")
+    .filter((l) => !NOISE_LINES.some((re) => re.test(l)))
+    .join("\n");
+  return t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Telefones brasileiros e internacionais comuns: (11) 91234-5678, +55 11 3333-4444. */
+const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
+
+/**
+ * Anonimiza um texto do ticket: a regra das avaliações (segredos, e-mail, CPF, CNPJ, IP, domínio de
+ * URL de cliente) + telefones + os nomes conhecidos do ticket (organização, solicitante, agentes),
+ * trocados por marcadores. Nomes com menos de 3 letras não são trocados (falso positivo).
+ */
+export function anonymizeTicketText(text: string, knownNames: string[] = []): string {
+  let t = anonymize(text).replace(PHONE, "<telefone>");
+  const names = [...new Set(knownNames.map((n) => n.trim()).filter((n) => n.replace(/[^\p{L}]/gu, "").length >= 3))].sort((a, b) => b.length - a.length);
+  for (const n of names) t = t.replace(new RegExp(`(?<![\\p{L}\\d])${escape(n)}(?![\\p{L}\\d])`, "giu"), "<nome>");
+  return t;
+}

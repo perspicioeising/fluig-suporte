@@ -1,0 +1,130 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { anonymizeTicketText, cleanComment, htmlToText } from "../src/modules/cases/clean";
+import { classifyTicket } from "../src/modules/cases/classify";
+import { isGrounded, parseModelJson, renderTicket, toResolvedCase } from "../src/modules/cases/extract";
+import { groupBySignature } from "../src/modules/cases/merge";
+import { prepareTicket } from "../src/modules/cases/prepare";
+import { logSignalsOf } from "../src/modules/cases/signals";
+import type { SourceTicket, TicketComment } from "../src/modules/cases/types";
+import { normalizeLogMessage } from "../src/modules/support/log-citations";
+
+const STACK = `2026-12-18 10:01:02,345 ERROR [com.fluig.indexer.SolrIndexer] (default task-12) Failed to index document(s): Error from server at http://solr:8983/solr: Error loading class 'solr.extraction.ExtractingRequestHandler'
+\tat com.fluig.indexer.SolrIndexer.index(SolrIndexer.java:120)`;
+
+const c = (id: string, author: TicketComment["author"], body: string, pub = true): TicketComment => ({ id, author, public: pub, createdAt: "2026-12-18T10:00:00Z", body });
+
+const ticket = (over: Partial<SourceTicket> = {}): SourceTicket => ({
+  system: "zendesk",
+  instance: "nova",
+  id: "123456",
+  subject: "Documentos não aparecem na busca",
+  status: "solved",
+  type: "incident",
+  group: "Fluig Squad Documentos",
+  tags: [],
+  createdAt: "2026-12-18T09:00:00Z",
+  solvedAt: "2026-12-19T12:00:00Z",
+  fluigVersion: "1.8.2",
+  jiraKeys: [],
+  knownNames: ["ACME Indústria", "João Silva"],
+  comments: [
+    c("1", "cliente", `<p>Bom dia,</p><p>Na ACME Indústria os documentos não aparecem na busca. Segue o log:</p><pre>${STACK}</pre><p>Atenciosamente,</p><p>João Silva<br>(11) 91234-5678</p>`),
+    c("2", "agente", "Olá!\nIdentificamos que o módulo de extração do Solr não estava carregado. Ajustamos o solrconfig.xml incluindo a lib de extração e reiniciamos o Solr.\n\nEm 18/12/2026 10:05, João Silva escreveu:\n> segue o log"),
+    c("3", "cliente", "Funcionou, os documentos voltaram a aparecer na busca. Obrigado!"),
+  ],
+  ...over,
+});
+
+test("htmlToText e cleanComment: tiram HTML, saudação, assinatura e resposta citada; o log fica", () => {
+  const t = cleanComment(ticket().comments[0].body);
+  assert.ok(!/<p>|Bom dia|Atenciosamente|91234/.test(t), t);
+  assert.match(t, /Error loading class 'solr\.extraction\.ExtractingRequestHandler'/);
+  const reply = cleanComment(ticket().comments[1].body);
+  assert.ok(!/escreveu|segue o log/.test(reply), reply);
+  assert.match(reply, /Ajustamos o solrconfig\.xml/);
+  assert.equal(htmlToText("a &amp; b&nbsp;c"), "a &amp; b&nbsp;c", "sem tag, o texto não é tratado como HTML");
+});
+
+test("anonymizeTicketText: nomes conhecidos, telefone, e-mail, CNPJ e domínio do cliente", () => {
+  const t = anonymizeTicketText("João Silva (joao@acme.com.br, 11 91234-5678) da ACME Indústria, CNPJ 12.345.678/0001-90, em https://fluig.acme.com.br/portal", ["ACME Indústria", "João Silva", "Jo"]);
+  assert.ok(!/João|ACME|acme|91234|12\.345/.test(t), t);
+  assert.match(t, /<nome>.*<e-mail>.*<telefone>.*<cnpj>.*https:\/\/<servidor>\/portal/);
+});
+
+test("logSignalsOf: a assinatura do ticket é a mesma do erro no server.log", () => {
+  const signals = logSignalsOf([c("c1", "cliente", STACK)]);
+  assert.ok(signals.length >= 1);
+  const logNorm = normalizeLogMessage("Failed to index document(s): Error from server at http://outro:8983/solr: Error loading class 'solr.extraction.ExtractingRequestHandler'");
+  assert.ok(signals.some((s) => s.norm === logNorm), JSON.stringify(signals));
+});
+
+test("classifyTicket: erro com stack trace; dúvida de como fazer; indefinido no meio", () => {
+  assert.equal(classifyTicket(ticket()).kind, "erro");
+  const duvida = classifyTicket({ type: "question", tags: [], subject: "Como faço para configurar o SMTP?", comments: [c("1", "cliente", "Gostaria de saber como configurar o envio de e-mails.")] });
+  assert.equal(duvida.kind, "duvida");
+  assert.equal(classifyTicket({ type: null, tags: [], subject: "Ajuste no portal", comments: [c("1", "cliente", "Preciso de ajuda com o portal.")] }).kind, "indefinido");
+});
+
+test("prepareTicket: filtra grupo e status; numera os comentários; anonimiza", () => {
+  assert.equal(prepareTicket(ticket({ group: "Outro grupo" })).skip, "grupo fora da lista");
+  assert.equal(prepareTicket(ticket({ status: "open" })).skip, "status open");
+  const { prepared } = prepareTicket(ticket());
+  assert.ok(prepared);
+  assert.deepEqual(prepared.comments.map((x) => x.id), ["c1", "c2", "c3"]);
+  assert.ok(!prepared.comments.some((x) => /ACME|João/.test(x.body)));
+  assert.equal(prepared.rule.kind, "erro");
+  assert.ok(prepared.signals.length >= 1);
+  const rendered = renderTicket(prepared.ticket, prepared.comments);
+  assert.match(rendered, /^<ticket>[\s\S]*\[c2\] AGENTE[\s\S]*<\/ticket>$/);
+});
+
+test("toResolvedCase: só fica o que tem trecho literal no ticket; hipótese não vira causa", () => {
+  const { prepared } = prepareTicket(ticket());
+  assert.ok(prepared);
+  const model = `\`\`\`json
+{"tipo":"erro","titulo":"Solr não indexa: módulo de extração não carregado","resolvido":true,"versao_fluig":"1.8.2",
+ "problema":{"valor":"Documentos não aparecem na busca.","evidencia":"os documentos não aparecem na busca","comentario":"c1"},
+ "causa":{"valor":"O módulo de extração do Solr não estava carregado.","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":true},
+ "solucao":{"valor":"Inclua a lib de extração no solrconfig.xml e reinicie o Solr.","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração e reiniciamos o Solr","comentario":"c2"},
+ "resposta":null}
+\`\`\``;
+  const { case: k, errors } = toResolvedCase(parseModelJson(model), prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind);
+  assert.deepEqual(errors, []);
+  assert.ok(k);
+  assert.equal(k.kind, "erro");
+  assert.ok(k.cause && k.resolution && k.problem);
+  assert.equal(k.confidence, 1);
+
+  // Trecho inventado é descartado; causa como hipótese não conta.
+  const bad = parseModelJson(
+    `{"tipo":"erro","titulo":"Caso de teste","resolvido":true,"causa":{"valor":"Falta de memória","evidencia":"o servidor estava sem memória","comentario":"c2","confirmada":true},"solucao":{"valor":"Reinicie","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração","comentario":"c9"}}`,
+  );
+  const r2 = toResolvedCase(bad, prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind).case!;
+  assert.equal(r2.cause, null);
+  assert.ok(r2.notes.some((n) => /causa descartado/.test(n)));
+  assert.equal(r2.resolution?.commentId, "c2", "id errado é corrigido quando o trecho existe em outro comentário");
+  const hyp = parseModelJson(`{"tipo":"erro","titulo":"Caso de teste","resolvido":true,"causa":{"valor":"Módulo","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":false}}`);
+  assert.equal(toResolvedCase(hyp, prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind).case!.cause, null);
+  assert.equal(toResolvedCase({ tipo: "x" }, prepared.ticket, prepared.comments, [], "erro").case, null);
+});
+
+test("isGrounded: ignora acento, caixa e pontuação; recusa trecho curto", () => {
+  const cs = [c("c1", "agente", "Reiniciamos o serviço do Solr, e a indexação voltou.")];
+  assert.ok(isGrounded("reiniciamos o servico do solr e a indexacao voltou", "c1", cs).ok);
+  assert.ok(!isGrounded("reinicie", "c1", cs).ok);
+});
+
+test("groupBySignature: o mesmo erro em vários tickets vira um grupo, causa mais vista primeiro", () => {
+  const { prepared } = prepareTicket(ticket());
+  const base = toResolvedCase(
+    parseModelJson(`{"tipo":"erro","titulo":"Solr","resolvido":true,"causa":{"valor":"Módulo de extração não carregado","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":true}}`),
+    prepared!.ticket,
+    prepared!.comments,
+    prepared!.signals,
+    "erro",
+  ).case!;
+  const groups = groupBySignature([base, { ...base, source: { ...base.source, id: "999" } }]);
+  assert.equal(groups[0].cases.length, 2);
+  assert.equal(groups[0].causes[0].count, 2);
+});
