@@ -104,6 +104,24 @@
   --animate-fade-in: fade-in 180ms ease-out both;
   --animate-slide-in-right: slide-in-right 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+  /* Páginas de erro (404 etc.): o planeta flutua e o satélite orbita, devagar. */
+  --animate-hubble-float: hubble-float 7s ease-in-out infinite;
+  --animate-hubble-orbit: hubble-orbit 28s linear infinite;
+
+  @keyframes hubble-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes hubble-orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 
   @keyframes fade-in {
     from {
