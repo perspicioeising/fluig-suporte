@@ -7,7 +7,7 @@ fileMatchPattern: ['supabase/migrations/**', 'src/modules/**/queries.ts', 'src/m
 
 Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado manualmente** pelo usuário no SQL Editor (nesta ordem). Validação local pode usar PGlite num diretório temporário.
 
-## Migrations (`20261104000001` a `20261221000026`)
+## Migrations (`20261104000001` a `20261222000027`)
 
 1. `core_workspaces` — `profiles`, `workspaces`, `workspace_members` (papéis), RLS e helpers `is_workspace_member(uuid)` e `has_workspace_role(uuid, text[])`.
 2. `catalog` — `catalog_sources`; `catalog_entries` (`kind`: `rest_new|rest_old|soap|sdk`); `catalog_parameters`. Índices: `kind`, `tags` (GIN), `name` (trigram).
@@ -35,8 +35,9 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 24. `ai_feedback_auto_meta` — origem automática (lacunas) e versão da configuração de cada resposta.
 25. `workspace_teams` — `workspaces.kind` (`time|cliente|pessoal`) e `archived_at`; `private.is_totvs_email` e novo `handle_new_user` (sem workspace pessoal para e-mail TOTVS, convite por e-mail ou cadastro com `invite` nos metadados); `workspace_invites` (só hash do token; RLS sem policies, só service role); FKs de `monitoring_snapshots`/`notifications` com `ON UPDATE CASCADE` e `move_environment(env, target)` (só service_role).
 26. `transfer_member_data` — FKs compostas (`saved_requests`, `request_history`, `soap_operations`, `ai_messages`) com `ON UPDATE CASCADE`; `transfer_member(user, from, to, role, with_environments)` (só service_role) move a participação e os dados da pessoa numa transação (conversas, histórico, diagnósticos, avaliações, coleções, WSDLs e, opcional, os ambientes que ela criou). Vínculos de outras pessoas com ambientes que saem ficam na origem sem o `environment_id`; nada é apagado.
+27. `support_cases` — casos resolvidos do Zendesk/Jira (`support_cases`, `support_case_signals` com a assinatura normalizada do log, `support_case_refs` com o número do ticket). Casos e sinais: leitura para `authenticated`; refs: só `private.can_see_case_refs()` (staff ou membro de workspace `kind = 'time'`). Gravação só pela importação (service role). Módulo puro em `src/modules/cases/`.
 
-Aplicadas pelo usuário até a 24.
+Aplicadas pelo usuário até a 26; a 27 ainda não.
 
 ## Regras de RLS e gravação
 
