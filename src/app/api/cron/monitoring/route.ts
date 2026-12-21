@@ -12,7 +12,7 @@ import { weeklyMessage, weeklySection } from "@/modules/monitoring/weekly-report
 /**
  * Coleta agendada (pg_cron do Supabase, migrations 0010 e 0013) que alimenta o histórico de métricas
  * dos ambientes Basic ativos e dispara os avisos. O cron chama a cada 15 min; cada ambiente é
- * coletado no próprio intervalo (15, 30 ou 60 min). Com `?resumo=semanal`, envia o resumo da semana
+ * coletado no próprio intervalo (3, 5, 15, 30 ou 60 min; com a migration 0028 o cron roda a cada minuto). Com `?resumo=semanal`, envia o resumo da semana
  * ao Google Chat. Só leitura no Fluig. Protegida por CRON_SECRET ("Authorization: Bearer <segredo>").
  */
 export const maxDuration = 60;
@@ -91,7 +91,8 @@ export async function GET(request: NextRequest) {
   /** Coleta de um ambiente (só leitura no Fluig); o resultado entra nos contadores. */
   async function collectOne(env: Env) {
     try {
-      if (!isCollectionDue(await lastCollectedAt(admin, env.id), Date.now(), normalizeInterval(env.monitoring_interval_minutes))) {
+      const interval = normalizeInterval(env.monitoring_interval_minutes);
+      if (!isCollectionDue(await lastCollectedAt(admin, env.id), Date.now(), interval)) {
         counts.notDue++;
         return;
       }
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
         counts.failed++;
         return;
       }
-      const trend = await recordAndLoadTrend(admin, env, outcome.snapshot, "agendada");
+      const trend = await recordAndLoadTrend(admin, env, outcome.snapshot, "agendada", interval);
       if (trend.available) counts.collected++;
       else counts.failed++;
       const sent = await notifyAlerts(

@@ -31,6 +31,59 @@ export type TrendPoint = {
   startedAt?: number | null;
 };
 
+/** Pontos que a Linha do tempo desenha por período (acima disso, rarefaz). */
+export const MAX_TIMELINE_POINTS = 2000;
+
+const THIN_FIELDS = [
+  "heapUsed",
+  "memoryUsed",
+  "diskUsed",
+  "logSize",
+  "users",
+  "threads",
+  "alerts",
+  "servicesFailing",
+  "heapPeak",
+  "metaspaceUsed",
+  "threadsPeak",
+  "healthMs",
+  "jvmHeapUsed",
+  "nonHeapUsed",
+] as const satisfies readonly (keyof TrendPoint)[];
+
+/**
+ * Rarefaz o histórico para desenhar períodos longos (ex.: 30 dias com coleta a cada 3 min) sem
+ * perder o que os gráficos mostram: amostra espaçada por igual (média e mínimo continuam fiéis) e
+ * mantém sempre o pico e o mínimo de cada indicador, os reinícios (troca de startedAt) e as trocas
+ * de nó do cluster, além do primeiro e do último ponto. Pontos inteiros, em ordem. Pura.
+ */
+export function thinPoints(points: TrendPoint[], max = MAX_TIMELINE_POINTS): TrendPoint[] {
+  if (points.length <= max) return points;
+  const keep = new Set<number>([0, points.length - 1]);
+  for (const f of THIN_FIELDS) {
+    let hi = -1;
+    let lo = -1;
+    points.forEach((p, i) => {
+      const v = p[f];
+      if (typeof v !== "number") return;
+      if (hi < 0 || v > (points[hi][f] as number)) hi = i;
+      if (lo < 0 || v < (points[lo][f] as number)) lo = i;
+    });
+    if (hi >= 0) keep.add(hi);
+    if (lo >= 0) keep.add(lo);
+  }
+  for (let i = 1; i < points.length; i++) {
+    if ((points[i].startedAt ?? null) !== (points[i - 1].startedAt ?? null) || (points[i].clusterNode ?? null) !== (points[i - 1].clusterNode ?? null)) {
+      keep.add(i);
+      keep.add(i - 1);
+    }
+  }
+  const budget = Math.max(0, max - keep.size);
+  const step = points.length / Math.max(1, budget);
+  for (let j = 0; j < budget; j++) keep.add(Math.min(points.length - 1, Math.floor(j * step)));
+  return [...keep].sort((a, b) => a - b).map((i) => points[i]);
+}
+
 export type DiskProjection =
   | { kind: "enche"; days: number; growthPerDay: number }
   | { kind: "estavel"; growthPerDay: number }

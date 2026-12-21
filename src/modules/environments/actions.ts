@@ -119,6 +119,8 @@ export async function createEnvironment(
   if (intervalError && !isMissingColumn(intervalError)) {
     console.error("[ambientes] intervalo não gravado", { code: intervalError.code, message: intervalError.message });
   }
+  // 3 e 5 min sem a migration 0028 (check 23514): o ambiente fica com o padrão e a tela avisa.
+  const intervalNote = intervalError?.code === "23514" ? " Os intervalos de 3 e 5 minutos exigem a migration 0028; ficou o padrão de 15 minutos." : "";
 
   await audit({
     workspaceId: workspace.workspaceId,
@@ -127,7 +129,7 @@ export async function createEnvironment(
     detail: { name: parsed.data.name, base_url: baseUrl, auth_type: parsed.data.auth_type, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes },
   });
   revalidatePath("/ambientes");
-  return { ok: true, message: "Ambiente criado. Agora cadastre as credenciais, se houver." };
+  return { ok: true, message: `Ambiente criado. Agora cadastre as credenciais, se houver.${intervalNote}` };
 }
 
 export async function updateEnvironment(
@@ -176,6 +178,12 @@ export async function updateEnvironment(
     .update({ ...changes, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
     .eq("id", id.data);
   if (error && isMissingColumn(error)) ({ error } = await supabase.from("fluig_environments").update(changes).eq("id", id.data));
+  // 3 e 5 min sem a migration 0028 (check 23514): salva o resto e avisa.
+  let intervalWarning = "";
+  if (error?.code === "23514") {
+    ({ error } = await supabase.from("fluig_environments").update(changes).eq("id", id.data));
+    intervalWarning = " Os intervalos de 3 e 5 minutos exigem a migration 0028; o intervalo anterior foi mantido.";
+  }
 
   if (error) {
     return {
@@ -211,7 +219,7 @@ export async function updateEnvironment(
     },
   });
   revalidatePath("/ambientes");
-  return { ok: true, message: "Ambiente atualizado." };
+  return { ok: true, message: `Ambiente atualizado.${intervalWarning}` };
 }
 
 /**

@@ -328,7 +328,7 @@ export function TimelinePanel({ trend, envName }: { trend: TrendResult | null; e
           <ChartLine className="mx-auto size-6 text-muted" aria-hidden />
           <p className="mt-2 font-medium">Ainda há poucas coletas neste período</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-            A coleta agendada roda no intervalo escolhido em Coleta agendada (de 15 minutos a 1 hora). Os gráficos se completam
+            A coleta agendada roda no intervalo escolhido em Coleta agendada (de 3 minutos a 1 hora). Os gráficos se completam
             conforme os dados chegam; escolha um período maior para ver o histórico já guardado.
           </p>
         </div>

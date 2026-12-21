@@ -493,7 +493,7 @@ O **sino** no cabeçalho mostra os avisos do Monitoramento: disco a partir de 80
 
 ### Coleta automática
 
-O Supabase chama a coleta a cada 15 minutos (pg_cron), e cada ambiente ativo com acesso ao portal é coletado no intervalo escolhido **no cadastro do ambiente** (Ambientes): a cada 15 min (padrão), 30 min ou 1 hora. Só owner e admin alteram. Intervalos menores pegam picos mais curtos, com mais chamadas ao Fluig. Assim a linha do tempo, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. **Atualizar a tela** é outra coisa: só recarrega enquanto a tela está aberta. O histórico guarda 30 dias e os avisos, 90 dias.
+O Supabase chama a coleta a cada minuto (pg_cron), e cada ambiente ativo com acesso ao portal é coletado no intervalo escolhido **no cadastro do ambiente** (Ambientes): a cada 3 min, 5 min, 15 min (padrão), 30 min ou 1 hora. Só owner e admin alteram. Intervalos menores pegam picos mais curtos, com mais chamadas ao Fluig. Assim a linha do tempo, a previsão de disco e os avisos funcionam mesmo sem ninguém com a tela aberta. **Atualizar a tela** é outra coisa: só recarrega enquanto a tela está aberta. O histórico guarda 30 dias e os avisos, 90 dias.
 
 ### Resumo semanal
 
