@@ -136,7 +136,61 @@ type SlowSummary = {
   datasets?: { name: string; count: number; maxSeconds: number }[];
   threads?: string[];
   processes?: string[];
+  totalSeconds?: number;
+  firstEpochMs?: number;
+  lastEpochMs?: number;
 };
+
+/** Segundos legíveis: "57 s", "5 min 13 s", "2 h 05 min". */
+export function formatSeconds(total: number): string {
+  const s = Math.round(total);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  const h = Math.floor(m / 60);
+  return `${h} h ${String(m % 60).padStart(2, "0")} min`;
+}
+
+const vezes = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "vez" : "vezes"}`;
+
+/** "18/12 08:01" (o log não traz fuso; mesma convenção do resto da análise, em UTC). */
+function shortTime(epochMs: number): string {
+  const d = new Date(epochMs);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/**
+ * Operação lenta em Markdown para o relatório: o nome em destaque e, em subitens, quantas vezes
+ * executou e por quanto tempo, o período, os datasets (um por linha), os processos e as threads.
+ */
+export function slowOperationMarkdown(op: SlowSummary): string {
+  const kind = op.kind ? ` — ${SLOW_KIND_LABEL[op.kind].toLowerCase()}` : "";
+  const L = [`- **${op.name}**${kind}`];
+  if (op.running) {
+    L.push(
+      `  - **Ainda em execução** quando o log terminou: o monitor registrou ${vezes(op.count)}, a mais longa há **${formatSeconds(op.maxSeconds)}**.` +
+        (op.maxSeconds >= STUCK_SECONDS ? " Provável thread presa." : ""),
+    );
+  } else {
+    const total = op.totalSeconds && op.count > 1 ? `; somando todas, **${formatSeconds(op.totalSeconds)}**` : "";
+    L.push(`  - Executou **${vezes(op.count)}**; a mais demorada levou **${formatSeconds(op.maxSeconds)}**${total}.`);
+  }
+  if (op.firstEpochMs && op.lastEpochMs) {
+    L.push(op.lastEpochMs - op.firstEpochMs < 60_000 ? `  - Em ${shortTime(op.firstEpochMs)}.` : `  - Entre ${shortTime(op.firstEpochMs)} e ${shortTime(op.lastEpochMs)}.`);
+  }
+  if (op.datasets?.length) {
+    L.push(op.datasets.length === 1 ? "  - Dataset envolvido:" : "  - Datasets envolvidos:");
+    for (const d of op.datasets.slice(0, 5)) L.push(`    - \`${d.name}\`: ${vezes(d.count)}, até ${formatSeconds(d.maxSeconds)}`);
+    if (op.datasets.length > 5) L.push(`    - e mais ${op.datasets.length - 5}`);
+  }
+  if (op.processes?.length) L.push(`  - Processos: ${op.processes.slice(0, 5).map((p) => `\`${p}\``).join(", ")}`);
+  if (op.threads?.length) {
+    const more = op.threads.length > 5 ? ` e mais ${op.threads.length - 5}` : "";
+    L.push(`  - Threads: ${op.threads.slice(0, 5).map((t) => `\`${t}\``).join(", ")}${more}`);
+  }
+  return L.join("\n");
+}
 
 /** Uma linha de texto da operação lenta (contexto da IA e relatório), com o que ajuda a investigar. */
 export function describeSlowOperation(op: SlowSummary, markdown = false): string {

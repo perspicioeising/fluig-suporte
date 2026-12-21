@@ -4,13 +4,24 @@
  * o diagnóstico da IA com as fontes citadas. Função pura.
  */
 
-import { ADVANCED_DATASET_ARTICLE, describeSlowOperation, relatesToDatasets } from "./slow-ops";
+import { ADVANCED_DATASET_ARTICLE, relatesToDatasets, slowOperationMarkdown } from "./slow-ops";
 import type { Source } from "@/modules/assistant/types";
 import type { EvidencePackage } from "./evidence";
 import { formatBytes, formatLogTime } from "./format";
 
 const SEVERITY_ORDER = { alta: 0, media: 1, baixa: 2 } as const;
 const SEVERITY_LABEL = { alta: "Alta", media: "Média", baixa: "Baixa" } as const;
+const LEVEL_NAME = { ERROR: ["erro", "erros"], WARN: ["aviso", "avisos"], FATAL: ["erro fatal", "erros fatais"] } as const;
+const num = (n: number) => n.toLocaleString("pt-BR");
+const ocorrencias = (n: number) => `${num(n)} ${n === 1 ? "ocorrência" : "ocorrências"}`;
+/** Corta no limite sem partir palavra, com reticências. */
+function clip(text: string, max: number): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const sp = cut.lastIndexOf(" ");
+  return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, "")}…`;
+}
 
 export type ReportInput = {
   pkg: EvidencePackage;
@@ -66,7 +77,7 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
     if (pkg.logAnalysis.findings.length > 0) {
       L.push("\n### Problemas conhecidos detectados");
       for (const f of pkg.logAnalysis.findings) {
-        L.push(`- **[${SEVERITY_LABEL[f.issue.severity]}] ${f.issue.title}** (${f.count}×, a partir da linha ${f.firstLine})`);
+        L.push(`- **[${SEVERITY_LABEL[f.issue.severity]}] ${f.issue.title}** — ${ocorrencias(f.count)}, a partir da linha ${num(f.firstLine)}`);
         L.push(`  - ${f.issue.hint}`);
         if (f.issue.reference) L.push(`  - Procedimento oficial: ${f.issue.reference}`);
       }
@@ -76,14 +87,16 @@ export function buildReport({ pkg, diagnosisMarkdown, diagnosisSources, now = ne
     if (groups.length > 0) {
       L.push("\n### Principais erros e avisos (agrupados)");
       for (const g of groups) {
-        L.push(`- **[${g.level} ${g.count}×]** ${g.exception ? `\`${g.exception}\` — ` : ""}${g.sample.slice(0, 180)}`);
+        const name = LEVEL_NAME[g.level as keyof typeof LEVEL_NAME] ?? [g.level, g.level];
+        L.push(`- **${num(g.count)} ${g.count === 1 ? name[0] : name[1]}** (${g.level})${g.exception ? ` · \`${g.exception}\`` : ""}`);
+        L.push(`  - ${clip(g.sample, 220)}`);
       }
     }
 
     if (pkg.logAnalysis.slowOperations.length > 0) {
       L.push("\n### Operações lentas (monitor JSChronos)");
       for (const op of pkg.logAnalysis.slowOperations.slice(0, 10)) {
-        L.push(`- ${describeSlowOperation(op, true)}`);
+        L.push(slowOperationMarkdown(op));
       }
       if (pkg.logAnalysis.slowOperations.some(relatesToDatasets)) {
         L.push(`- Procedimento oficial: [${ADVANCED_DATASET_ARTICLE.title}](${ADVANCED_DATASET_ARTICLE.url})`);
