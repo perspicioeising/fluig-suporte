@@ -525,7 +525,7 @@ Os alertas são fatos observados no relatório, não diagnóstico de causa. Para
     id: "inspetor",
     group: "Módulos",
     title: "DevTools (solicitações e datasets)",
-    summary: "Aba DevTools de Análises: abrir uma solicitação pelo número ou consultar um dataset com filtros, direto no ambiente.",
+    summary: "Aba DevTools de Análises: abrir uma solicitação pelo número, consultar um dataset com filtros e o Raio-X dos datasets customizados (o que cada um faz, dependências e riscos), direto no ambiente.",
     body: md`
 O **DevTools** é uma aba da tela **Análises** e substitui as extensões de navegador de apoio ao Fluig: você consulta solicitações e datasets do ambiente sem abrir o portal. Tudo é **somente leitura**.
 
@@ -552,9 +552,22 @@ Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão,
 - Adicione **filtros** (campo, valor inicial, valor final e tipo: MUST, SHOULD, MUST_NOT), **ordenação** e **limite**.
 - O resultado mostra linhas, colunas e tempo de resposta. Baixe em **CSV** ou copie o **código** equivalente (DatasetFactory) para usar em eventos e formulários.
 
+### Raio-X de datasets
+
+Para quando o cliente quer saber o que os datasets customizados fazem e não tem documentação nem o arquivo .js. **Varrer datasets** lê pela API o código de todos os datasets customizados do ambiente (somente leitura) e, para cada um, mostra:
+
+- **O que faz (pelo código):** um resumo do que o script consulta (tabelas e conexão de banco, serviços cadastrados, outros datasets, endereços), as colunas que devolve, os filtros (constraints) que entende, se grava dados e se é sincronizado.
+- **Depende de** e **Usado por:** os datasets que ele chama e os datasets customizados que o chamam (clique para navegar). Formulários, processos e widgets que usam o dataset ainda não aparecem.
+- **Alertas** com a linha do código: senha ou token escritos no código, SQL montado concatenando valores (SQL injection), SQL recebido por filtro, conexão com o banco que não é fechada, sintaxe ES6 que o Rhino não aceita, dataset chamado dentro de laço, erro ignorado (catch vazio), IP fixo e integração sem HTTPS.
+- **Código** com números de linha (senhas aparecem como ••••) e o **Histórico de versões** (quem publicou e quando).
+- **Explicar com IA:** escreve para que serve o dataset em linguagem de negócio, como funciona passo a passo, entradas, saída, integrações e riscos, citando as linhas do código (clique na citação para abrir o código naquela linha). As senhas são ocultadas antes de o código ir para a IA, e ela não inventa regra de negócio que o código não mostra. Leva cerca de 30 segundos.
+- **Copiar documentação** (Markdown do dataset, com a explicação se já gerada) e **Copiar inventário** (tabela com todos os datasets do filtro), para entregar ao cliente ou colar no chamado. **Testar no Dataset** abre o testador com o dataset escolhido.
+
+Os filtros do topo separam os datasets com alerta alto, com banco direto, com serviço ou integração, que gravam dados, sincronizados, inativos e sem código. Um dataset com código muito grande pode vir sem o código na varredura: use **Carregar código** nele.
+
 ### Compartilhamento
 
-A aba (?aba=devtools), o ambiente, a visão (solicitação ou dataset) e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
+A aba (?aba=devtools), o ambiente, a visão (solicitação, dataset ou Raio-X) e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
 `,
   },
   {

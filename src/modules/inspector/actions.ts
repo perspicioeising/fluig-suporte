@@ -1,27 +1,14 @@
 "use server";
 
 import * as z from "zod";
-import { getRunnableEnvironment, loadPortalCredentials } from "@/modules/environments/runtime";
 import { portalGetMany } from "@/modules/environments/portal-session";
 import { audit } from "@/lib/security/audit";
-import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
+import { prepareInspector as prepare } from "./context";
 import { buildRequestReport, fluigErrorMessage, type RequestReport } from "./request";
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "./dataset";
+import { filterDatasetList } from "./dataset-scan";
 
 type Failure = { ok: false; error: string };
-
-/** Valida o usuário do app, o ambiente e carrega as credenciais (só no servidor). */
-async function prepare(environmentId: string) {
-  const id = z.uuid().safeParse(environmentId);
-  if (!id.success) return { ok: false as const, error: "Ambiente inválido." };
-  const found = await getRunnableEnvironment(id.data);
-  if (!found.ok) return { ok: false as const, error: found.error };
-  const rate = await hitRateLimit("inspector", found.ctx.user.id);
-  if (!rate.allowed) return { ok: false as const, error: rateLimitMessage(rate.retryAfterSeconds) };
-  const loaded = await loadPortalCredentials(found.ctx.env);
-  if (!loaded.ok) return { ok: false as const, error: loaded.error };
-  return { ok: true as const, env: found.ctx.env, userId: found.ctx.user.id, credentials: loaded.credentials };
-}
 
 export type RequestOutcome = { ok: true; report: RequestReport; durationMs: number; partial: string[] } | Failure;
 
@@ -93,21 +80,31 @@ export async function searchDatasets(environmentId: string, pattern: string): Pr
   if (!q.success) return { ok: false, error: "Busca inválida." };
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
-  const res = await portalGetMany(ctx.env, ctx.credentials, [`/dataset/api/v2/datasets?pattern=${encodeURIComponent(q.data)}&pageSize=30`]);
-  if (!res.ok) return { ok: false, error: res.error };
-  const [r] = res.results;
-  if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
-  const list = Array.isArray((r.json as { items?: unknown[] })?.items) ? ((r.json as { items: unknown[] }).items as Record<string, unknown>[]) : [];
-  return {
-    ok: true,
-    items: list.map((d) => ({
-      id: String(d.datasetId ?? ""),
-      description: typeof d.datasetDescription === "string" ? d.datasetDescription : null,
-      type: typeof d.type === "string" ? d.type : null,
-      active: d.active !== false,
-    })).filter((d) => d.id),
-  };
+  // A API ignora "pattern" (devolve sempre o começo da lista): lê a lista (só metadados, sem o
+  // código) e filtra aqui. Guardada por 2 min por ambiente, para não buscar a cada tecla.
+  const cached = DATASET_LIST_CACHE.get(ctx.env.id);
+  let list = cached && Date.now() - cached.at < 120_000 ? cached.items : null;
+  if (!list) {
+    const res = await portalGetMany(ctx.env, ctx.credentials, ["/dataset/api/v2/datasets?pageSize=1000"]);
+    if (!res.ok) return { ok: false, error: res.error };
+    const [r] = res.results;
+    if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
+    const raw = Array.isArray((r.json as { items?: unknown[] })?.items) ? ((r.json as { items: unknown[] }).items as Record<string, unknown>[]) : [];
+    list = raw
+      .map((d) => ({
+        id: String(d.datasetId ?? ""),
+        description: typeof d.datasetDescription === "string" ? d.datasetDescription : null,
+        type: typeof d.type === "string" ? d.type : null,
+        active: d.active !== false,
+      }))
+      .filter((d) => d.id);
+    DATASET_LIST_CACHE.set(ctx.env.id, { at: Date.now(), items: list });
+    if (DATASET_LIST_CACHE.size > 50) DATASET_LIST_CACHE.delete(DATASET_LIST_CACHE.keys().next().value as string);
+  }
+  return { ok: true, items: filterDatasetList(list, q.data) };
 }
+
+const DATASET_LIST_CACHE = new Map<string, { at: number; items: DatasetInfo[] }>();
 
 /** Campos do dataset (estrutura), para sugerir campos e filtros. */
 export async function datasetFields(environmentId: string, datasetId: string): Promise<{ ok: true; fields: { name: string; type: string | null }[] } | Failure> {

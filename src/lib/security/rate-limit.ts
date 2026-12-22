@@ -24,6 +24,9 @@ export const RATE_RULES = {
   /** Chat do log (IA): por minuto e por dia. */
   logChatMinute: { limit: 12, windowSeconds: 60 },
   logChatDay: { limit: 200, windowSeconds: 86_400 },
+  /** Explicação de dataset com IA (Raio-X de datasets). */
+  datasetAiMinute: { limit: 6, windowSeconds: 60 },
+  datasetAiDay: { limit: 150, windowSeconds: 86_400 },
   /** Uma linha de auditoria por hora para o acesso de analista TOTVS a um ambiente. */
   staffAccessAudit: { limit: 1, windowSeconds: 3600 },
   /** Download do log do servidor (arquivo grande, gerado na hora pelo Fluig). */

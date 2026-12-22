@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Database, FileSearch, LoaderCircle, Search } from "lucide-react";
+import { Database, FileSearch, LoaderCircle, ScanSearch, Search } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { inspectRequest, type RequestOutcome } from "../actions";
 import { loadDevtools, saveDevtools } from "../persistence";
 
 type SavedRequest = { number: string; outcome: RequestOutcome | null };
+import { DatasetScanView } from "./dataset-scan-view";
 import { DatasetView } from "./dataset-view";
 import { RequestView } from "./request-view";
 import type { InspectorTab } from "../tabs";
@@ -65,7 +66,7 @@ export function Inspector({
       restored.current = true;
       const url = new URL(window.location.href);
       const ver = url.searchParams.get("ver");
-      const view = ver === "solicitacao" || ver === "dataset" ? ver : initialTab;
+      const view = ver === "solicitacao" || ver === "dataset" || ver === "raio-x" ? ver : initialTab;
       if (view !== initialTab) setTab(view);
       const requested = url.searchParams.get("n") ?? initialRequest ?? "";
       const saved = loadDevtools<SavedRequest>("solicitacao", envId);
@@ -92,7 +93,15 @@ export function Inspector({
   const tabs: TabItem<InspectorTab>[] = [
     { id: "solicitacao", label: "Solicitação", icon: FileSearch },
     { id: "dataset", label: "Dataset", icon: Database },
+    { id: "raio-x", label: "Raio-X de datasets", icon: ScanSearch },
   ];
+
+  // "Testar no Dataset" no Raio-X: abre o testador já com o dataset escolhido.
+  const testDataset = (datasetId: string) => {
+    saveDevtools("dataset", envId, { datasetId, available: [], selected: [], constraints: [], orderBy: "", limit: 100, outcome: null });
+    setTab("dataset");
+    syncUrl({ ver: "dataset" });
+  };
 
   return (
     <div className="space-y-4">
@@ -162,6 +171,7 @@ export function Inspector({
       )}
 
       {tab === "dataset" && <DatasetView key={envId} environmentId={envId} />}
+      {tab === "raio-x" && <DatasetScanView key={envId} environmentId={envId} onTest={testDataset} />}
     </div>
   );
 }

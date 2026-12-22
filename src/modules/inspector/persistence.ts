@@ -4,7 +4,7 @@
  * logs: dura enquanto a aba do navegador está aberta e não vai para servidor. Dados de cliente
  * (campos de formulário, linhas de dataset) não ficam depois de fechar a aba.
  */
-type Part = "solicitacao" | "dataset";
+type Part = "solicitacao" | "dataset" | "raio-x";
 
 const key = (part: Part, environmentId: string) => `fis:devtools:${part}:${environmentId}`;
 
