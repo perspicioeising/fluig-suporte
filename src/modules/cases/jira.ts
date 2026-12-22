@@ -197,7 +197,7 @@ export function orderJiraComments(comments: TicketComment[]): TicketComment[] {
 export function mergeTicketWithIssues(ticket: SourceTicket, issues: SourceTicket[]): SourceTicket {
   const linked = issues.filter((i) => i.system === "jira" && (ticket.jiraKeys.includes(i.id) || i.jira?.zendeskIds.includes(ticket.id)));
   if (linked.length === 0) return ticket;
-  const extra = linked.flatMap((i) => i.comments.map((c) => ({ ...c, id: `${i.id}:${c.id}`, body: `[${i.id} · ${i.jira?.issueType ?? "Jira"}] ${c.body}` })));
+  const extra = linked.flatMap((i) => i.comments.map((c) => ({ ...c, source: c.source ?? ("jira" as const), id: `${i.id}:${c.id}`, body: `[${i.id} · ${i.jira?.issueType ?? "Jira"}] ${c.body}` })));
   const main = linked[0].jira;
   return {
     ...ticket,

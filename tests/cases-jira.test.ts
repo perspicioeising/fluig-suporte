@@ -60,18 +60,32 @@ test("zendeskIdsOf: campo do chamado, link e menção", () => {
   assert.deepEqual(zendeskIdsOf("pool-3081-thread"), []);
 });
 
-test("issue de Apoio passa pelo pipeline: entra, anonimiza o cliente e vira caso de apoio", () => {
+const apoioModel = (commentId: string, evidence: string) =>
+  parseModelJson(
+    `{"tipo":"erro","titulo":"Usuário sem permissão consegue excluir arquivo","resolvido":true,"escopo":"fluig","causa":{"valor":"A permissão de exclusão era herdada da pasta pai.","evidencia":"a permissão de exclusão era herdada da pasta pai","comentario":"c3","confirmada":true},"solucao":{"valor":"Ajuste a herança de permissões da pasta.","evidencia":"${evidence}","comentario":"${commentId}"}}`,
+  );
+
+test("Apoio só no Jira: a solução não vale (fica no Zendesk) e o caso não entra", () => {
   const { prepared, skip } = prepareTicket(issue());
   assert.equal(skip, null);
   assert.ok(prepared && !prepared.comments.some((x) => /METAL TECNICA/.test(x.body)));
-  const raw = parseModelJson(
-    `{"tipo":"erro","titulo":"Usuário sem permissão consegue excluir arquivo","resolvido":true,"causa":{"valor":"A permissão de exclusão era herdada da pasta pai.","evidencia":"a permissão de exclusão era herdada da pasta pai","comentario":"c3","confirmada":true},"solucao":{"valor":"Ajuste a herança de permissões da pasta.","evidencia":"ajustada a herança da pasta e o usuário não exclui mais","comentario":"c3"}}`,
-  );
-  const k = toResolvedCase(raw, prepared!.ticket, prepared!.comments, prepared!.signals, prepared!.rule.kind).case!;
+  const r = toResolvedCase(apoioModel("c3", "ajustada a herança da pasta e o usuário não exclui mais"), prepared!.ticket, prepared!.comments, prepared!.signals, prepared!.rule.kind);
+  assert.equal(r.case, null);
+  assert.match(r.skip ?? "", /sem solução explícita.*só aparece no Jira/);
+});
+
+test("Apoio com a última resposta do Zendesk: a solução vem do Zendesk e o caso entra", () => {
+  const zd: TicketComment = { ...c("z9", "[Zendesk · última resposta] Corrigimos a herança da pasta e o usuário não consegue mais excluir o arquivo."), source: "zendesk" };
+  const { prepared } = prepareTicket(issue({ comments: [...issue().comments, zd] }));
+  const k = toResolvedCase(apoioModel("c4", "Corrigimos a herança da pasta e o usuário não consegue mais excluir o arquivo"), prepared!.ticket, prepared!.comments, prepared!.signals, prepared!.rule.kind).case!;
   assert.equal(k.origin, "apoio");
   assert.deepEqual(k.fixedIn, []);
   assert.equal(k.source.system, "jira");
+  assert.equal(k.scope, "fluig");
   assert.ok(k.cause && k.resolution);
+  // Ticket do Zendesk com a issue ligada: texto da issue vem marcado como Jira.
+  const ticket: SourceTicket = { ...issue(), system: "zendesk", id: "18342011", jira: undefined, jiraKeys: [], group: "Fluig Squad Documentos", comments: [c("1", "Cliente relata exclusão indevida.")] };
+  assert.ok(mergeTicketWithIssues(ticket, [issue()]).comments.slice(1).every((x) => x.source === "jira"));
 });
 
 test("Manutenção: versão corrigida vem do Jira; tipo 'outro' fica de fora", () => {
@@ -147,7 +161,7 @@ test("Manutenção com correção publicada passa do corte mesmo sem causa expl�
   const m = issue({ jira: { kind: "manutencao", issueType: "Manutenção", affectedVersions: ["1.8.1"], fixVersions: ["fluig 1.8.2-250603"], components: [], zendeskIds: ["7739416"] } });
   const { prepared } = prepareTicket(m);
   const k = toResolvedCase(
-    parseModelJson(`{"tipo":"erro","titulo":"Invalid Date em atividades paralelas","resolvido":true,"solucao":{"valor":"Atualize para a 1.8.2-250603.","evidencia":"ajustada a herança da pasta e o usuário não exclui mais","comentario":"c3"}}`),
+    parseModelJson(`{"tipo":"erro","titulo":"Invalid Date em atividades paralelas","resolvido":true,"escopo":"fluig","solucao":{"valor":"Atualize para a 1.8.2-250603.","evidencia":"ajustada a herança da pasta e o usuário não exclui mais","comentario":"c3"}}`),
     prepared!.ticket,
     prepared!.comments,
     [],

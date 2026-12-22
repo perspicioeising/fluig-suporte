@@ -9,6 +9,11 @@
  *  5. Causa só "confirmada" quando o ticket mostra que a correção resolveu (não hipótese).
  *  6. Um exemplo curto (few-shot) com o formato exato.
  *  7. Depois da IA: o código confere se cada trecho existe no ticket; o que não existir é descartado.
+ *  8. Escopo: caso fora do Fluig (banco, ferramenta interna, outro produto) não entra; o grupo do
+ *     Zendesk não garante que o problema é do produto.
+ *  9. Sem solução explícita (ou resposta, na dúvida), o caso não entra. Solução tirada só do texto do
+ *     Jira não vale: o produto não registra a solução lá (ela fica no Zendesk). Exceção: Manutenção
+ *     com versão corrigida publicada (a versão vem do Jira e é a própria solução).
  * Código puro (o envio ao modelo fica no script de importação).
  */
 import * as z from "zod";
@@ -29,11 +34,13 @@ Regras obrigatórias:
 6. "solucao" descreve o que foi feito para resolver, em passos curtos no imperativo ("Ajuste o parâmetro X para Y no standalone.xml"). Não inclua o que foi tentado e não funcionou.
 7. Não escreva nomes de pessoas, empresas, e-mails, servidores ou dados de cliente; use termos genéricos ("o cliente", "o servidor").
 8. "tipo": "erro" quando há falha, mensagem de erro ou comportamento incorreto; "duvida" quando é pergunta de uso ou configuração sem falha.
-8a. Issues do Jira: comentários marcados [CHAVE · Tipo] são do time do produto. Em "Apoio", a causa e a solução costumam estar na análise (seções ANALISE, CAUSA, SOLUCAO, REPRODUCAO, RESULTADO). Em "Manutenção", "solucao" descreve a correção feita no produto e, se houver, o contorno até atualizar; não invente versão (as versões corrigidas vêm do Jira, fora do texto).
+8a. Issues do Jira: comentários marcados [CHAVE · Tipo] são do time do produto. O Jira registra o pedido e a análise, mas em geral NÃO traz a solução dada ao cliente (ela fica no Zendesk). Só preencha "solucao" ou "resposta" se o texto disser explicitamente o que foi feito e que resolveu; análise, reprodução ou encaminhamento não são solução. Em "Manutenção", não invente versão (as versões corrigidas vêm do Jira, fora do texto).
+10. "escopo": "fluig" quando o problema acontece no uso, instalação, atualização, configuração ou customização do Fluig e dos seus componentes (Solr, Identity, mensageria, requisitos de banco e servidor exigidos pelo Fluig); "fora" quando o problema e a solução estão fora do Fluig (restauração ou backup de banco, ferramentas internas como Bamboo ou Jenkins, outro produto, infraestrutura sem relação com o Fluig); "indefinido" quando o ticket não deixa claro. O grupo do atendimento não decide o escopo. Em "escopo_motivo", diga em uma frase por quê.
 9. Responda em português do Brasil e APENAS com o JSON, sem texto antes ou depois.
 
 Formato:
 {"tipo":"erro"|"duvida","titulo":string,"resolvido":boolean,"versao_fluig":string|null,
+ "escopo":"fluig"|"fora"|"indefinido","escopo_motivo":string|null,
  "problema":{"valor":string,"evidencia":string,"comentario":string}|null,
  "causa":{"valor":string,"evidencia":string,"comentario":string,"confirmada":boolean}|null,
  "solucao":{"valor":string,"evidencia":string,"comentario":string}|null,
@@ -44,6 +51,7 @@ Formato:
 
 Exemplo de saída:
 {"tipo":"erro","titulo":"Login SAML recusado: usuário sem vínculo no Identity","resolvido":true,"versao_fluig":"1.8.2",
+ "escopo":"fluig","escopo_motivo":"Falha no login do Fluig pelo Identity.",
  "problema":{"valor":"Usuários não conseguem entrar pelo SAML após a migração.","evidencia":"após a migração ninguém consegue logar pelo SAML","comentario":"c1"},
  "causa":{"valor":"Os usuários não estavam vinculados no Identity.","evidencia":"os usuários não estavam vinculados ao Identity, por isso o login era recusado","comentario":"c4","confirmada":true},
  "solucao":{"valor":"Vincule os usuários no Identity e refaça a sincronização.","evidencia":"realizamos o vínculo dos usuários e a sincronização, o login voltou a funcionar","comentario":"c4"},
@@ -84,6 +92,8 @@ export const ExtractionSchema = z.object({
   titulo: z.string().min(3).max(200),
   resolvido: z.boolean(),
   versao_fluig: z.string().max(40).nullable().optional(),
+  escopo: z.enum(["fluig", "fora", "indefinido"]).catch("indefinido").optional(),
+  escopo_motivo: z.string().max(400).nullable().optional(),
   problema: Field.nullable().optional(),
   causa: Field.extend({ confirmada: z.boolean() }).nullable().optional(),
   solucao: Field.nullable().optional(),
@@ -124,21 +134,55 @@ export function isGrounded(evidence: string, commentId: string, comments: Ticket
 }
 
 /**
+ * Indício, por regra, de caso fora do Fluig (ferramenta interna, restauração de banco). Não descarta
+ * sozinho: se a IA disser "fluig", o escopo fica "indefinido" e o caso vai para revisão.
+ */
+const OUT_OF_SCOPE = /\b(bamboo|jenkins|gitlab[- ]ci|azure devops|pipeline de (?:build|deploy)|restaura(?:r|[cç][aã]o) (?:d[aoe] )?(?:base|banco|backup|dump)|restore (?:d[aoe] )?(?:base|banco|backup|database|dump))\b/i;
+
+export function outOfScopeHint(subject: string, comments: TicketComment[]): string | null {
+  const m = OUT_OF_SCOPE.exec(`${subject}\n${comments.map((c) => c.body).join("\n")}`);
+  return m ? m[1].toLowerCase() : null;
+}
+
+export type ExtractionResult = {
+  case: ResolvedCase | null;
+  /** Saída do modelo inválida. */
+  errors: string[];
+  /** Saída válida, mas o caso não entra (fora do Fluig, sem solução). */
+  skip?: string;
+};
+
+/**
  * Valida a saída do modelo contra o ticket e monta o caso. Campos sem evidência literal são
  * descartados (com nota); a confiança soma só o que está sustentado. Nada que identifique o
  * cliente passa: os valores são anonimizados de novo (o modelo pode ter copiado um nome).
  */
-export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: TicketComment[], signals: LogSignal[], ruleKind: CaseKind): { case: ResolvedCase | null; errors: string[] } {
+export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: TicketComment[], signals: LogSignal[], ruleKind: CaseKind): ExtractionResult {
   const parsed = ExtractionSchema.safeParse(raw);
   if (!parsed.success) return { case: null, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
   const x = parsed.data;
   const notes: string[] = [];
   const anon = (s: string) => anonymizeTicketText(s, ticket.knownNames);
-  const ground = (label: string, f: { valor: string; evidencia: string; comentario: string } | null | undefined): Grounded | null => {
+
+  // Escopo: fora do Fluig não entra; indício por regra põe em dúvida o "fluig" da IA.
+  let scope = x.escopo ?? "indefinido";
+  if (scope === "fora") return { case: null, errors: [], skip: `fora do Fluig${x.escopo_motivo ? `: ${anon(x.escopo_motivo)}` : ""}` };
+  const hint = outOfScopeHint(ticket.subject, cleaned);
+  if (scope === "fluig" && hint) {
+    scope = "indefinido";
+    notes.push(`escopo em dúvida: o ticket cita "${hint}"`);
+  } else if (scope === "indefinido") notes.push("escopo indefinido: o ticket não deixa claro se o problema é do Fluig");
+
+  const ground = (label: string, f: { valor: string; evidencia: string; comentario: string } | null | undefined, zendeskOnly = false): Grounded | null => {
     if (!f) return null;
     const g = isGrounded(f.evidencia, f.comentario, cleaned);
     if (!g.ok) {
       notes.push(`${label} descartado: o trecho citado não está no ticket`);
+      return null;
+    }
+    const from = cleaned.find((c) => c.id === g.commentId)?.source ?? ticket.system;
+    if (zendeskOnly && from === "jira") {
+      notes.push(`${label} descartado: só aparece no Jira (a solução dada ao cliente fica no Zendesk)`);
       return null;
     }
     return { value: anon(f.valor), evidence: anon(f.evidencia), commentId: g.commentId };
@@ -149,19 +193,24 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
     notes.push("causa não confirmada no ticket (hipótese): não entra como causa");
     cause = null;
   }
-  const resolution = ground("solução", x.solucao);
-  const answer = x.tipo === "duvida" ? ground("resposta", x.resposta) : null;
+  const resolution = ground("solução", x.solucao, true);
+  const answer = x.tipo === "duvida" ? ground("resposta", x.resposta, true) : null;
   // Regra e IA discordam com força: fica a regra (stack trace no ticket é evidência objetiva).
   const kind: CaseKind = ruleKind !== "indefinido" && ruleKind !== x.tipo && signals.length > 0 ? ruleKind : x.tipo;
   if (kind !== x.tipo) notes.push(`tipo ajustado para ${kind}: há log de erro no ticket`);
 
-  let confidence = 0;
-  // Manutenção com correção publicada: "corrigido na versão X" vale como a causa (é o que o suporte usa).
+  // Manutenção com correção publicada: "corrigido na versão X" vale como causa e solução (é o que o
+  // suporte usa: atualizar). A versão vem do Jira, não da IA.
   const publishedFix = ticket.jira?.kind === "manutencao" && ticket.jira.fixVersions.some((v) => !/backlog|futur|a definir/i.test(v));
+  const why = notes.length ? ` (${notes.join("; ")})` : "";
+  if (kind === "erro" && !resolution && !publishedFix) return { case: null, errors: [], skip: `sem solução explícita no ticket${why}` };
+  if (kind === "duvida" && !answer) return { case: null, errors: [], skip: `sem resposta explícita no ticket${why}` };
+
+  let confidence = 0;
   if (kind === "erro") {
     if (cause) confidence += 0.35;
-    else if (publishedFix && resolution) confidence += 0.3;
-    if (resolution) confidence += 0.35;
+    else if (publishedFix) confidence += 0.3;
+    if (resolution || publishedFix) confidence += 0.35;
     if (signals.length > 0) confidence += 0.15;
   } else {
     if (answer) confidence += 0.7;
@@ -169,6 +218,7 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
   if (x.resolvido && ticket.solvedAt) confidence += 0.15;
   else notes.push("o ticket não mostra que foi resolvido");
   if (problem === null) confidence -= 0.1;
+  if (scope !== "fluig") confidence -= 0.2;
 
   return {
     errors: [],
@@ -180,6 +230,7 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
       resolution,
       answer,
       fluigVersion: x.versao_fluig ?? ticket.fluigVersion ?? null,
+      scope,
       signals,
       confidence: Math.max(0, Math.min(1, Math.round(confidence * 100) / 100)),
       notes,

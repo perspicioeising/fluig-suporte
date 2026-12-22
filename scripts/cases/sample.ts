@@ -110,14 +110,14 @@ export async function sample(bq: BigQuery, jira: string, out: string, perType: n
     const knownNames = [i.assignee, i.reporter, i.creator, ...extra.names].filter((x): x is string => Boolean(x && x.trim()));
     const cs: TicketComment[] = [
       // Relato do cliente copiado do Zendesk, quando houver; depois a descrição da issue (modelo).
-      ...(extra.originalDescription ? [{ id: "z0", author: "cliente" as const, public: true, createdAt: i.created, body: `[Zendesk · relato do cliente] ${extra.originalDescription}` }] : []),
+      ...(extra.originalDescription ? [{ id: "z0", author: "cliente" as const, public: true, source: "zendesk" as const, createdAt: i.created, body: `[Zendesk · relato do cliente] ${extra.originalDescription}` }] : []),
       { id: "d", author: "cliente", public: true, createdAt: i.created, body: labeledDescription(jiraWikiToText(i.description ?? "")) },
       ...comments
         .filter((c) => c.issue_key === i.issue_key && c.body)
         .sort((a, b) => a.created.localeCompare(b.created))
         .map((c, n) => ({ id: String(n + 1), author: "agente" as const, public: true, createdAt: c.created, body: jiraWikiToText(c.body!) })),
       // Última resposta do Zendesk (costuma ter o desfecho comunicado ao cliente).
-      ...(extra.lastZendeskComment ? [{ id: "z9", author: "agente" as const, public: true, createdAt: i.resolutiondate ?? i.created, body: `[Zendesk · última resposta] ${extra.lastZendeskComment}` }] : []),
+      ...(extra.lastZendeskComment ? [{ id: "z9", author: "agente" as const, public: true, source: "zendesk" as const, createdAt: i.resolutiondate ?? i.created, body: `[Zendesk · última resposta] ${extra.lastZendeskComment}` }] : []),
     ];
     const t: SourceTicket = {
       system: "jira",
@@ -157,8 +157,8 @@ export async function sample(bq: BigQuery, jira: string, out: string, perType: n
         timeoutMs: 120_000,
       });
       const r = toResolvedCase(parseModelJson(text), prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind);
-      results.push({ key: i.issue_key, type: i.type_name, errors: r.errors.length ? r.errors : undefined, case: r.case ?? undefined, ticketText });
-      console.log(`  ${i.issue_key} · ${i.type_name} · confiança ${r.case?.confidence ?? "-"}${r.errors.length ? ` · ${r.errors[0]}` : ""}`);
+      results.push({ key: i.issue_key, type: i.type_name, skip: r.skip, errors: r.errors.length ? r.errors : undefined, case: r.case ?? undefined, ticketText });
+      console.log(`  ${i.issue_key} · ${i.type_name} · ${r.skip ? `fora: ${r.skip}` : `confiança ${r.case?.confidence ?? "-"}`}${r.errors.length ? ` · ${r.errors[0]}` : ""}`);
     } catch (e) {
       results.push({ key: i.issue_key, type: i.type_name, errors: [(e as Error).message] });
       console.log(`  ${i.issue_key} · erro na IA: ${(e as Error).message}`);
@@ -174,7 +174,7 @@ export async function sample(bq: BigQuery, jira: string, out: string, perType: n
     if (!k) return `## ${r.key} · ${r.type}\nFicou de fora: ${r.skip ?? r.errors?.join("; ")}\n`;
     return [
       `## ${r.key} · ${r.type} · confiança ${k.confidence}`,
-      `**${k.title}** · tipo ${k.kind} · versão ${k.fluigVersion ?? "—"}${k.fixedIn.length ? ` · corrigido em ${k.fixedIn.join(", ")}` : ""} · grupo ${k.source.group ?? "—"}`,
+      `**${k.title}** · tipo ${k.kind} · escopo ${k.scope} · versão ${k.fluigVersion ?? "—"}${k.fixedIn.length ? ` · corrigido em ${k.fixedIn.join(", ")}` : ""} · grupo ${k.source.group ?? "—"}`,
       g("Problema", k.problem),
       g("Causa", k.cause),
       g("Solução", k.resolution),

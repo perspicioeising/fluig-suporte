@@ -24,6 +24,13 @@ export const CASE_GROUPS = [
 
 export type CaseKind = "erro" | "duvida" | "indefinido";
 
+/**
+ * O caso é do Fluig? "fora" = problema e solução fora do produto (restauração de banco, ferramenta
+ * interna como Bamboo/Jenkins, outro produto, infraestrutura sem relação com o Fluig): não entra.
+ * O grupo do Zendesk não garante isso.
+ */
+export type CaseScope = "fluig" | "fora" | "indefinido";
+
 /** Um comentário do ticket, na ordem em que foi escrito. */
 export type TicketComment = {
   id: string;
@@ -32,6 +39,11 @@ export type TicketComment = {
   public: boolean;
   createdAt: string;
   body: string;
+  /**
+   * De onde veio o texto. O produto não registra a solução no Jira (ela fica no Zendesk), então
+   * solução ou resposta sustentada só por texto do Jira não vale. Sem valor: o sistema do ticket.
+   */
+  source?: CaseSystem;
 };
 
 export type CaseSystem = "zendesk" | "jira";
@@ -95,6 +107,8 @@ export type ResolvedCase = {
   /** Para dúvidas: a resposta dada. */
   answer: Grounded | null;
   fluigVersion: string | null;
+  /** Escopo segundo a IA, conferido pelas regras (ver CaseScope). */
+  scope: CaseScope;
   signals: LogSignal[];
   /** 0 a 1: quanto o caso é confiável (tem causa e correção sustentadas por trecho). */
   confidence: number;

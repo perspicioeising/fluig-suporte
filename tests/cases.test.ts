@@ -83,7 +83,7 @@ test("toResolvedCase: só fica o que tem trecho literal no ticket; hipótese nã
   const { prepared } = prepareTicket(ticket());
   assert.ok(prepared);
   const model = `\`\`\`json
-{"tipo":"erro","titulo":"Solr não indexa: módulo de extração não carregado","resolvido":true,"versao_fluig":"1.8.2",
+{"tipo":"erro","titulo":"Solr não indexa: módulo de extração não carregado","resolvido":true,"versao_fluig":"1.8.2","escopo":"fluig","escopo_motivo":"Indexação do Fluig.",
  "problema":{"valor":"Documentos não aparecem na busca.","evidencia":"os documentos não aparecem na busca","comentario":"c1"},
  "causa":{"valor":"O módulo de extração do Solr não estava carregado.","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":true},
  "solucao":{"valor":"Inclua a lib de extração no solrconfig.xml e reinicie o Solr.","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração e reiniciamos o Solr","comentario":"c2"},
@@ -105,8 +105,30 @@ test("toResolvedCase: só fica o que tem trecho literal no ticket; hipótese nã
   assert.ok(r2.notes.some((n) => /causa descartado/.test(n)));
   assert.equal(r2.resolution?.commentId, "c2", "id errado é corrigido quando o trecho existe em outro comentário");
   const hyp = parseModelJson(`{"tipo":"erro","titulo":"Caso de teste","resolvido":true,"causa":{"valor":"Módulo","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":false}}`);
-  assert.equal(toResolvedCase(hyp, prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind).case!.cause, null);
+  const r3 = toResolvedCase(hyp, prepared.ticket, prepared.comments, prepared.signals, prepared.rule.kind);
+  assert.equal(r3.case, null, "sem solução explícita o caso não entra");
+  assert.match(r3.skip ?? "", /sem solução explícita.*hipótese/);
   assert.equal(toResolvedCase({ tipo: "x" }, prepared.ticket, prepared.comments, [], "erro").case, null);
+});
+
+test("toResolvedCase: escopo fora do Fluig não entra; indício de ferramenta interna põe em dúvida", () => {
+  const { prepared } = prepareTicket(ticket());
+  assert.ok(prepared);
+  const sol = `"solucao":{"valor":"Inclua a lib de extração.","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração e reiniciamos o Solr","comentario":"c2"}`;
+  const fora = toResolvedCase(parseModelJson(`{"tipo":"erro","titulo":"Restauração de base","resolvido":true,"escopo":"fora","escopo_motivo":"Erro ao restaurar o banco no Bamboo.",${sol}}`), prepared.ticket, prepared.comments, prepared.signals, "erro");
+  assert.equal(fora.case, null);
+  assert.match(fora.skip ?? "", /^fora do Fluig: Erro ao restaurar o banco/);
+  // A IA diz "fluig", mas o ticket fala de Bamboo: fica indefinido e perde confiança.
+  const bamboo = prepareTicket(ticket({ subject: "Falha no plano do Bamboo ao restaurar a base" })).prepared!;
+  const k = toResolvedCase(parseModelJson(`{"tipo":"erro","titulo":"Caso","resolvido":true,"escopo":"fluig",${sol}}`), bamboo.ticket, bamboo.comments, bamboo.signals, "erro").case!;
+  assert.equal(k.scope, "indefinido");
+  assert.ok(k.notes.some((n) => /escopo em dúvida.*bamboo/.test(n)), k.notes.join("; "));
+  // Escopo inválido vira indefinido (não quebra a validação).
+  const inv = toResolvedCase(parseModelJson(`{"tipo":"erro","titulo":"Caso","resolvido":true,"escopo":"talvez",${sol}}`), prepared.ticket, prepared.comments, prepared.signals, "erro").case!;
+  assert.equal(inv.scope, "indefinido");
+  // Dúvida sem resposta explícita não entra.
+  const duv = toResolvedCase(parseModelJson(`{"tipo":"duvida","titulo":"Como configurar","resolvido":true,"escopo":"fluig"}`), prepared.ticket, prepared.comments, [], "indefinido");
+  assert.match(duv.skip ?? "", /sem resposta explícita/);
 });
 
 test("isGrounded: ignora acento, caixa e pontuação; recusa trecho curto", () => {
@@ -118,7 +140,9 @@ test("isGrounded: ignora acento, caixa e pontuação; recusa trecho curto", () =
 test("groupBySignature: o mesmo erro em vários tickets vira um grupo, causa mais vista primeiro", () => {
   const { prepared } = prepareTicket(ticket());
   const base = toResolvedCase(
-    parseModelJson(`{"tipo":"erro","titulo":"Solr","resolvido":true,"causa":{"valor":"Módulo de extração não carregado","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":true}}`),
+    parseModelJson(
+      `{"tipo":"erro","titulo":"Solr","resolvido":true,"causa":{"valor":"Módulo de extração não carregado","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2","confirmada":true},"solucao":{"valor":"Inclua a lib de extração.","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração","comentario":"c2"}}`,
+    ),
     prepared!.ticket,
     prepared!.comments,
     prepared!.signals,
