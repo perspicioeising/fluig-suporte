@@ -7,16 +7,46 @@ import { hitRateLimit, rateLimitMessage } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyAiError, generateWithLynn, lynnConfigError } from "@/modules/assistant/lynn";
 import { buildContext } from "@/modules/assistant/prompt";
-import { retrieveSources } from "@/modules/assistant/retrieve";
+import type { RetrievedSource } from "@/modules/assistant/retrieve";
 import { markCitedSources } from "@/modules/assistant/citations";
 import type { Source } from "@/modules/assistant/types";
 import { redactSecrets } from "@/modules/diagnostics/redact";
 import { prepareInspector } from "./context";
 import { fluigErrorMessage } from "./request";
 import { analyzeDataset, datasetItemFrom, maskCodeSecrets, type DatasetItem } from "./dataset-scan";
-import { buildExplainTurn, docsQuery, EXPLAIN_SYSTEM, explainFacts } from "./dataset-explain";
+import { buildExplainTurn, EXPLAIN_SYSTEM, explainFacts } from "./dataset-explain";
+import { DATASET_REFS, refsForDataset, type DatasetRefKey, type ResolvedRef } from "./dataset-docs";
 
 type Failure = { ok: false; error: string };
+
+type RefDoc = ResolvedRef & { documentId: string };
+let refsCache: { at: number; docs: Partial<Record<DatasetRefKey, RefDoc>> } | null = null;
+
+/**
+ * Artigos oficiais ligados ao Raio-X, achados na base pela URL. Guardados por 10 min (mudam só
+ * quando a documentação é reimportada). Artigo que não está na base fica de fora.
+ */
+async function resolveRefs(): Promise<Partial<Record<DatasetRefKey, RefDoc>>> {
+  if (refsCache && Date.now() - refsCache.at < 600_000) return refsCache.docs;
+  const supabase = await createClient();
+  const urls = Object.values(DATASET_REFS);
+  const { data, error } = await supabase.from("kb_documents").select("id, title, url").in("url", urls);
+  if (error) return {};
+  const byUrl = new Map(((data ?? []) as { id: string; title: string | null; url: string }[]).map((d) => [d.url, d]));
+  const docs: Partial<Record<DatasetRefKey, RefDoc>> = {};
+  for (const [key, url] of Object.entries(DATASET_REFS) as [DatasetRefKey, string][]) {
+    const d = byUrl.get(url);
+    if (d) docs[key] = { key, title: d.title ?? url, url: d.url, documentId: d.id };
+  }
+  refsCache = { at: Date.now(), docs };
+  return docs;
+}
+
+const publicRefs = (docs: Partial<Record<DatasetRefKey, RefDoc>>): Partial<Record<DatasetRefKey, ResolvedRef>> =>
+  Object.fromEntries(Object.entries(docs).map(([k, d]) => [k, { key: d.key, title: d.title, url: d.url }]));
+
+/** Espaço de cada artigo no prompt da explicação: o principal leva mais. */
+const REF_CHARS = [6000, 3500, 3500, 2500, 2500, 2000];
 
 /** Datasets por página na varredura com o código (a resposta do Fluig tem teto de 2 MB). */
 const PAGE_SIZE = 20;
@@ -34,7 +64,16 @@ const pageOf = (json: unknown): Page => {
   return { items: Array.isArray(o.items) ? (o.items as Record<string, unknown>[]) : [], hasNext: o.hasNext === true };
 };
 
-export type ScanOutcome = { ok: true; items: DatasetItem[]; durationMs: number; notes: string[] } | Failure;
+export type ScanOutcome =
+  | {
+      ok: true;
+      items: DatasetItem[];
+      durationMs: number;
+      notes: string[];
+      /** Artigos oficiais ligados aos fatos e alertas (ver dataset-docs.ts). */
+      refs: Partial<Record<DatasetRefKey, ResolvedRef>>;
+    }
+  | Failure;
 
 /**
  * Varre os datasets customizados do ambiente com o código (somente leitura). O código é analisado
@@ -57,7 +96,11 @@ export async function scanDatasets(environmentId: string): Promise<ScanOutcome> 
       // Resposta grande demais ou erro pontual: relê só os metadados.
       res = await portalGetMany(ctx.env, ctx.credentials, pages.map((p) => listPath(p, false)));
       withCode = false;
-      if (!res.ok) return items.length ? { ok: true, items, durationMs: Date.now() - t0, notes: [...notes, `Leitura interrompida: ${res.error}`] } : { ok: false, error: res.error };
+      if (!res.ok) {
+        return items.length
+          ? { ok: true, items, durationMs: Date.now() - t0, notes: [...notes, `Leitura interrompida: ${res.error}`], refs: publicRefs(await resolveRefs()) }
+          : { ok: false, error: res.error };
+      }
       const bad = res.results.find((r) => r.status !== 200);
       if (bad) {
         if (items.length === 0) return { ok: false, error: fluigErrorMessage(bad.json, bad.status) };
@@ -79,7 +122,7 @@ export async function scanDatasets(environmentId: string): Promise<ScanOutcome> 
     if (page + PARALLEL > MAX_PAGES) notes.push(`Mostrando os primeiros ${items.length} datasets customizados (teto da varredura).`);
   }
   items.sort((a, b) => a.id.localeCompare(b.id));
-  return { ok: true, items, durationMs: Date.now() - t0, notes };
+  return { ok: true, items, durationMs: Date.now() - t0, notes, refs: publicRefs(await resolveRefs()) };
 }
 
 const DatasetIdSchema = z.string().trim().min(1).max(200).regex(/^[\w.$-]+$/);
@@ -132,6 +175,22 @@ export async function datasetHistory(environmentId: string, datasetId: string): 
 
 export type ExplainOutcome = { ok: true; text: string; sources: Source[] } | Failure;
 
+/** Texto dos artigos (na ordem de importância), com espaço maior para o principal. */
+async function refSources(keys: DatasetRefKey[]): Promise<RetrievedSource[]> {
+  const docs = await resolveRefs();
+  const chosen = keys.map((k) => docs[k]).filter((d): d is RefDoc => !!d).slice(0, REF_CHARS.length);
+  if (chosen.length === 0) return [];
+  const supabase = await createClient();
+  const out: RetrievedSource[] = [];
+  for (const [i, d] of chosen.entries()) {
+    const { data } = await supabase.from("kb_chunks").select("content").eq("document_id", d.documentId).order("chunk_index").limit(40);
+    const text = ((data ?? []) as { content: string }[]).map((c) => c.content).join("\n\n").slice(0, REF_CHARS[i]);
+    if (!text.trim()) continue;
+    out.push({ index: out.length + 1, title: d.title, url: d.url, kind: "docs", entryId: null, snippet: text.slice(0, 200), content: text });
+  }
+  return out;
+}
+
 /** Explicação do dataset com IA, a partir do código (segredos ocultados) e da análise por regra. */
 export async function explainDataset(environmentId: string, datasetId: string): Promise<ExplainOutcome> {
   const id = DatasetIdSchema.safeParse(datasetId);
@@ -153,10 +212,10 @@ export async function explainDataset(environmentId: string, datasetId: string): 
   const analysis = analyzeDataset(impl);
   const code = redactSecrets(maskCodeSecrets(impl)).text;
   const description = typeof one.raw.datasetDescription === "string" ? one.raw.datasetDescription : null;
-  // Documentação oficial das APIs usadas (DatasetBuilder, DatasetFactory, ServiceManager...).
-  let sources: Awaited<ReturnType<typeof retrieveSources>> = [];
+  // Fontes: os artigos oficiais ligados ao que o código faz e aos alertas (ver dataset-docs.ts).
+  let sources: RetrievedSource[] = [];
   try {
-    sources = (await retrieveSources(await createClient(), docsQuery(analysis))).slice(0, 4);
+    sources = await refSources(refsForDataset(analysis, { offline: one.raw.serverOffline === true, mobileCache: one.raw.mobileCache === true }));
   } catch {
     sources = [];
   }

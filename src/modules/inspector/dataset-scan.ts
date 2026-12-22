@@ -4,6 +4,7 @@
  * usa, se grava dados e se é sincronizado, além de alertas de risco com a linha. Código puro (roda no
  * servidor e no navegador). A explicação em linguagem de negócio, com IA, parte destes fatos.
  */
+import { ALERT_REFS, refsForDataset, type DatasetRefKey, type ResolvedRef } from "./dataset-docs";
 
 export type AlertLevel = "alto" | "medio" | "baixo";
 export type DatasetAlert = { level: AlertLevel; code: string; message: string; line: number | null };
@@ -259,6 +260,11 @@ export function analyzeDataset(src: string): DatasetAnalysis {
   const loops = loopRanges(bare);
   const inLoop = all(/DatasetFactory\.getDataset\s*\(/g, bare).find((m) => loops.some(([a, b]) => m.index >= a && m.index < b));
   if (inLoop) alert("medio", "dataset-em-laco", "Chama outro dataset dentro de um laço: uma consulta por linha, lento com volume. Busque tudo de uma vez com constraints.", inLoop.index);
+  // Problema conhecido: no servidor o getDataset devolve objeto Java, não o JSON do navegador.
+  const valuesJson = /DatasetFactory\.getDataset\s*\(/.test(bare) ? /\.values\s*(?:\[|\.length\b)/.exec(bare) : null;
+  if (valuesJson) {
+    alert("medio", "values-json", 'Lê o resultado de DatasetFactory.getDataset como JSON (values[i].coluna). No servidor o retorno é um objeto Java: use getValue(i, "coluna") percorrendo rowsCount.', valuesJson.index);
+  }
   const swallow = /catch\s*\(\s*[\w$]+\s*\)\s*\{\s*\}/.exec(bare);
   if (swallow) alert("medio", "erro-ignorado", "Bloco catch vazio: o erro é engolido e o dataset devolve vazio sem registrar nada no log.", swallow.index);
   // 127.0.0.1: o próprio servidor (comum para chamar o Fluig local); não é endereço de outra máquina.
@@ -373,7 +379,12 @@ export function describeDataset(a: DatasetAnalysis): string {
 }
 
 /** Documentação de um dataset em Markdown (para entregar ao cliente ou colar no chamado). */
-export function datasetMarkdown(item: DatasetItem, usedBy: string[], explanation?: string | null): string {
+export function datasetMarkdown(
+  item: DatasetItem,
+  usedBy: string[],
+  explanation?: string | null,
+  refs: Partial<Record<DatasetRefKey, ResolvedRef>> = {},
+): string {
   const a = item.analysis;
   const out: string[] = [`# Dataset \`${item.id}\``];
   if (item.description) out.push(item.description);
@@ -399,7 +410,15 @@ export function datasetMarkdown(item: DatasetItem, usedBy: string[], explanation
   section("Gravações", a.writes);
   if (a.alerts.length) {
     out.push("", "## Alertas");
-    for (const al of a.alerts) out.push(`- **${al.level}**${al.line ? ` (linha ${al.line})` : ""}: ${al.message}`);
+    for (const al of a.alerts) {
+      const ref = (ALERT_REFS[al.code] ?? []).map((k) => refs[k]).find(Boolean);
+      out.push(`- **${al.level}**${al.line ? ` (linha ${al.line})` : ""}: ${al.message}${ref ? ` Ver: [${ref.title}](${ref.url})` : ""}`);
+    }
+  }
+  const docs = refsForDataset(a, item).map((k) => refs[k]).filter((r): r is ResolvedRef => !!r);
+  if (docs.length) {
+    out.push("", "## Documentação oficial relacionada");
+    for (const r of docs) out.push(`- [${r.title}](${r.url})`);
   }
   out.push("", `_Gerado pelo Hubble a partir do código do dataset (${a.lines} linhas)._`);
   return out.join("\n");

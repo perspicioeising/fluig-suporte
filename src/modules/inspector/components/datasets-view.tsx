@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Code2, Database, FileText, History, LoaderCircle, RefreshCw, ScanSearch, Search, Sparkles } from "lucide-react";
+import { AlertTriangle, BookOpen, Code2, Database, FileText, History, LoaderCircle, RefreshCw, ScanSearch, Search, Sparkles } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { listDatasets, type DatasetInfo } from "../actions";
 import { datasetHistory, explainDataset, loadDataset, scanDatasets, type DatasetVersion, type ScanOutcome } from "../dataset-scan-actions";
 import { datasetMarkdown, describeDataset, filterDatasetList, inventoryMarkdown, linkCodeLines, usedByMap, type AlertLevel, type DatasetItem } from "../dataset-scan";
+import { ALERT_REFS, refsForDataset, type DatasetRefKey, type ResolvedRef } from "../dataset-docs";
 import { loadDevtools, saveDevtools } from "../persistence";
 import { DatasetQueryPanel } from "./dataset-query-panel";
 
@@ -127,6 +128,8 @@ export function DatasetsView({
   }, [environmentId, scan, list, selected]);
 
   const items = useMemo(() => (scan?.ok ? scan.items : []), [scan]);
+  // Leitura guardada antes desta versão pode não ter os artigos.
+  const refs = useMemo(() => (scan?.ok ? (scan.refs ?? {}) : {}), [scan]);
   const entries = useMemo(() => {
     const byId = new Map<string, Entry>();
     for (const d of list ?? []) byId.set(d.id, { id: d.id, description: d.description, active: d.active, origin: originOf(d.type), item: null });
@@ -322,6 +325,7 @@ export function DatasetsView({
                 <DatasetXray
                   key={current.id}
                   item={current.item}
+                  refs={refs}
                   usedBy={usedBy.get(current.id) ?? []}
                   known={known}
                   detail={details[current.id] ?? {}}
@@ -408,6 +412,7 @@ function Chips({ title, values, onPick, known }: { title: string; values: string
 /** Seção Raio-X de um dataset customizado: o que faz, explicação com IA, alertas, dependências, histórico e código. */
 function DatasetXray({
   item,
+  refs,
   usedBy,
   known,
   detail,
@@ -418,6 +423,7 @@ function DatasetXray({
   onExplain,
 }: {
   item: DatasetItem;
+  refs: Partial<Record<DatasetRefKey, ResolvedRef>>;
   usedBy: string[];
   known: Set<string>;
   detail: Detail;
@@ -432,7 +438,9 @@ function DatasetXray({
   const [focusLine, setFocusLine] = useState<number | null>(null);
   const alertLines = useMemo(() => new Set((a?.alerts ?? []).map((x) => x.line).filter((n): n is number => n !== null)), [a]);
   const explanation = typeof detail.explanation === "object" ? detail.explanation : null;
-  const doc = datasetMarkdown(item, usedBy, explanation?.text ?? null);
+  const doc = datasetMarkdown(item, usedBy, explanation?.text ?? null, refs);
+  const related = a ? refsForDataset(a, item).map((k) => refs[k]).filter((r): r is ResolvedRef => !!r) : [];
+  const alertRef = (code: string) => (ALERT_REFS[code] ?? []).map((k) => refs[k]).find((r): r is ResolvedRef => !!r);
 
   useEffect(() => {
     if (focusLine === null) return;
@@ -516,6 +524,18 @@ function DatasetXray({
                           linha {al.line}
                         </button>
                       )}
+                      {alertRef(al.code) && (
+                        <a
+                          href={alertRef(al.code)!.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={alertRef(al.code)!.title}
+                          className="ml-2 inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                        >
+                          <BookOpen className="size-3" aria-hidden />
+                          artigo oficial
+                        </a>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -536,6 +556,23 @@ function DatasetXray({
             <Chips title="Gravações" values={a.writes} />
           </div>
           {a.dynamicDatasets && <p className="text-xs text-muted">Também chama dataset com o nome numa variável: essa dependência não aparece acima.</p>}
+          {related.length > 0 && (
+            <section className="space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                <BookOpen className="size-3.5" aria-hidden /> Documentação oficial relacionada
+              </p>
+              <ul className="space-y-1">
+                {related.map((r) => (
+                  <li key={r.key}>
+                    <a href={r.url} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
+                      {r.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-muted">Escolhida pelo que o código usa e pelos alertas. A explicação com IA usa estes artigos como fonte.</p>
+            </section>
+          )}
           {usedBy.length === 0 && (
             <p className="text-xs text-muted">Nenhum outro dataset customizado chama este. Formulários, processos e widgets também podem usá-lo; isso não aparece aqui.</p>
           )}
