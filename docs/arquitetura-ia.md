@@ -4,8 +4,10 @@ Documento técnico: onde a IA entra, quais técnicas cada parte usa e o que acon
 
 ## Visão geral
 
+Imagens para baixar: [visão geral (PNG)](diagramas/ia-visao-geral.png) · [SVG](diagramas/ia-visao-geral.svg) · [por tela (PNG)](diagramas/ia-por-tela.png) · [SVG](diagramas/ia-por-tela.svg).
+
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph OFF["Ingestão (offline, máquina do admin)"]
     SRC["Fontes oficiais<br/>api.fluig.com · Javadoc SDK · TDN<br/>Central · KCS (BigQuery) · Fluig Skills · Ajuda"]
     ING["scripts/ingest<br/>parse → trechos → upsert idempotente"]
