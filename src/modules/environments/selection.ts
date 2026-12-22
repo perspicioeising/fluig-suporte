@@ -37,6 +37,7 @@ export function toOptions(
     workspace: e.workspace_name ?? null,
     workspaceId: e.workspace_id ?? null,
     canManage: Boolean(e.workspace_id && manageable.has(e.workspace_id)),
+    kind: e.environment_kind,
     authType: e.auth_type,
     active: e.is_active,
     hasCredentials: e.has_credentials || e.auth_type === "none",

@@ -74,7 +74,7 @@ test("unmetReason: inativo sempre; sem portal só onde a tela pede portal; sem c
   assert.equal(unmetReason({ ...base, hasCredentials: false }, cat), null, "o portal basta para o SOAP");
 });
 
-test("matchesFilter: favoritos, com alerta e sem portal", async () => {
+test("matchesFilter: favoritos, com alerta, clientes e testes", async () => {
   const { matchesFilter } = await import("../src/modules/environments/selection-shared");
   const o = opt(A, "QA", "qa.fluig.io");
   assert.ok(matchesFilter(o, "todos", []));
@@ -83,6 +83,8 @@ test("matchesFilter: favoritos, com alerta e sem portal", async () => {
   assert.ok(!matchesFilter(o, "alerta", []));
   assert.ok(matchesFilter({ ...o, status: "critico" }, "alerta", []));
   assert.ok(matchesFilter({ ...o, status: "atencao" }, "alerta", []));
-  assert.ok(!matchesFilter(o, "semPortal", []));
-  assert.ok(matchesFilter({ ...o, portal: false }, "semPortal", []));
+  assert.ok(!matchesFilter(o, "clientes", []));
+  assert.ok(matchesFilter({ ...o, kind: "cliente" }, "clientes", []));
+  assert.ok(matchesFilter(o, "testes", []), "sem tipo conta como teste");
+  assert.ok(!matchesFilter({ ...o, kind: "cliente" }, "testes", []));
 });

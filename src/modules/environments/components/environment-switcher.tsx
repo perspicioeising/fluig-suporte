@@ -23,7 +23,8 @@ const FILTERS: { id: SwitcherFilter; label: string }[] = [
   { id: "todos", label: "Todos" },
   { id: "favoritos", label: "Favoritos" },
   { id: "alerta", label: "Com alerta" },
-  { id: "semPortal", label: "Sem portal" },
+  { id: "clientes", label: "Clientes" },
+  { id: "testes", label: "Testes TOTVS" },
 ];
 
 export const OPEN_SWITCHER_EVENT = "fis:open-env-switcher";

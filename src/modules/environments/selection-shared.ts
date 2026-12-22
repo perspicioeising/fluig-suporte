@@ -1,4 +1,4 @@
-import type { AuthType } from "./constants";
+import type { AuthType, EnvironmentKind } from "./constants";
 
 /** Cookies do ambiente selecionado (só ids; nada sensível). */
 export const ENV_COOKIE = "fis-env";
@@ -35,6 +35,8 @@ export type EnvironmentOption = {
   workspaceId?: string | null;
   /** Owner/admin do workspace do ambiente: pode abrir a edição direto do seletor. */
   canManage?: boolean;
+  /** Cliente ou teste do time TOTVS (migration 0029); ausente conta como teste. */
+  kind?: EnvironmentKind;
 };
 
 /** O que a tela atual precisa do ambiente: portal (Monitoramento, DevTools), API (Catálogo) ou nada. */
@@ -57,11 +59,12 @@ export function unmetReason(o: EnvironmentOption, req: ScreenRequirement): strin
 }
 
 /** Filtros rápidos do seletor. */
-export type SwitcherFilter = "todos" | "favoritos" | "alerta" | "semPortal";
+export type SwitcherFilter = "todos" | "favoritos" | "alerta" | "clientes" | "testes";
 export function matchesFilter(o: EnvironmentOption, f: SwitcherFilter, favorites: string[]): boolean {
   if (f === "favoritos") return favorites.includes(o.id);
   if (f === "alerta") return o.status === "atencao" || o.status === "critico";
-  if (f === "semPortal") return !o.portal;
+  if (f === "clientes") return o.kind === "cliente";
+  if (f === "testes") return (o.kind ?? "teste") === "teste";
   return true;
 }
 

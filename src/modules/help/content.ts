@@ -110,7 +110,7 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 
 O ambiente de trabalho é escolhido **uma vez, no cabeçalho**, e vale para todas as telas: Monitoramento, DevTools e o Catálogo (Testar, Código e Chamada livre). O seletor abre pelo clique ou por **Ctrl+E** (setas e Enter escolhem, Esc fecha) e tem:
 
-- **Busca** por nome, endereço ou workspace, com o trecho encontrado destacado, e os filtros rápidos **Todos**, **Favoritos**, **Com alerta** e **Sem portal**.
+- **Busca** por nome, endereço ou workspace, com o trecho encontrado destacado, e os filtros rápidos **Todos**, **Favoritos**, **Com alerta**, **Clientes** e **Testes TOTVS**.
 - **Favoritos** (estrela) e **recentes** no topo; o restante agrupado por workspace.
 - A situação da última coleta (bolinha) e avisos só quando falta algo: **sem credencial** ou **sem portal**.
 - Os ambientes que não servem para a tela atual ficam esmaecidos, com o motivo (por exemplo, no Monitoramento, "Sem acesso ao portal").
