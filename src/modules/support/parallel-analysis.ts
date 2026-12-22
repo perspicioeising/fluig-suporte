@@ -1,3 +1,4 @@
+import type { FullSearchResult, SearchSpec } from "./full-search";
 import { createIssueAccumulator } from "./known-issues";
 import type { LineIndex } from "./line-index";
 import { LINE_INDEX_STEP } from "./line-index";
@@ -14,6 +15,14 @@ export type TaskRunner = {
   count(file: File, start: number, end: number): Promise<number>;
   analyze(file: File, task: SegmentTask, onBytes: (n: number) => void): Promise<SegmentResult>;
   fetch(file: File, lines: number[], index: LineIndex): Promise<LogEvent[]>;
+  /** Busca num trecho (explorador e assistente). Opcional: runners de teste não precisam. */
+  search?(
+    file: File,
+    specs: SearchSpec[],
+    range: { start: number; end: number; startLine: number },
+    opts: { maxHits: number; deadline?: number },
+    onBytes: (n: number) => void,
+  ): Promise<FullSearchResult>;
   close(): void;
 };
 

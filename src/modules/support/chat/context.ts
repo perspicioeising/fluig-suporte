@@ -158,15 +158,17 @@ export type LogSearchSection = {
   source: "arquivo" | "guardados";
   /** Parou por tempo nesta linha (o resto do arquivo não foi lido). */
   stoppedAtLine?: number;
+  /** Parte do arquivo lida (0 a 100) quando a leitura parou por tempo (busca em paralelo). */
+  readPercent?: number;
 };
 
 /** Sem o arquivo: a mesma busca nos erros e avisos guardados pela análise. */
 export function searchRetained(events: LogEvent[], terms: SearchTerm[], maxHits = 2000): TermResult[] {
   return terms.map((term) => {
-    const r: TermResult = { term, total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [] };
+    const r: TermResult = { term, total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [], groups: [], ungrouped: 0 };
     for (const e of events) {
       const text = e.detail ? `${e.message}\n${e.detail}` : e.message;
-      if (!term.test(text, fold(text))) continue;
+      if (!term.test(text, fold(text), { level: e.level })) continue;
       // Mesmo formato da linha do arquivo (o cabeçalho é reconhecido na hora de mostrar).
       const raw = `${e.timestamp.replace("T", " ").replace(".", ",")} ${e.level} [${e.category}] ${e.thread ? `(${e.thread}) ` : ""}${e.message}`;
       const hit: SearchHit = { line: e.line, epochMs: e.epochMs, timestamp: e.timestamp, level: e.level, category: e.category, thread: e.thread || null, text: raw.slice(0, 600) };
@@ -252,9 +254,11 @@ export function renderSearchSection(s: LogSearchSection, events: LogEvent[], bud
   const what = r.term.kind === "numero" ? `o número ${r.term.label}` : `"${r.term.label}"`;
   const scope =
     s.source === "arquivo"
-      ? s.stoppedAtLine
-        ? `arquivo lido até a linha ${s.stoppedAtLine}; o resto não foi lido por tempo`
-        : "arquivo inteiro, todos os níveis, inclusive INFO"
+      ? s.readPercent !== undefined && s.readPercent < 100
+        ? `${s.readPercent}% do arquivo lido; o resto não foi lido por tempo, então os totais são parciais`
+        : s.stoppedAtLine
+          ? `arquivo lido até a linha ${s.stoppedAtLine}; o resto não foi lido por tempo`
+          : "arquivo inteiro, todos os níveis, inclusive INFO"
       : "o arquivo não está aberto nesta aba: só nos erros e avisos guardados pela análise";
   const head = `## Busca no log por ${what} (${scope})`;
   if (r.total === 0) return `${head}\nNenhuma linha contém ${what} (sem diferenciar maiúsculas nem acentos).`;

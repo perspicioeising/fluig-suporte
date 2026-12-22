@@ -3,7 +3,9 @@
 import { useCallback, useRef, useState } from "react";
 import type { Source } from "@/modules/assistant/types";
 import type { EvidencePackage } from "../evidence";
-import { numberTerm, searchLogFile, textTerm, type SearchTerm } from "../full-search";
+import { numberTerm, textTerm, type SearchTerm } from "../full-search";
+import { runFullSearch } from "../full-search-parallel";
+import { createWorkerRunner } from "../worker-runner";
 import { buildLogChatContext, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
 import type { LogChatEvent } from "./schemas";
 
@@ -42,7 +44,10 @@ async function findInLog(
   const usable = file && file.size === analysis.fileSize ? file : null;
   if (!usable) return searchRetained(analysis.keptErrorEvents, terms).map((result) => ({ result, source: "guardados" }));
   let last = -1;
-  const res = await searchLogFile(usable, terms, {
+  // Em paralelo (Web Workers) quando o arquivo é grande: a tela fica livre e logs de GB cabem no prazo.
+  const res = await runFullSearch(usable, terms, {
+    lineIndex: analysis.lineIndex ?? null,
+    createRunner: () => createWorkerRunner(),
     signal,
     deadline: Date.now() + SCAN_BUDGET_MS,
     onProgress: (read, total) => {
@@ -53,7 +58,8 @@ async function findInLog(
       }
     },
   });
-  return res.terms.map((result) => ({ result, source: "arquivo", stoppedAtLine: res.stoppedAtLine }));
+  const readPercent = res.stoppedAtLine !== undefined ? Math.min(99, Math.floor((res.bytesRead / usable.size) * 100)) : undefined;
+  return res.terms.map((result) => ({ result, source: "arquivo", readPercent }));
 }
 
 /**

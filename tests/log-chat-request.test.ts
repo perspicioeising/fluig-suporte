@@ -58,10 +58,8 @@ test("searchLogFile: todos os níveis, sem diferenciar acento; total, níveis, h
 
 test("searchLogFile: prazo vencido para depois da primeira leitura; guarda as primeiras e as últimas", async () => {
   const parts = Array.from({ length: 50 }, () => new TextEncoder().encode(`${LOG}\n`));
-  const big = {
-    size: parts.reduce((n, p) => n + p.byteLength, 0),
-    stream: () => new ReadableStream<Uint8Array>({ pull(c) { const p = parts.shift(); if (p) c.enqueue(p); else c.close(); } }),
-  } as unknown as File;
+  const stream = () => new ReadableStream<Uint8Array>({ pull(c) { const p = parts.shift(); if (p) c.enqueue(p); else c.close(); } });
+  const big = { size: parts.reduce((n, p) => n + p.byteLength, 0), name: "server.log", stream, slice: () => ({ stream }) } as unknown as File;
   const partial = await searchLogFile(big, [numberTerm(5126674)], { deadline: Date.now() - 1 });
   assert.equal(partial.stoppedAtLine, 8);
   const many = new File([`${LOG}\n`.repeat(30)], "server.log");
@@ -90,9 +88,10 @@ test("renderSearchSection: total exato (não o da amostra), por hora, amostra va
 });
 
 test("renderSearchSection: nada achado, busca parcial e só nos guardados", () => {
-  const none = { term: textTerm("xyz abc"), total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [] };
+  const none = { term: textTerm("xyz abc"), total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [], groups: [], ungrouped: 0 };
   assert.match(renderSearchSection({ result: none, source: "arquivo" }, []), /arquivo inteiro[\s\S]*Nenhuma linha contém "xyz abc"/);
   assert.match(renderSearchSection({ result: none, source: "arquivo", stoppedAtLine: 900 }, []), /lido até a linha 900/);
+  assert.match(renderSearchSection({ result: none, source: "arquivo", readPercent: 42 }, []), /42% do arquivo lido; .*parciais/);
   const { events } = parseLog(LOG);
   const [kept] = searchRetained(events.filter((e) => e.level !== "INFO"), [textTerm("fornecedor")]);
   assert.equal(kept.total, 1);
@@ -101,7 +100,7 @@ test("renderSearchSection: nada achado, busca parcial e só nos guardados", () =
 
 test("buildLogChatContext: as seções de busca entram no contexto", () => {
   const pkg: EvidencePackage = { logAnalysis: null, configs: [], correlations: [] };
-  const none = { term: numberTerm(5126674), total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [] };
+  const none = { term: numberTerm(5126674), total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [], groups: [], ungrouped: 0 };
   const ctx = buildLogChatContext(pkg, Q1, [{ result: none, source: "arquivo" }]);
   assert.match(ctx, /Busca no log por o número 5126674/);
 });

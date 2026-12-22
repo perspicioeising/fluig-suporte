@@ -1,5 +1,6 @@
 "use client";
 
+import type { FullSearchResult } from "./full-search";
 import type { LineIndex } from "./line-index";
 import type { LogEvent } from "./log-parser";
 import { workerCount, type TaskRunner } from "./parallel-analysis";
@@ -83,6 +84,8 @@ export function createWorkerRunner(size = workerCount()): TaskRunner | null {
     count: (file, start, end) => call<number>((id) => ({ id, kind: "count", file, start, end })),
     analyze: (file: File, task: SegmentTask, onBytes) => call<SegmentResult>((id) => ({ id, kind: "analyze", file, task }), onBytes),
     fetch: (file: File, lines: number[], index: LineIndex) => call<LogEvent[]>((id) => ({ id, kind: "fetch", file, lines, index })),
+    search: (file, specs, range, opts, onBytes) =>
+      call<FullSearchResult>((id) => ({ id, kind: "search", file, specs, range, maxHits: opts.maxHits, deadline: opts.deadline }), onBytes),
     close() {
       closed = true;
       for (const w of workers) w.terminate();

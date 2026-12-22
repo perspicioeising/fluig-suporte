@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FullFileSearch } from "./full-file-search";
+import { FileSearchBar, hitToEvent, useFileSearch } from "./full-file-search";
+import type { SearchSpec } from "../../full-search";
 import { Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Layers, List, Rows3, Search, SearchX, X } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,14 @@ export type FocusRequest = { line: number; nonce: number } | null;
 /** Pedido externo de filtro por nível (usado pelos KPIs do resumo). */
 export type PresetRequest = { mode: "todos" | "erros" | "avisos"; term?: string; nonce: number } | null;
 
-type Mode = "todos" | "erros" | "avisos";
+/**
+ * Nível. Sem busca, "todos" é a lista de erros e avisos guardados pela análise; "info" lê o arquivo.
+ * Com busca, a lista vem do arquivo inteiro e o nível filtra o resultado.
+ */
+type Mode = "todos" | "erros" | "avisos" | "info";
+const MODES: Mode[] = ["todos", "erros", "avisos", "info"];
+const levelInMode = (m: Mode, level: LogLevel | null) =>
+  m === "todos" || (m === "erros" ? level === "ERROR" || level === "FATAL" : m === "avisos" ? level === "WARN" : level === "INFO" || level === "DEBUG" || level === "TRACE");
 type Range = [number, number] | null;
 
 type Row = {
@@ -36,6 +44,10 @@ type Row = {
   outside?: boolean;
   /** Eventos retidos deste padrão (detalhe completo). */
   events: LogEvent[];
+  /** Linha vinda da busca no arquivo inteiro: o evento é lido do arquivo ao abrir. */
+  fromFile?: boolean;
+  /** Busca no arquivo: as primeiras linhas do padrão (navegar entre ocorrências). */
+  fileLines?: number[];
 };
 
 const ROW_H = 46;
@@ -516,6 +528,12 @@ export function EventsExplorer({
 
   const query = term.trim().toLowerCase();
   const termActive = query.length >= 2;
+
+  // Busca no arquivo inteiro: o termo digitado, ou todos os eventos INFO (o que a análise não guarda).
+  const fileSpec: SearchSpec | null = termActive ? { kind: "texto", text: term.trim() } : mode === "info" ? { kind: "nivel", level: "INFO" } : null;
+  const fileSearch = useFileSearch(file, lineIndex, fileSpec);
+  const fileResult = fileSearch.state.status === "done" ? fileSearch.state.result : null;
+  const fileWhat = termActive ? `“${term.trim()}”` : "INFO";
   const bySig = useMemo(() => {
     const m = new Map<string, LogEvent[]>();
     for (const e of events) {
@@ -532,8 +550,7 @@ export function EventsExplorer({
   // Eventos depois dos filtros, exceto categoria (para as facetas refletirem o contexto).
   const base = useMemo(() => {
     return events.filter((e) => {
-      if (mode === "erros" && e.level !== "ERROR" && e.level !== "FATAL") return false;
-      if (mode === "avisos" && e.level !== "WARN") return false;
+      if (!levelInMode(mode, e.level)) return false;
       if (range && (e.epochMs < range[0] || e.epochMs >= range[1])) return false;
       if (query.length >= 2) {
         const hay = (e.detail ? `${e.message}\n${e.detail}` : e.message).toLowerCase();
@@ -544,14 +561,47 @@ export function EventsExplorer({
   }, [events, mode, range, query]);
 
   const facets = useMemo(() => {
+    if (fileResult) return Object.entries(fileResult.byCategory).sort((a, b) => b[1] - a[1]).slice(0, MAX_FACETS);
     const counts = new Map<string, number>();
     for (const e of base) if (e.category) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_FACETS);
-  }, [base]);
+  }, [base, fileResult]);
+
+  // Lista vinda do arquivo inteiro: padrões (agrupado, sem período) ou as linhas, com os filtros da tela.
+  const fileRows: Row[] | null = useMemo(() => {
+    if (!fileResult) return null;
+    const okCat = (c: string | null) => !category || c === category;
+    if (grouped && !range) {
+      return fileResult.groups
+        .filter((g) => levelInMode(mode, g.level) && okCat(g.category))
+        .map((g) => {
+          const e = hitToEvent(g.first);
+          return {
+            key: `f:${g.signature}`,
+            level: e.level,
+            epochMs: g.lastEpochMs ?? e.epochMs,
+            line: g.first.line,
+            category: e.category,
+            message: e.message,
+            count: g.count,
+            events: [e],
+            fromFile: true,
+            fileLines: g.lines,
+          };
+        })
+        .sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
+    }
+    return [...fileResult.hits, ...fileResult.tail]
+      .filter((h) => levelInMode(mode, h.level) && okCat(h.category) && (!range || (h.epochMs !== null && h.epochMs >= range[0] && h.epochMs < range[1])))
+      .map((h) => {
+        const e = hitToEvent(h);
+        return { key: `f${h.line}`, level: e.level, epochMs: e.epochMs, line: h.line, category: e.category, message: e.message, count: 1, events: [e], fromFile: true };
+      });
+  }, [fileResult, grouped, range, mode, category]);
 
   const filtered = useMemo(() => (category ? base.filter((e) => e.category === category) : base), [base, category]);
 
-  const rows: Row[] = useMemo(() => {
+  const retainedRows: Row[] = useMemo(() => {
     if (!grouped) {
       return filtered.map((e) => ({
         key: `l${e.line}`,
@@ -603,8 +653,7 @@ export function EventsExplorer({
     if (range && !termActive && groupBuckets) {
       for (const g of errorGroups) {
         if (groups.has(g.signature)) continue;
-        if (mode === "erros" && g.level !== "ERROR" && g.level !== "FATAL") continue;
-        if (mode === "avisos" && g.level !== "WARN") continue;
+        if (!levelInMode(mode, g.level)) continue;
         if (category && g.category !== category) continue;
         const n = countFor(g.signature, 0).n;
         const samples = bySig.get(g.signature);
@@ -625,6 +674,8 @@ export function EventsExplorer({
 
     return out.sort((a, b) => b.count - a.count || LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
   }, [filtered, grouped, totals, range, termActive, groupBuckets, errorGroups, bySig, mode, category]);
+
+  const rows = fileRows ?? retainedRows;
 
   // Filtro de nível pedido pelos KPIs.
   if (preset && preset.nonce !== seenPreset) {
@@ -727,7 +778,8 @@ export function EventsExplorer({
     const current = sel ? rows.findIndex((r) => r.key === sel.key) : -1;
     const next = Math.min(rows.length - 1, Math.max(0, current + delta));
     const row = rows[next];
-    setSel({ key: row.key, line: row.events[0].line });
+    if (row.fromFile) void openOccurrence(row.key, row.line);
+    else setSel({ key: row.key, line: row.events[0].line });
     const el = listRef.current;
     if (el) {
       if (next * ROW_H < el.scrollTop) el.scrollTop = next * ROW_H;
@@ -747,8 +799,22 @@ export function EventsExplorer({
   const start = Math.max(0, Math.floor(scrollTop / ROW_H) - 4);
   const end = Math.min(rows.length, Math.ceil((scrollTop + LIST_H) / ROW_H) + 4);
 
-  const countOf = (m: Mode) =>
-    m === "todos" ? events.length : events.filter((e) => (m === "erros" ? e.level === "ERROR" || e.level === "FATAL" : e.level === "WARN")).length;
+  // Contagens reais: do resultado da busca no arquivo, ou do resumo da análise (arquivo inteiro).
+  const levelCounts = result.summary.counts;
+  const countOf = (m: Mode): number => {
+    if (fileResult && termActive) {
+      const b = fileResult.byLevel;
+      if (m === "todos") return fileResult.total;
+      if (m === "erros") return (b.ERROR ?? 0) + (b.FATAL ?? 0);
+      if (m === "avisos") return b.WARN ?? 0;
+      return (b.INFO ?? 0) + (b.DEBUG ?? 0) + (b.TRACE ?? 0);
+    }
+    if (m === "todos") return levelCounts.ERROR + levelCounts.FATAL + levelCounts.WARN;
+    if (m === "erros") return levelCounts.ERROR + levelCounts.FATAL;
+    if (m === "avisos") return levelCounts.WARN;
+    return levelCounts.INFO + levelCounts.DEBUG + levelCounts.TRACE;
+  };
+  const modeLabel = (m: Mode) => (m === "todos" ? (termActive ? "Todos" : "Erros e avisos") : m === "erros" ? "Erros" : m === "avisos" ? "Avisos" : "Info");
 
   return (
     <Panel
@@ -788,24 +854,29 @@ export function EventsExplorer({
             type="search"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            placeholder="Buscar na mensagem e no stack trace…  ( / )"
+            onKeyDown={(e) => {
+              // Arquivo grande: a busca no arquivo inteiro roda no Enter.
+              if (e.key === "Enter") fileSearch.confirm();
+            }}
+            placeholder="Buscar em todas as linhas do log (mensagem, stack trace, número)…  ( / )"
             aria-label="Buscar nos eventos"
             className="w-full rounded-lg bg-surface-2 py-2 pr-3 pl-9 text-sm transition-colors placeholder:text-muted hover:border-accent/50"
           />
         </div>
         <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-xs" role="group" aria-label="Nível">
-          {(["todos", "erros", "avisos"] as Mode[]).map((m) => (
+          {MODES.map((m) => (
             <button
               key={m}
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
+              title={m === "info" && !termActive ? "Eventos INFO: lidos do arquivo ao escolher (a análise guarda só erros e avisos)" : undefined}
               className={cn(
-                "rounded px-2.5 py-1 capitalize transition-colors",
+                "rounded px-2.5 py-1 transition-colors",
                 mode === m ? "bg-primary text-primary-foreground" : "text-muted hover:text-foreground",
               )}
             >
-              {m} <span className="tabular-nums opacity-70">{countOf(m)}</span>
+              {modeLabel(m)} <span className="tabular-nums opacity-70">{countOf(m).toLocaleString("pt-BR")}</span>
             </button>
           ))}
         </div>
@@ -850,29 +921,44 @@ export function EventsExplorer({
         {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded bg-surface-2 px-1">/</kbd> buscar,{" "}
         <kbd className="rounded bg-surface-2 px-1">j</kbd>/<kbd className="rounded bg-surface-2 px-1">k</kbd> navegar,{" "}
         <kbd className="rounded bg-surface-2 px-1">e</kbd> só erros, <kbd className="rounded bg-surface-2 px-1">g</kbd> agrupar.
-        {truncatedEvents && " Os padrões abaixo são erros e avisos; o detalhe de cada um é uma amostra (primeiras e últimas ocorrências) e as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca por texto (≈). O quadro No arquivo inteiro conta todas as linhas, em todos os níveis." : ".")}
+        {fileRows
+          ? grouped && range
+            ? ""
+            : grouped
+              ? " Padrões e contagens do arquivo inteiro (todos os níveis); o período no histograma mostra as linhas."
+              : " Linhas do arquivo inteiro (as primeiras 5.000 e as últimas)."
+          : truncatedEvents && " Erros e avisos guardados: o detalhe de cada padrão é uma amostra (primeiras e últimas ocorrências) e as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca (≈) enquanto o arquivo não é lido." : ".")}
       </p>
 
-      <FullFileSearch
-        term={term}
-        file={file}
-        mode={mode}
-        range={range}
-        selectedLine={sel?.key.startsWith("f") ? sel.line : null}
-        onOpen={(line) => void openOccurrence(`f${line}`, line)}
-        onRequestFile={onRequestFile}
-      />
+      {file ? (
+        <FileSearchBar state={fileSearch.state} what={fileWhat} file={file} onConfirm={fileSearch.confirm} onCancel={fileSearch.cancel} />
+      ) : (
+        (termActive || mode === "info") && (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2/60 px-3 py-2 text-xs text-muted">
+            A lista tem só os erros e avisos guardados pela análise. Para ver {termActive ? `“${term.trim()}” em todas as linhas` : "os eventos INFO"}, abra o arquivo analisado.
+            {onRequestFile && (
+              <button type="button" onClick={onRequestFile} className="text-accent hover:underline">
+                Abrir o arquivo
+              </button>
+            )}
+          </p>
+        )
+      )}
 
       <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
         {/* Lista virtualizada */}
         {rows.length === 0 ? (
           <div className="grid place-items-center gap-2 rounded-lg bg-surface-2/50 py-12 text-center">
             <SearchX className="size-6 text-muted" aria-hidden />
-            <p className="text-sm font-medium">{termActive ? "Nenhum erro ou aviso guardado com esse termo" : "Nenhum evento com esses filtros"}</p>
+            <p className="text-sm font-medium">
+              {fileRows ? "Nenhuma linha do arquivo com esses filtros" : fileSpec && file ? "Nenhum erro ou aviso guardado com esse filtro" : "Nenhum evento com esses filtros"}
+            </p>
             <p className="max-w-xs text-xs text-muted">
-              {termActive && file
-                ? "As linhas de todos os níveis (INFO inclusive) estão no quadro No arquivo inteiro, acima."
-                : "Amplie o período no histograma, remova a categoria ou busque outro termo."}
+              {fileRows
+                ? "Troque o nível, remova a categoria ou o período, ou busque outro termo."
+                : fileSpec && file
+                  ? "A busca no arquivo inteiro (acima) traz todas as linhas, em todos os níveis."
+                  : "Amplie o período no histograma, remova a categoria ou busque outro termo."}
             </p>
             {activeFilters > 0 && (
               <button type="button" onClick={clearFilters} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
@@ -910,7 +996,7 @@ export function EventsExplorer({
                     type="button"
                     role="option"
                     aria-selected={active}
-                    onClick={() => setSel({ key: row.key, line: row.events[0].line })}
+                    onClick={() => (row.fromFile ? void openOccurrence(row.key, row.line) : setSel({ key: row.key, line: row.events[0].line }))}
                     style={{ position: "absolute", top: (start + i) * ROW_H, height: ROW_H, left: 0, right: 0 }}
                     className={cn(
                       "flex items-center gap-3 border-b border-border px-3 text-left transition-colors hover:bg-surface-2",
@@ -954,7 +1040,7 @@ export function EventsExplorer({
             fileName={result.fileName}
             // O índice só vale para o mesmo arquivo: outro arquivo com o mesmo nome teria outras posições.
             lineIndex={lineIndex}
-            allLines={result.occurrences?.[signatureOf(selectedEvent)] ?? null}
+            allLines={selectedRow.fileLines ?? (selectedRow.fromFile ? null : (result.occurrences?.[signatureOf(selectedEvent)] ?? null))}
             loadingLine={loadingLine}
             loadError={loadError}
             onPick={(line) => sel && void openOccurrence(sel.key, line)}
