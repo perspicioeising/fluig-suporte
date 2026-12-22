@@ -7,7 +7,7 @@ fileMatchPattern: ['supabase/migrations/**', 'src/modules/**/queries.ts', 'src/m
 
 Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado manualmente** pelo usuário no SQL Editor (nesta ordem). Validação local pode usar PGlite num diretório temporário.
 
-## Migrations (`20261104000001` a `20261223000030`)
+## Migrations (`20261104000001` a `20261223000031`)
 
 1. `core_workspaces` — `profiles`, `workspaces`, `workspace_members` (papéis), RLS e helpers `is_workspace_member(uuid)` e `has_workspace_role(uuid, text[])`.
 2. `catalog` — `catalog_sources`; `catalog_entries` (`kind`: `rest_new|rest_old|soap|sdk`); `catalog_parameters`. Índices: `kind`, `tags` (GIN), `name` (trigram).
@@ -39,6 +39,7 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 28. `monitoring_interval_short` — intervalo da coleta aceita 3, 5, 15 (padrão), 30 e 60 min; o pg_cron `fis-monitoring-collect` passa a rodar a cada minuto (o app decide por ambiente se está devido).
 29. `environment_kind` — `fluig_environments.environment_kind` (`cliente` | `teste`, padrão `teste`), grant de select/update por coluna; já marca os ambientes de clientes do TOTVS - SUPORTE PADRÃO pelo endereço.
 30. `support_cases_jira` — `support_cases.origin` (`ticket|apoio|manutencao|melhoria|outro`) e `fixed_in` (versões corrigidas, do Jira); `support_case_refs.system` aceita `jira` e guarda `zendesk_ids`. Leitura do BigQuery da LYNN Data: `npm run casos -- descobrir` (`scripts/cases/`, só SELECT, teto de bytes; GSA em `CASES_GSA_KEY_FILE`).
+31. `kb_lexeme_stats_where` — corrige `refresh_kb_lexeme_stats` (`DELETE ... where true`): chamada pela API, a versão da 0020 falhava por causa do pg_safeupdate e a estatística de palavras não acompanhava as importações.
 
 Aplicadas pelo usuário até a 30.
 
@@ -64,7 +65,7 @@ Busca **híbrida**: full-text por palavras-chave no Supabase (`search_kb_chunks`
 Roda na máquina do admin, com service role (`getAdminClient`). Nunca imprime a chave.
 
 ```bash
-npm run ingest -- --source=rest-new|rest-old|sdk|tdn|central|fluig-skills|help|translate|lynn-kb|topics|all [--dry-run] [--limit=N] [--dir=documentos]
+npm run ingest -- --source=rest-new|rest-old|sdk|tdn|central|fluig-skills|help|kcs|translate|lynn-kb|topics|all [--dry-run] [--limit=N] [--dir=documentos]
 ```
 
 - `rest-new` — Swagger de api.fluig.com/latest.
@@ -74,6 +75,7 @@ npm run ingest -- --source=rest-new|rest-old|sdk|tdn|central|fluig-skills|help|t
 - `central` — artigos públicos do Fluig na Central de Atendimento TOTVS (~760).
 - `fluig-skills` — Fluig Agent Skills (TOTVS, GitHub, licença MIT): regras de desenvolvimento usadas também em problemas conhecidos.
 - `help` — reingere o guia da Ajuda (`help/content.ts`) na base do assistente.
+- `kcs` — artigos públicos e publicados do Fluig na base KCS (LYNN Data/BigQuery, `CASES_GSA_KEY_FILE`) que ainda faltam na base (fonte "KCS - …", chave `kcs-<id>`). Só leitura; lê ~5 GB por execução. Artigos restritos (segmento de usuário) não entram. `all` só inclui se a chave GSA estiver configurada.
 - `translate` — traduz resumos e descrições do catálogo para português (só o que é novo ou mudou).
 - `lynn-kb` — sincroniza a base semântica no LYNN (incremental; treina, publica e define a versão principal). Exige `LYNN_KB_ADMIN_KEY` e as `LYNN_KB_*`.
 - `topics` — recalcula `catalog_entries.topics` para as entradas já gravadas (rodar após mudar as regras ou aplicar a migration 7).

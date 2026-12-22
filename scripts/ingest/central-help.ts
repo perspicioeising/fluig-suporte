@@ -109,7 +109,7 @@ async function fetchArticles(limit?: number): Promise<ZendeskArticle[]> {
 }
 
 /** Converte o HTML do corpo do artigo em texto corrido, preservando listas e blocos de código. */
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   const $ = cheerio.load(html);
   const lines: string[] = [];
 
@@ -167,7 +167,7 @@ function htmlToText(html: string): string {
 }
 
 /** Quebra o texto do artigo em trechos de até MAX_CHUNK_CHARS, sem cortar no meio de linha. */
-function chunkText(title: string, text: string): ParsedDocument["chunks"] {
+export function chunkText(title: string, text: string): ParsedDocument["chunks"] {
   const chunks: ParsedDocument["chunks"] = [];
   const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   let buffer = "";
@@ -189,7 +189,7 @@ function chunkText(title: string, text: string): ParsedDocument["chunks"] {
 }
 
 /** Nome enxuto do artigo (remove o prefixo "Fluig - Plataforma - XXX - "). */
-function cleanName(name: string): string {
+export function cleanName(name: string): string {
   return squash(name).replace(/^Fluig\s*-\s*Plataforma\s*-\s*[A-Z]{2,4}\s*-\s*/i, "");
 }
 

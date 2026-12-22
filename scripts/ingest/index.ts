@@ -2,7 +2,7 @@
  * Importação da documentação oficial do Fluig para o catálogo.
  *
  * Uso:
- *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|central|fluig-skills|topics|translate|lynn-kb|all [--dry-run] [--limit=N] [--dir=documentos]
+ *   npm run ingest -- --source=rest-new|rest-old|sdk|tdn|help|central|kcs|fluig-skills|topics|translate|lynn-kb|all [--dry-run] [--limit=N] [--dir=documentos]
  *   (lynn-kb não entra em "all": copia a base local para a busca semântica no LYNN; rode depois das demais.)
  *
  * --dry-run  baixa e interpreta, mas NÃO grava no banco.
@@ -12,6 +12,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { ingestCentralHelp } from "./central-help";
+import { ingestKcs } from "./kcs";
 import { FLUIG_SKILLS_SOURCE, ingestFluigSkills } from "./fluig-skills";
 import { backfillTopics, ensureSource, getAdminClient, persistDocuments, persistSource, refreshLexemeStats, removeStaleCentralArticles } from "./lib/db";
 import type { ParseResult } from "./lib/types";
@@ -71,6 +72,7 @@ async function main() {
     { key: "help", label: "Guia de uso do aplicativo (src/modules/help)", sourceSlug: HELP_SOURCE.slug, run: async () => ingestHelp() },
     { key: "tdn", label: `SOAP e documentação conceitual (TDN salvo em ${dir})`, sourceSlug: SOAP_SOURCE_SLUG, run: async () => ingestTdnLocal(dir) },
     { key: "central", label: "Central de Atendimento TOTVS (artigos públicos do Fluig)", sourceSlug: "", run: () => ingestCentralHelp(limit) },
+    { key: "kcs", label: "Base KCS (LYNN Data/BigQuery): artigos públicos do Fluig que faltam", sourceSlug: "", run: () => ingestKcs(limit) },
     { key: "fluig-skills", label: "Fluig Agent Skills (TOTVS, GitHub, licença MIT)", sourceSlug: FLUIG_SKILLS_SOURCE.slug, run: () => ingestFluigSkills(limit) },
   ];
 
@@ -87,7 +89,8 @@ async function main() {
     console.log(`Assuntos recalculados em ${n} entradas.`);
     return;
   }
-  const selected = jobs.filter((j) => source === "all" || j.key === source);
+  // "all" só inclui o KCS onde a GSA da LYNN Data está configurada (CASES_GSA_KEY_FILE).
+  const selected = jobs.filter((j) => (source === "all" && (j.key !== "kcs" || !!process.env.CASES_GSA_KEY_FILE)) || j.key === source);
   if (selected.length === 0) {
     throw new Error(`Fonte desconhecida: "${source}". Use rest-new, rest-old, sdk, tdn, help ou all.`);
   }
@@ -158,7 +161,7 @@ async function main() {
     const words = await refreshLexemeStats(db);
     report(
       words === null
-        ? "Estatística de palavras da busca não atualizada (aplique a migration 0020)."
+        ? "Estatística de palavras da busca não atualizada (aplique as migrations 0020 e 0031)."
         : `Estatística de palavras da busca atualizada: ${words} palavras.`,
     );
   }

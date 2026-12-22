@@ -365,7 +365,10 @@ export async function persistSource(
  */
 export async function refreshLexemeStats(db: SupabaseClient): Promise<number | null> {
   const { data, error } = await db.rpc("refresh_kb_lexeme_stats");
-  if (error) return null;
+  if (error) {
+    console.warn(`  refresh_kb_lexeme_stats: ${error.message}`);
+    return null;
+  }
   return typeof data === "number" ? data : null;
 }
 
