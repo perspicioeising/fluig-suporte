@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BookOpen, Code2, Database, FileText, History, LoaderCircle, RefreshCw, ScanSearch, Search, Sparkles } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronDown, Code2, Database, FileText, History, LoaderCircle, RefreshCw, ScanSearch, Search, Sparkles } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Markdown } from "@/modules/assistant/components/markdown";
@@ -557,21 +557,27 @@ function DatasetXray({
           </div>
           {a.dynamicDatasets && <p className="text-xs text-muted">Também chama dataset com o nome numa variável: essa dependência não aparece acima.</p>}
           {related.length > 0 && (
-            <section className="space-y-1.5">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-                <BookOpen className="size-3.5" aria-hidden /> Documentação oficial relacionada
-              </p>
-              <ul className="space-y-1">
-                {related.map((r) => (
-                  <li key={r.key}>
-                    <a href={r.url} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
-                      {r.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-[11px] text-muted">Escolhida pelo que o código usa e pelos alertas. A explicação com IA usa estes artigos como fonte.</p>
-            </section>
+            // Recolhida por padrão: os alertas já trazem o link do artigo principal.
+            <details className="group rounded-lg bg-surface-2/40">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium [&::-webkit-details-marker]:hidden">
+                <BookOpen className="size-3.5" aria-hidden />
+                Documentação oficial relacionada
+                <span className="rounded-full bg-surface-2 px-1.5 text-[11px] text-muted tabular-nums">{related.length}</span>
+                <ChevronDown className="ml-auto size-3.5 text-muted transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="space-y-1.5 px-3 pb-3">
+                <ul className="space-y-1">
+                  {related.map((r) => (
+                    <li key={r.key}>
+                      <a href={r.url} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
+                        {r.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[11px] text-muted">Escolhida pelo que o código usa e pelos alertas. A explicação com IA usa estes artigos como fonte.</p>
+              </div>
+            </details>
           )}
           {usedBy.length === 0 && (
             <p className="text-xs text-muted">Nenhum outro dataset customizado chama este. Formulários, processos e widgets também podem usá-lo; isso não aparece aqui.</p>
