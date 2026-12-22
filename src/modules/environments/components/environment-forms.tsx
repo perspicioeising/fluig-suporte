@@ -11,7 +11,16 @@ import {
   saveCredentials,
   updateEnvironment,
 } from "../actions";
-import { AUTH_LABELS, AUTH_TYPES, type AuthType, type EnvironmentSummary } from "../constants";
+import {
+  AUTH_LABELS,
+  AUTH_TYPES,
+  DEFAULT_ENVIRONMENT_KIND,
+  ENVIRONMENT_KIND_LABELS,
+  ENVIRONMENT_KINDS,
+  type AuthType,
+  type EnvironmentKind,
+  type EnvironmentSummary,
+} from "../constants";
 import { DEFAULT_INTERVAL, INTERVAL_LABEL, MONITORING_INTERVALS, normalizeInterval } from "@/modules/monitoring/schedule";
 import { Checkbox, Field, FormMessage, inputClass, primaryButton, secondaryButton } from "./fields";
 
@@ -29,6 +38,30 @@ function AuthSelect({ id, defaultValue }: { id: string; defaultValue: AuthType }
         ))}
       </select>
     </div>
+  );
+}
+
+/** Cliente ou teste do time TOTVS. */
+function KindChoice({ id, defaultValue }: { id: string; defaultValue: EnvironmentKind }) {
+  return (
+    <fieldset className="space-y-1">
+      <legend className="text-sm font-medium">Tipo do ambiente</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {ENVIRONMENT_KINDS.map((k) => (
+          <label
+            key={k}
+            htmlFor={`${id}-${k}`}
+            className="flex cursor-pointer items-start gap-2 rounded-lg p-2.5 text-sm ring-1 ring-border has-[:checked]:bg-accent/8 has-[:checked]:ring-accent"
+          >
+            <input type="radio" id={`${id}-${k}`} name="environment_kind" value={k} defaultChecked={defaultValue === k} className="mt-0.5" />
+            <span>
+              <span className="block font-medium">{ENVIRONMENT_KIND_LABELS[k]}</span>
+              <span className="block text-xs text-muted">{k === "cliente" ? "Fluig de um cliente (produção ou homologação)." : "Ambiente de teste do time TOTVS."}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -78,7 +111,15 @@ export function CreateEnvironmentForm({ onDone, workspaces = [] }: { onDone?: ()
           </select>
         </div>
       )}
-      <Field id="name" label="Nome" placeholder="Ex.: Cliente X · Produção" errors={state?.errors?.name} />
+      <Field
+        id="name"
+        label="Nome"
+        placeholder="Ex.: CLIENTE X · PRODUÇÃO"
+        errors={state?.errors?.name}
+        hint="Gravado em maiúsculas, para a lista seguir um padrão."
+        style={{ textTransform: "uppercase" }}
+      />
+      <KindChoice id="environment_kind" defaultValue={DEFAULT_ENVIRONMENT_KIND} />
       <Field
         id="base_url"
         label="URL base"
@@ -112,7 +153,8 @@ export function EnvironmentEditForm({ env }: { env: EnvironmentSummary }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="id" value={env.id} />
-      <Field id={`n-${env.id}`} name="name" label="Nome" defaultValue={env.name} errors={state?.errors?.name} />
+      <Field id={`n-${env.id}`} name="name" label="Nome" defaultValue={env.name} errors={state?.errors?.name} hint="Gravado em maiúsculas." style={{ textTransform: "uppercase" }} />
+      {env.environment_kind !== undefined && <KindChoice id={`k-${env.id}`} defaultValue={env.environment_kind} />}
       <Field id={`b-${env.id}`} name="base_url" label="URL base" defaultValue={env.base_url} errors={state?.errors?.base_url} />
       <AuthSelect id={`auth-${env.id}`} defaultValue={env.auth_type} />
       {env.monitoring_interval_minutes !== undefined && (

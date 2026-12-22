@@ -87,7 +87,8 @@ Um **ambiente** é uma instalação do Fluig que você quer acessar (produção,
 
 | Campo | O que significa |
 |---|---|
-| **Nome** | Identifica o ambiente nas telas. Único por workspace. |
+| **Nome** | Identifica o ambiente nas telas. Único por workspace. É gravado em maiúsculas, para a lista seguir um padrão. |
+| **Tipo do ambiente** | **Cliente** (Fluig de um cliente) ou **Teste TOTVS** (ambiente de teste do time; padrão). A lista mostra a etiqueta **Cliente** e o filtro separa os dois. |
 | **URL base** | Só o endereço do servidor (e o contexto, se houver). Ex.: ‵https://200qa.fluig.io‵. Sem barra final, sem usuário/senha na URL, sem query string. |
 | **Autenticação** | Como o app se identifica no Fluig. Veja abaixo. |
 | **Ambiente ativo** | Ambientes inativos não executam chamadas. |

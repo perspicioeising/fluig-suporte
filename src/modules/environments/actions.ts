@@ -111,10 +111,17 @@ export async function createEnvironment(
             : "Não foi possível criar o ambiente.",
     };
   }
-  const { error: intervalError } = await supabase
+  // Tipo (0029) e intervalo (0013) vão juntos; sem a coluna do tipo, grava só o intervalo.
+  let { error: intervalError } = await supabase
     .from("fluig_environments")
-    .update({ monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
+    .update({ monitoring_interval_minutes: parsed.data.monitoring_interval_minutes, environment_kind: parsed.data.environment_kind })
     .eq("id", created.id as string);
+  if (intervalError && isMissingColumn(intervalError)) {
+    ({ error: intervalError } = await supabase
+      .from("fluig_environments")
+      .update({ monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
+      .eq("id", created.id as string));
+  }
   // Sem a migration 0013 (coluna do intervalo) fica o padrão; outro erro não desfaz o cadastro.
   if (intervalError && !isMissingColumn(intervalError)) {
     console.error("[ambientes] intervalo não gravado", { code: intervalError.code, message: intervalError.message });
@@ -175,8 +182,15 @@ export async function updateEnvironment(
   };
   let { error } = await supabase
     .from("fluig_environments")
-    .update({ ...changes, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
+    .update({ ...changes, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes, environment_kind: parsed.data.environment_kind })
     .eq("id", id.data);
+  // Sem a migration 0029 (tipo) ou 0013 (intervalo): grava o que a tabela tem.
+  if (error && isMissingColumn(error)) {
+    ({ error } = await supabase
+      .from("fluig_environments")
+      .update({ ...changes, monitoring_interval_minutes: parsed.data.monitoring_interval_minutes })
+      .eq("id", id.data));
+  }
   if (error && isMissingColumn(error)) ({ error } = await supabase.from("fluig_environments").update(changes).eq("id", id.data));
   // 3 e 5 min sem a migration 0028 (check 23514): salva o resto e avisa.
   let intervalWarning = "";

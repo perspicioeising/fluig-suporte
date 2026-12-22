@@ -30,6 +30,8 @@ import { setEnvironmentActive } from "../actions";
 import {
   AUTH_LABELS,
   AUTH_TYPES,
+  ENVIRONMENT_KIND_LABELS,
+  type EnvironmentKind,
   type AuthType,
   type EnvironmentSummary,
 } from "../constants";
@@ -438,6 +440,18 @@ export function EnvironmentsManager({
             ))}
           </select>
         )}
+        {environments.some((e) => e.environment_kind !== undefined) && (
+          <select
+            value={filters.kind}
+            onChange={(e) => set("kind", e.target.value as EnvironmentKind | "todos")}
+            aria-label="Tipo do ambiente"
+            className={selectClass(filters.kind !== "todos")}
+          >
+            <option value="todos">Clientes e testes</option>
+            <option value="cliente">Só clientes</option>
+            <option value="teste">Só testes TOTVS</option>
+          </select>
+        )}
         {usedAuth.length > 1 && (
           <select
             value={filters.auth}
@@ -636,6 +650,14 @@ export function EnvironmentsManager({
                                 >
                                   {e.name}
                                 </button>
+                                {e.environment_kind === "cliente" && (
+                                  <span
+                                    title="Ambiente de cliente"
+                                    className="inline-flex shrink-0 items-center rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning"
+                                  >
+                                    {ENVIRONMENT_KIND_LABELS.cliente}
+                                  </span>
+                                )}
                                 {inUse && (
                                   <span
                                     title="Ambiente selecionado no cabeçalho"

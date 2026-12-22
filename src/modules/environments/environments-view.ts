@@ -2,7 +2,7 @@
  * Filtros, contagens e agrupamento da lista de Ambientes. Funções puras, testadas em
  * tests/environments-view.test.ts. Sem `server-only`: usadas pelo componente cliente.
  */
-import type { AuthType, EnvironmentSummary } from "./constants";
+import type { AuthType, EnvironmentKind, EnvironmentSummary } from "./constants";
 
 export type StatusFilter = "todos" | "ativos" | "inativos" | "sem-credencial" | "escrita";
 
@@ -12,9 +12,11 @@ export type EnvironmentFilters = {
   auth: AuthType | "todas";
   /** Id do cliente (workspace) ou "todos". */
   client: string;
+  /** Cliente, teste do time TOTVS ou todos. */
+  kind: EnvironmentKind | "todos";
 };
 
-export const EMPTY_FILTERS: EnvironmentFilters = { query: "", status: "todos", auth: "todas", client: "todos" };
+export const EMPTY_FILTERS: EnvironmentFilters = { query: "", status: "todos", auth: "todas", client: "todos", kind: "todos" };
 
 const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -26,6 +28,7 @@ export function filterEnvironments<T extends EnvironmentSummary>(environments: T
   return environments.filter((e) => {
     if (f.client !== "todos" && e.workspace_id !== f.client) return false;
     if (f.auth !== "todas" && e.auth_type !== f.auth) return false;
+    if (f.kind !== "todos" && (e.environment_kind ?? "teste") !== f.kind) return false;
     if (f.status === "ativos" && !e.is_active) return false;
     if (f.status === "inativos" && e.is_active) return false;
     if (f.status === "sem-credencial" && !missingCredentials(e)) return false;

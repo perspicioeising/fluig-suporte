@@ -11,6 +11,12 @@ export const AUTH_LABELS: Record<AuthType, string> = {
   oauth1: "OAuth 1.0a",
 };
 
+/** Classificação do ambiente: de cliente ou de teste do time TOTVS (migration 0029). */
+export const ENVIRONMENT_KINDS = ["cliente", "teste"] as const;
+export type EnvironmentKind = (typeof ENVIRONMENT_KINDS)[number];
+export const DEFAULT_ENVIRONMENT_KIND: EnvironmentKind = "teste";
+export const ENVIRONMENT_KIND_LABELS: Record<EnvironmentKind, string> = { cliente: "Cliente", teste: "Teste TOTVS" };
+
 export type EnvFormState =
   | { ok?: boolean; message?: string; errors?: Record<string, string[] | undefined> }
   | undefined;
@@ -30,6 +36,8 @@ export type EnvironmentSummary = {
   has_portal_credentials?: boolean;
   /** Intervalo da coleta agendada do Monitoramento, em minutos (migration 0013). */
   monitoring_interval_minutes?: number;
+  /** Cliente ou teste do time TOTVS (migration 0029). Ausente sem a migration. */
+  environment_kind?: EnvironmentKind;
 };
 
 /**

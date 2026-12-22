@@ -2,7 +2,7 @@ import { normalizeInterval } from "@/modules/monitoring/schedule";
 import * as z from "zod";
 import { isIP } from "node:net";
 import { isPublicAddress } from "@/lib/security/ssrf";
-import { AUTH_TYPES, type AuthType } from "./constants";
+import { AUTH_TYPES, DEFAULT_ENVIRONMENT_KIND, ENVIRONMENT_KINDS, type AuthType } from "./constants";
 
 /**
  * Normaliza e valida a URL base do ambiente. Retorna a URL sem barra final
@@ -48,13 +48,21 @@ const checkbox = z
   .transform((v) => v === "on" || v === "true");
 
 export const EnvironmentSchema = z.object({
-  name: z.string().trim().min(1, { error: "Informe o nome." }).max(120),
+  // Nome sempre em maiúsculas (padrão da lista, sem "Cliente X" e "CLIENTE X" lado a lado).
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: "Informe o nome." })
+    .max(120)
+    .transform((v) => v.replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")),
   base_url: z.string().trim().min(1, { error: "Informe a URL base." }).max(500),
   auth_type: z.enum(AUTH_TYPES, { error: "Tipo de autenticação inválido." }),
   allow_write_methods: checkbox,
   is_active: checkbox,
   // Intervalo da coleta agendada; valor ausente ou fora da lista vira o padrão (15 min).
   monitoring_interval_minutes: z.unknown().transform(normalizeInterval),
+  // Cliente ou teste do time TOTVS; valor ausente ou inválido vira "teste".
+  environment_kind: z.enum(ENVIRONMENT_KINDS).catch(DEFAULT_ENVIRONMENT_KIND),
 });
 
 export const CredentialsSchemas = {
