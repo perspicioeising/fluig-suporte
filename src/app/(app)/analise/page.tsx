@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SupportTabs } from "@/modules/support/components/support-tabs";
 import { ANALYSIS_TABS } from "@/modules/support/tabs";
 import { InspectorPanel } from "@/modules/inspector/components/inspector-panel";
-import { INSPECTOR_TABS } from "@/modules/inspector/tabs";
+import { DATASET_ID_RE, INSPECTOR_TABS, inspectorTabOf } from "@/modules/inspector/tabs";
 
 export const metadata: Metadata = { title: "Análises" };
 
@@ -17,8 +17,10 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 const SearchSchema = z.object({
   aba: z.enum(ANALYSIS_TABS).catch("logs"),
   env: z.uuid().optional().catch(undefined),
-  ver: z.enum(INSPECTOR_TABS).catch("solicitacao"),
+  // Links antigos (?ver=dataset, ?ver=raio-x) abrem a visão Datasets.
+  ver: z.preprocess((v) => inspectorTabOf(typeof v === "string" ? v : null) ?? v, z.enum(INSPECTOR_TABS)).catch("solicitacao"),
   n: z.string().regex(/^\d{1,10}$/).optional().catch(undefined),
+  ds: z.string().regex(DATASET_ID_RE).optional().catch(undefined),
 });
 
 export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
@@ -33,7 +35,7 @@ export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
 
 async function AnalysisContent({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const raw = await searchParams;
-  const p = SearchSchema.parse({ aba: first(raw.aba), env: first(raw.env), ver: first(raw.ver), n: first(raw.n) });
+  const p = SearchSchema.parse({ aba: first(raw.aba), env: first(raw.env), ver: first(raw.ver), n: first(raw.n), ds: first(raw.ds) });
   // A análise salva no navegador é por usuário: outra conta no mesmo navegador não a vê.
   const {
     data: { user },
@@ -44,7 +46,7 @@ async function AnalysisContent({ searchParams }: { searchParams: Promise<RawSear
       initialTab={p.aba}
       devtools={
         <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}>
-          <InspectorPanel env={p.env} view={p.ver} request={p.n} />
+          <InspectorPanel env={p.env} view={p.ver} request={p.n} dataset={p.ds} />
         </Suspense>
       }
     />

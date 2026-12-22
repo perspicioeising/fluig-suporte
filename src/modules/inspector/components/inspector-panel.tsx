@@ -11,7 +11,7 @@ import type { InspectorTab } from "../tabs";
  * Aba DevTools da tela de Análises, no ambiente do cabeçalho. As APIs de processo e dataset exigem a
  * sessão do portal: Basic ou ambiente com o acesso ao portal cadastrado.
  */
-export async function InspectorPanel({ env, view, request }: { env?: string; view: InspectorTab; request?: string }) {
+export async function InspectorPanel({ env, view, request, dataset }: { env?: string; view: InspectorTab; request?: string; dataset?: string }) {
   await connection();
   const [all, selection] = await Promise.all([listEnvironments(), readSelection()]);
   const environments = all.filter((e) => e.is_active && hasPortalAccess(e));
@@ -37,5 +37,5 @@ export async function InspectorPanel({ env, view, request }: { env?: string; vie
       </EnvironmentRequirement>
     );
   }
-  return <Inspector key={chosen.id} environment={{ id: chosen.id, name: chosen.name }} initialTab={view} initialRequest={request} />;
+  return <Inspector key={chosen.id} environment={{ id: chosen.id, name: chosen.name }} initialTab={view} initialRequest={request} initialDataset={dataset} />;
 }

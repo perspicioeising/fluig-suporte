@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Database, FileSearch, LoaderCircle, ScanSearch, Search } from "lucide-react";
+import { Database, FileSearch, LoaderCircle, Search } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -9,10 +9,9 @@ import { inspectRequest, type RequestOutcome } from "../actions";
 import { loadDevtools, saveDevtools } from "../persistence";
 
 type SavedRequest = { number: string; outcome: RequestOutcome | null };
-import { DatasetScanView } from "./dataset-scan-view";
-import { DatasetView } from "./dataset-view";
+import { DatasetsView } from "./datasets-view";
 import { RequestView } from "./request-view";
-import type { InspectorTab } from "../tabs";
+import { inspectorTabOf, type InspectorTab } from "../tabs";
 
 
 const field = "rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border transition placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none";
@@ -34,11 +33,14 @@ export function Inspector({
   environment,
   initialTab,
   initialRequest,
+  initialDataset,
 }: {
   /** Ambiente do seletor do cabeçalho (trocar remonta o componente). */
   environment: { id: string; name: string };
   initialTab: InspectorTab;
   initialRequest?: string;
+  /** Dataset aberto pela URL (?ds=). */
+  initialDataset?: string;
 }) {
   const envId = environment.id;
   const [tab, setTab] = useState<InspectorTab>(initialTab);
@@ -66,7 +68,7 @@ export function Inspector({
       restored.current = true;
       const url = new URL(window.location.href);
       const ver = url.searchParams.get("ver");
-      const view = ver === "solicitacao" || ver === "dataset" || ver === "raio-x" ? ver : initialTab;
+      const view = inspectorTabOf(ver) ?? initialTab;
       if (view !== initialTab) setTab(view);
       const requested = url.searchParams.get("n") ?? initialRequest ?? "";
       const saved = loadDevtools<SavedRequest>("solicitacao", envId);
@@ -92,16 +94,8 @@ export function Inspector({
 
   const tabs: TabItem<InspectorTab>[] = [
     { id: "solicitacao", label: "Solicitação", icon: FileSearch },
-    { id: "dataset", label: "Dataset", icon: Database },
-    { id: "raio-x", label: "Raio-X de datasets", icon: ScanSearch },
+    { id: "datasets", label: "Datasets", icon: Database },
   ];
-
-  // "Testar no Dataset" no Raio-X: abre o testador já com o dataset escolhido.
-  const testDataset = (datasetId: string) => {
-    saveDevtools("dataset", envId, { datasetId, available: [], selected: [], constraints: [], orderBy: "", limit: 100, outcome: null });
-    setTab("dataset");
-    syncUrl({ ver: "dataset" });
-  };
 
   return (
     <div className="space-y-4">
@@ -170,8 +164,7 @@ export function Inspector({
         </div>
       )}
 
-      {tab === "dataset" && <DatasetView key={envId} environmentId={envId} />}
-      {tab === "raio-x" && <DatasetScanView key={envId} environmentId={envId} onTest={testDataset} />}
+      {tab === "datasets" && <DatasetsView key={envId} environmentId={envId} initialDataset={initialDataset} onSelectedChange={(id) => syncUrl({ ds: id ?? undefined })} />}
     </div>
   );
 }

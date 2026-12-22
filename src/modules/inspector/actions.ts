@@ -6,7 +6,6 @@ import { audit } from "@/lib/security/audit";
 import { prepareInspector as prepare } from "./context";
 import { buildRequestReport, fluigErrorMessage, type RequestReport } from "./request";
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "./dataset";
-import { filterDatasetList } from "./dataset-scan";
 
 type Failure = { ok: false; error: string };
 
@@ -74,37 +73,29 @@ export async function runDataset(input: unknown): Promise<DatasetOutcome> {
 
 export type DatasetInfo = { id: string; description: string | null; type: string | null; active: boolean };
 
-/** Lista datasets pelo nome (para escolher sem decorar o código). */
-export async function searchDatasets(environmentId: string, pattern: string): Promise<{ ok: true; items: DatasetInfo[] } | Failure> {
-  const q = z.string().trim().max(100).safeParse(pattern);
-  if (!q.success) return { ok: false, error: "Busca inválida." };
+/**
+ * Todos os datasets do ambiente (só metadados, sem o código): customizados, de formulário e padrão
+ * do Fluig. A API ignora "pattern", então a busca por nome é feita na tela.
+ */
+export async function listDatasets(environmentId: string): Promise<{ ok: true; items: DatasetInfo[] } | Failure> {
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
-  // A API ignora "pattern" (devolve sempre o começo da lista): lê a lista (só metadados, sem o
-  // código) e filtra aqui. Guardada por 2 min por ambiente, para não buscar a cada tecla.
-  const cached = DATASET_LIST_CACHE.get(ctx.env.id);
-  let list = cached && Date.now() - cached.at < 120_000 ? cached.items : null;
-  if (!list) {
-    const res = await portalGetMany(ctx.env, ctx.credentials, ["/dataset/api/v2/datasets?pageSize=1000"]);
-    if (!res.ok) return { ok: false, error: res.error };
-    const [r] = res.results;
-    if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
-    const raw = Array.isArray((r.json as { items?: unknown[] })?.items) ? ((r.json as { items: unknown[] }).items as Record<string, unknown>[]) : [];
-    list = raw
-      .map((d) => ({
-        id: String(d.datasetId ?? ""),
-        description: typeof d.datasetDescription === "string" ? d.datasetDescription : null,
-        type: typeof d.type === "string" ? d.type : null,
-        active: d.active !== false,
-      }))
-      .filter((d) => d.id);
-    DATASET_LIST_CACHE.set(ctx.env.id, { at: Date.now(), items: list });
-    if (DATASET_LIST_CACHE.size > 50) DATASET_LIST_CACHE.delete(DATASET_LIST_CACHE.keys().next().value as string);
-  }
-  return { ok: true, items: filterDatasetList(list, q.data) };
+  const res = await portalGetMany(ctx.env, ctx.credentials, ["/dataset/api/v2/datasets?pageSize=1000"]);
+  if (!res.ok) return { ok: false, error: res.error };
+  const [r] = res.results;
+  if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
+  const raw = Array.isArray((r.json as { items?: unknown[] })?.items) ? ((r.json as { items: unknown[] }).items as Record<string, unknown>[]) : [];
+  const items = raw
+    .map((d) => ({
+      id: String(d.datasetId ?? ""),
+      description: typeof d.datasetDescription === "string" && d.datasetDescription.trim() ? d.datasetDescription.trim() : null,
+      type: typeof d.type === "string" ? d.type : null,
+      active: d.active !== false,
+    }))
+    .filter((d) => d.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return { ok: true, items };
 }
-
-const DATASET_LIST_CACHE = new Map<string, { at: number; items: DatasetInfo[] }>();
 
 /** Campos do dataset (estrutura), para sugerir campos e filtros. */
 export async function datasetFields(environmentId: string, datasetId: string): Promise<{ ok: true; fields: { name: string; type: string | null }[] } | Failure> {

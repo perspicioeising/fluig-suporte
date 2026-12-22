@@ -38,7 +38,7 @@ Tudo de log e configuração roda **no navegador**. Código em `src/modules/supp
 - **Chat do log** — `components/log-chat-panel.tsx` + `/api/support/chat`: só o resumo e eventos relacionados vão ao LYNN; respostas citam `[L123]` e trazem blocos por problema (confiança, próximo passo).
 - **Configurações** — `config-parser.ts` (standalone.xml, domain.xml, host.xml, standalone.conf e .conf.bat; resolve `${env.X:padrão}`; senhas mascaradas), `config-validation.ts` (regras por arquivo e `validateConfigSet` entre arquivos; categorias, atual × recomendado, artigo), `config-diff.ts` (comparação por assunto e linha a linha) e `config-format.ts`. UI: `config-validator.tsx` e `config-compare.tsx`. Mapa das regras: `docs/cenarios-configuracao.md`.
 - **Diagnóstico** — `support-diagnosis.tsx`: placar (log, configuração, correlações), `correlation.ts` e o relatório técnico (`report.ts`, cartões no padrão do Resumo do monitoramento).
-- **DevTools** — solicitação, dataset e Raio-X de datasets (código dos customizados por `GET /dataset/api/v2/datasets?type=CUSTOM&expand=datasetImpl`, análise por regra em `inspector/dataset-scan.ts`, explicação com IA sob demanda), só GET com a sessão do portal (`inspector/`). O antigo `/inspetor` redireciona.
+- **DevTools** — duas visões: Solicitação e Datasets (`?ver=datasets&ds=`; lista de todos os datasets por origem e, no escolhido, as seções Raio-X e Consultar em `components/datasets-view.tsx`; código dos customizados por `GET /dataset/api/v2/datasets?type=CUSTOM&expand=datasetImpl`, análise por regra em `inspector/dataset-scan.ts`, explicação com IA sob demanda), só GET com a sessão do portal (`inspector/`). O antigo `/inspetor` redireciona.
 
 ## Monitoramento (`/monitoramento`)
 

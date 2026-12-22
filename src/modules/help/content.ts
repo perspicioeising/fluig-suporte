@@ -528,7 +528,7 @@ Os alertas são fatos observados no relatório, não diagnóstico de causa. Para
     id: "inspetor",
     group: "Módulos",
     title: "DevTools (solicitações e datasets)",
-    summary: "Aba DevTools de Análises: abrir uma solicitação pelo número, consultar um dataset com filtros e o Raio-X dos datasets customizados (o que cada um faz, dependências e riscos), direto no ambiente.",
+    summary: "Aba DevTools de Análises: abrir uma solicitação pelo número e, em Datasets, o Raio-X dos customizados (o que cada um faz, dependências e riscos) e a consulta de qualquer dataset com filtros, direto no ambiente.",
     body: md`
 O **DevTools** é uma aba da tela **Análises** e substitui as extensões de navegador de apoio ao Fluig: você consulta solicitações e datasets do ambiente sem abrir o portal. Tudo é **somente leitura**.
 
@@ -549,28 +549,25 @@ Digite o **número da solicitação**. O app mostra:
 
 Erros do Fluig aparecem com o motivo (solicitação inexistente, sem permissão, sessão recusada).
 
-### Dataset
+### Datasets
 
-- Busque o dataset pelo nome e escolha os **campos** que quer trazer (a lista vem da estrutura do dataset).
-- Adicione **filtros** (campo, valor inicial, valor final e tipo: MUST, SHOULD, MUST_NOT), **ordenação** e **limite**.
-- O resultado mostra linhas, colunas e tempo de resposta. Baixe em **CSV** ou copie o **código** equivalente (DatasetFactory) para usar em eventos e formulários.
+Todos os datasets do ambiente numa visão só. A lista à esquerda separa por origem (**Customizados**, **Formulários**, **Padrão do Fluig** ou **Todos**), com busca por nome ou descrição. Ao abrir a visão, o app lê a lista e o código dos datasets customizados (somente leitura); **Atualizar** lê de novo. O dataset escolhido fica na URL (?ds=), então o link abre direto nele.
 
-### Raio-X de datasets
+Cada dataset tem duas seções:
 
-Para quando o cliente quer saber o que os datasets customizados fazem e não tem documentação nem o arquivo .js. **Varrer datasets** lê pela API o código de todos os datasets customizados do ambiente (somente leitura) e, para cada um, mostra:
+- **Raio-X** (só nos customizados, que têm código): para quando o cliente quer saber o que os datasets fazem e não tem documentação nem o arquivo .js.
+  - **O que faz (pelo código):** o que o script consulta (tabelas e conexão de banco, serviços cadastrados, outros datasets, endereços), as colunas que devolve, os filtros (constraints) que entende, se grava dados e se é sincronizado.
+  - **Depende dos datasets** e **Usado pelos datasets:** os que ele chama e os customizados que o chamam (clique para navegar). Formulários, processos e widgets que usam o dataset ainda não aparecem.
+  - **Alertas** com a linha do código: senha ou token escritos no código, SQL montado concatenando valores (SQL injection), SQL recebido por filtro, conexão com o banco que não é fechada, sintaxe ES6 que o Rhino não aceita, dataset chamado dentro de laço, erro ignorado (catch vazio), IP fixo e integração sem HTTPS.
+  - **Explicar com IA:** para que serve o dataset em linguagem de negócio, como funciona passo a passo, entradas, saída, integrações e riscos, citando as linhas do código (clique na citação para abrir o código naquela linha). As senhas são ocultadas antes de o código ir para a IA, e ela não inventa regra de negócio que o código não mostra. Leva cerca de 30 segundos.
+  - **Código** com números de linha (senhas aparecem como ••••), **Histórico de versões** (quem publicou e quando) e **Copiar documentação** (Markdown do dataset, com a explicação se já gerada).
+- **Consultar** (qualquer dataset): escolha os **campos** (a lista vem da estrutura do dataset), adicione **filtros** (campo, valor inicial, valor final e tipo: MUST, SHOULD, MUST_NOT), **ordenação** e **limite**. O resultado mostra linhas, colunas e tempo de resposta; copie em **CSV** ou **JSON**, ou o **código** equivalente (DatasetFactory) para usar em eventos e formulários. A última consulta de cada dataset continua na tela enquanto a aba do navegador estiver aberta.
 
-- **O que faz (pelo código):** um resumo do que o script consulta (tabelas e conexão de banco, serviços cadastrados, outros datasets, endereços), as colunas que devolve, os filtros (constraints) que entende, se grava dados e se é sincronizado.
-- **Depende de** e **Usado por:** os datasets que ele chama e os datasets customizados que o chamam (clique para navegar). Formulários, processos e widgets que usam o dataset ainda não aparecem.
-- **Alertas** com a linha do código: senha ou token escritos no código, SQL montado concatenando valores (SQL injection), SQL recebido por filtro, conexão com o banco que não é fechada, sintaxe ES6 que o Rhino não aceita, dataset chamado dentro de laço, erro ignorado (catch vazio), IP fixo e integração sem HTTPS.
-- **Código** com números de linha (senhas aparecem como ••••) e o **Histórico de versões** (quem publicou e quando).
-- **Explicar com IA:** escreve para que serve o dataset em linguagem de negócio, como funciona passo a passo, entradas, saída, integrações e riscos, citando as linhas do código (clique na citação para abrir o código naquela linha). As senhas são ocultadas antes de o código ir para a IA, e ela não inventa regra de negócio que o código não mostra. Leva cerca de 30 segundos.
-- **Copiar documentação** (Markdown do dataset, com a explicação se já gerada) e **Copiar inventário** (tabela com todos os datasets do filtro), para entregar ao cliente ou colar no chamado. **Testar no Dataset** abre o testador com o dataset escolhido.
-
-Os filtros do topo separam os datasets com alerta alto, com banco direto, com serviço ou integração, que gravam dados, sincronizados, inativos e sem código. Um dataset com código muito grande pode vir sem o código na varredura: use **Carregar código** nele.
+Nos customizados, os filtros da lista separam os datasets com alerta alto, com banco direto, com serviço ou integração, que gravam dados, sincronizados, inativos e sem código. **Copiar inventário** leva uma tabela com os datasets da lista para entregar ao cliente ou colar no chamado. Um dataset com código muito grande pode vir sem o código na leitura inicial: use **Carregar código** nele.
 
 ### Compartilhamento
 
-A aba (?aba=devtools), o ambiente, a visão (solicitação, dataset ou Raio-X) e o número da solicitação ficam na **URL**, então o link abre a mesma consulta.
+A aba (?aba=devtools), o ambiente, a visão (?ver=solicitacao ou ?ver=datasets), o número da solicitação (?n=) e o dataset escolhido (?ds=) ficam na **URL**, então o link abre a mesma consulta. Links antigos das visões Dataset e Raio-X abrem a visão Datasets.
 `,
   },
   {
