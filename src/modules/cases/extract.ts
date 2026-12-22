@@ -56,6 +56,8 @@ export function renderTicket(t: SourceTicket, cleaned: TicketComment[]): string 
     t.jira ? `Origem: issue do Jira ${t.id} · Tipo: ${t.jira.issueType}${t.jira.components.length ? ` · Componentes: ${t.jira.components.join(", ")}` : ""}` : null,
     t.fluigVersion ? `Versão do Fluig (campo do ticket): ${t.fluigVersion}` : null,
     t.jira?.affectedVersions.length ? `Versões afetadas: ${t.jira.affectedVersions.join(", ")}` : null,
+    t.jira?.supportType ? `Tipo de Apoio (classificação do time): ${t.jira.supportType}` : null,
+    t.jira?.solutionReason ? `Motivo da solução (classificação do time): ${t.jira.solutionReason}` : null,
     t.jiraKeys.length ? `Issues do Jira: ${t.jiraKeys.join(", ")}` : null,
   ]
     .filter(Boolean)
@@ -154,8 +156,11 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
   if (kind !== x.tipo) notes.push(`tipo ajustado para ${kind}: há log de erro no ticket`);
 
   let confidence = 0;
+  // Manutenção com correção publicada: "corrigido na versão X" vale como a causa (é o que o suporte usa).
+  const publishedFix = ticket.jira?.kind === "manutencao" && ticket.jira.fixVersions.some((v) => !/backlog|futur|a definir/i.test(v));
   if (kind === "erro") {
     if (cause) confidence += 0.35;
+    else if (publishedFix && resolution) confidence += 0.3;
     if (resolution) confidence += 0.35;
     if (signals.length > 0) confidence += 0.15;
   } else {

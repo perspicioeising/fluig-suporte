@@ -54,9 +54,25 @@ function cutAt(text: string, patterns: RegExp[]): string {
   return text.slice(0, end);
 }
 
+/**
+ * Texto UTF-8 que foi lido como Latin-1 em algum ponto ("usuÃ¡rios" → "usuários"). Só corrige quando
+ * a releitura reduz as sequências quebradas (evita estragar texto que já está certo).
+ */
+export function fixMojibake(text: string): string {
+  const broken = (s: string) => (s.match(/Ã[\u0080-\u00BF]|Ã[¡-ÿ]|Â[\u00A0-\u00BF]/g) ?? []).length;
+  if (broken(text) === 0) return text;
+  // Trecho a trecho (só caracteres até U+00FF): travessão, emoji e outros ficam como estão.
+  return text.replace(/[\u0000-\u00FF]+/g, (seg) => {
+    const n = broken(seg);
+    if (n === 0) return seg;
+    const fixed = Buffer.from(seg, "latin1").toString("utf8");
+    return !fixed.includes("\uFFFD") && broken(fixed) < n ? fixed : seg;
+  });
+}
+
 /** Texto limpo de um comentário (ainda sem anonimizar). */
 export function cleanComment(raw: string): string {
-  let t = htmlToText(raw).replace(/\r\n?/g, "\n");
+  let t = fixMojibake(htmlToText(raw)).replace(/\r\n?/g, "\n");
   t = cutAt(t, QUOTE_START);
   t = t
     .split("\n")

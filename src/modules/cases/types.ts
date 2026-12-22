@@ -70,6 +70,9 @@ export type SourceTicket = {
     components: string[];
     /** Tickets do Zendesk que originaram a issue (campo do chamado ou citados no texto). */
     zendeskIds: string[];
+    /** Campos "Tipo de Apoio" e "Motivo Solução" (classificação feita pelo time). */
+    supportType?: string | null;
+    solutionReason?: string | null;
   };
 };
 

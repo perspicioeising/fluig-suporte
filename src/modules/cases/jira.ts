@@ -83,6 +83,94 @@ export function zendeskIdsOf(...texts: (string | null | undefined)[]): string[] 
   return [...ids];
 }
 
+/**
+ * Marcação do Jira (wiki) → texto: blocos {code}/{noformat}/{quote} viram o conteúdo, links
+ * [texto|url] viram "texto (url)", títulos h1. e ênfases *x* _x_ perdem a marca, imagens !x.png! saem.
+ */
+export function jiraWikiToText(input: string): string {
+  return input
+    .replace(/\{(?:code|noformat)(?::[^}]*)?\}([\s\S]*?)\{(?:code|noformat)\}/g, (_m, body: string) => `\n${body.trim()}\n`)
+    .replace(/\{(?:quote|panel|color)(?::[^}]*)?\}/g, "")
+    .replace(/\[([^|\]\n]+)\|([^\]\n]+)\]/g, "$1 ($2)")
+    .replace(/\[~[^\]]+\]/g, "<nome>")
+    .replace(/![^!\s]+\.(?:png|jpe?g|gif|bmp)(?:\|[^!]*)?!/gi, "")
+    .replace(/^h[1-6]\.\s*/gm, "")
+    .replace(/(^|\s)[*_+-](\S[^*_\n]*?\S|\S)[*_+-](?=\s|$|[.,;:])/g, "$1$2")
+    .replace(/^\s*[#*]+\s+/gm, "- ")
+    .replace(/\|\|/g, " | ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Campos personalizados do Jira (nomes reais da base) usados nos casos. */
+export const JIRA_FIELDS = {
+  ticket: "Ticket",
+  ticketAntigo: "Ticket Original (Migração NUX)",
+  grupo: "Grupo Atendimento Ticket",
+  tipoApoio: "Tipo de Apoio",
+  motivoSolucao: "Motivo Solução",
+  descricaoOriginal: "Descrição Original",
+  ultimoComentarioZendesk: "Último Comentário - Zendesk",
+} as const;
+
+/** Campos com nomes de pessoas e empresas (vão para a anonimização, nunca para o caso). */
+export const JIRA_NAME_FIELDS = /^(?:Nome Fantasia \/ Razão Social|Nome Agente Zendesk|E-mail do Contato|E-mail Agente Zendesk|Telefone do Contato|Demandante|Desenvolvedor|Analista de Testes|Originador)$/;
+
+export type JiraExtra = {
+  zendeskIds: string[];
+  /** "nova" quando há o número do ticket atual; "antiga" quando só o da migração. */
+  instance: "nova" | "antiga" | null;
+  group: string | null;
+  supportType: string | null;
+  solutionReason: string | null;
+  originalDescription: string | null;
+  lastZendeskComment: string | null;
+  names: string[];
+};
+
+/** Lê os campos personalizados de uma issue (nome → valor). */
+export function jiraExtra(fields: { name: string; value: string }[]): JiraExtra {
+  const get = (n: string) => fields.find((f) => f.name === n && f.value.trim())?.value.trim() ?? null;
+  const ids = (v: string | null) => (v ? [...v.matchAll(/\d{5,9}/g)].map((m) => m[0]) : []);
+  const novo = ids(get(JIRA_FIELDS.ticket));
+  const antigo = ids(get(JIRA_FIELDS.ticketAntigo));
+  return {
+    zendeskIds: [...new Set([...novo, ...antigo])],
+    instance: novo.length ? "nova" : antigo.length ? "antiga" : null,
+    group: get(JIRA_FIELDS.grupo),
+    supportType: get(JIRA_FIELDS.tipoApoio),
+    solutionReason: get(JIRA_FIELDS.motivoSolucao),
+    originalDescription: get(JIRA_FIELDS.descricaoOriginal),
+    lastZendeskComment: get(JIRA_FIELDS.ultimoComentarioZendesk),
+    names: fields.filter((f) => JIRA_NAME_FIELDS.test(f.name) && f.value.trim()).map((f) => f.value.trim()),
+  };
+}
+
+/**
+ * A issue entra na base? Só casos originados de cliente: Apoio precisa de ticket do Zendesk de um
+ * dos grupos do Fluig; Manutenção precisa de ticket ou de uma versão corrigida de verdade (correção
+ * publicada). O resto (rotina interna, acesso, deploy, curso, métrica) fica de fora.
+ */
+/** Projetos de rotina interna (SRE/operações, academia): não são casos de cliente. */
+export const JIRA_EXCLUDED_PROJECTS = new Set(["DFOPS", "FNEXUS", "UXFLUIG", "TSQD", "FQUA"]);
+
+export function jiraScopeSkip(kind: string, extra: JiraExtra, fixVersions: string[], groups: readonly string[], projectKey = ""): string | null {
+  if (JIRA_EXCLUDED_PROJECTS.has(projectKey.toUpperCase())) return `projeto interno (${projectKey})`;
+  const inGroup = !!extra.group && groups.some((g) => g.toLowerCase() === extra.group!.toLowerCase());
+  const realFix = fixVersions.some((v) => !/backlog|futur|a definir/i.test(v));
+  if (kind === "apoio") {
+    if (extra.zendeskIds.length === 0) return "apoio sem ticket do Zendesk (rotina interna)";
+    if (extra.group && !inGroup) return `grupo do ticket fora da lista (${extra.group})`;
+    return null;
+  }
+  if (kind === "manutencao") {
+    if (extra.zendeskIds.length === 0 && !realFix) return "manutenção sem ticket nem versão corrigida";
+    if (extra.group && !inGroup) return `grupo do ticket fora da lista (${extra.group})`;
+    return null;
+  }
+  return `tipo ${kind} fora da lista`;
+}
+
 /** Texto da descrição com as seções rotuladas, para entrar como primeiro "comentário" da issue. */
 export function labeledDescription(description: string): string {
   const sections = templateSections(description);

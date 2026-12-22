@@ -21,8 +21,14 @@ export function logSignalsOf(comments: TicketComment[]): LogSignal[] {
     for (const { level, message } of [...lines, ...quoted]) {
       if (level === "INFO") continue;
       const norm = normalizeLogMessage(message);
-      if (norm.length < MIN_NORM || ONLY_EXCEPTION.test(norm) || seen.has(norm)) continue;
-      seen.add(norm);
+      if (norm.length < MIN_NORM || ONLY_EXCEPTION.test(norm)) continue;
+      // Duplicatas que só mudam espaço/pontuação, ou uma contida na outra, contam uma vez.
+      const tight = norm
+        .replace(/^caused by:\s*/, "")
+        .replace(/<str>/g, "")
+        .replace(/[^a-z0-9<>]+/g, "");
+      if ([...seen].some((s) => s.includes(tight) || tight.includes(s))) continue;
+      seen.add(tight);
       out.push({ level, message: message.replace(/\s+/g, " ").slice(0, 300), norm, commentId: c.id });
     }
   }

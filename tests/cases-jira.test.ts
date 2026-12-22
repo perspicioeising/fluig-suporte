@@ -108,3 +108,50 @@ test("BigQuery: JWT RS256 válido e só consultas de leitura", () => {
   assert.throws(() => assertReadOnly("select 1; drop table x"));
   assert.throws(() => assertReadOnly("CREATE TABLE x AS SELECT 1"));
 });
+
+test("fixMojibake: corrige trecho a trecho, mesmo com travessão ou emoji no texto", async () => {
+  const { fixMojibake } = await import("../src/modules/cases/clean");
+  assert.equal(fixMojibake("publicaÃ§Ãµes e comentÃ¡rios — ok 😀"), "publicações e comentários — ok 😀");
+  assert.equal(fixMojibake("texto já certo: ação"), "texto já certo: ação");
+});
+
+test("logSignalsOf: mensagens que só mudam espaço ou contidas em outra contam uma vez", async () => {
+  const { logSignalsOf } = await import("../src/modules/cases/signals");
+  const body = `Caused by: com.microsoft.sqlserver.jdbc.SQLServerException:The TCP/IP connection to the host 10.0.0.1, port 37000 has failed. Error: "connect timed out."
+Caused by: com.microsoft.sqlserver.jdbc.SQLServerException: The TCP/IP connection to the host 10.0.0.2, port 37000 has failed. Error: "connect timed out."`;
+  assert.equal(logSignalsOf([c("c1", body)]).length, 1);
+});
+
+test("jiraExtra e jiraScopeSkip: campos reais, grupos e projetos internos", async () => {
+  const { jiraExtra, jiraScopeSkip } = await import("../src/modules/cases/jira");
+  const { CASE_GROUPS } = await import("../src/modules/cases/types");
+  const ex = jiraExtra([
+    { name: "Ticket", value: "30051742" },
+    { name: "Ticket Original (Migração NUX)", value: "3915193" },
+    { name: "Grupo Atendimento Ticket", value: "FLUIG SQUAD PROCESSOS" },
+    { name: "ID Agente Zendesk", value: "123456789" },
+    { name: "Nome Fantasia / Razão Social", value: "ACME LTDA" },
+  ]);
+  assert.deepEqual(ex.zendeskIds, ["30051742", "3915193"], "ID do agente não entra como ticket");
+  assert.equal(ex.instance, "nova");
+  assert.deepEqual(ex.names, ["ACME LTDA"]);
+  assert.equal(jiraScopeSkip("apoio", ex, [], CASE_GROUPS), null, "grupo comparado sem diferenciar caixa");
+  assert.match(jiraScopeSkip("apoio", { ...ex, zendeskIds: [] }, [], CASE_GROUPS) ?? "", /sem ticket/);
+  assert.match(jiraScopeSkip("apoio", { ...ex, group: "Outro Grupo" }, [], CASE_GROUPS) ?? "", /fora da lista/);
+  assert.match(jiraScopeSkip("apoio", ex, [], CASE_GROUPS, "DFOPS") ?? "", /projeto interno/);
+  assert.equal(jiraScopeSkip("manutencao", { ...ex, zendeskIds: [], group: null }, ["fluig 2.0.1"], CASE_GROUPS), null);
+  assert.match(jiraScopeSkip("manutencao", { ...ex, zendeskIds: [], group: null }, ["Backlog"], CASE_GROUPS) ?? "", /sem ticket nem versão/);
+});
+
+test("Manutenção com correção publicada passa do corte mesmo sem causa explícita", () => {
+  const m = issue({ jira: { kind: "manutencao", issueType: "Manutenção", affectedVersions: ["1.8.1"], fixVersions: ["fluig 1.8.2-250603"], components: [], zendeskIds: ["7739416"] } });
+  const { prepared } = prepareTicket(m);
+  const k = toResolvedCase(
+    parseModelJson(`{"tipo":"erro","titulo":"Invalid Date em atividades paralelas","resolvido":true,"solucao":{"valor":"Atualize para a 1.8.2-250603.","evidencia":"ajustada a herança da pasta e o usuário não exclui mais","comentario":"c3"}}`),
+    prepared!.ticket,
+    prepared!.comments,
+    [],
+    "erro",
+  ).case!;
+  assert.ok(k.confidence >= 0.6, String(k.confidence));
+});
