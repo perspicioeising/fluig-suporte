@@ -40,7 +40,7 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 29. `environment_kind` — `fluig_environments.environment_kind` (`cliente` | `teste`, padrão `teste`), grant de select/update por coluna; já marca os ambientes de clientes do TOTVS - SUPORTE PADRÃO pelo endereço.
 30. `support_cases_jira` — `support_cases.origin` (`ticket|apoio|manutencao|melhoria|outro`) e `fixed_in` (versões corrigidas, do Jira); `support_case_refs.system` aceita `jira` e guarda `zendesk_ids`. Leitura do BigQuery da LYNN Data: `npm run casos -- descobrir` (`scripts/cases/`, só SELECT, teto de bytes; GSA em `CASES_GSA_KEY_FILE`).
 
-Aplicadas pelo usuário até a 27; a 28, a 29 e a 30 ainda não.
+Aplicadas pelo usuário até a 30.
 
 ## Regras de RLS e gravação
 
