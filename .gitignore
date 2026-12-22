@@ -52,3 +52,5 @@ fluig/dist/
 
 # resultados da avaliação automática (npm run avaliar)
 scripts/eval/resultados/
+# carga de casos (Zendesk/Jira/KCS): descoberta e amostras com dados do suporte
+scripts/cases/saida/

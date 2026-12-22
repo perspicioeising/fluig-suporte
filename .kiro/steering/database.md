@@ -7,7 +7,7 @@ fileMatchPattern: ['supabase/migrations/**', 'src/modules/**/queries.ts', 'src/m
 
 Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado manualmente** pelo usuário no SQL Editor (nesta ordem). Validação local pode usar PGlite num diretório temporário.
 
-## Migrations (`20261104000001` a `20261222000029`)
+## Migrations (`20261104000001` a `20261223000030`)
 
 1. `core_workspaces` — `profiles`, `workspaces`, `workspace_members` (papéis), RLS e helpers `is_workspace_member(uuid)` e `has_workspace_role(uuid, text[])`.
 2. `catalog` — `catalog_sources`; `catalog_entries` (`kind`: `rest_new|rest_old|soap|sdk`); `catalog_parameters`. Índices: `kind`, `tags` (GIN), `name` (trigram).
@@ -38,8 +38,9 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 27. `support_cases` — casos resolvidos do Zendesk/Jira (`support_cases`, `support_case_signals` com a assinatura normalizada do log, `support_case_refs` com o número do ticket). Casos e sinais: leitura para `authenticated`; refs: só `private.can_see_case_refs()` (staff ou membro de workspace `kind = 'time'`). Gravação só pela importação (service role). Módulo puro em `src/modules/cases/`.
 28. `monitoring_interval_short` — intervalo da coleta aceita 3, 5, 15 (padrão), 30 e 60 min; o pg_cron `fis-monitoring-collect` passa a rodar a cada minuto (o app decide por ambiente se está devido).
 29. `environment_kind` — `fluig_environments.environment_kind` (`cliente` | `teste`, padrão `teste`), grant de select/update por coluna; já marca os ambientes de clientes do TOTVS - SUPORTE PADRÃO pelo endereço.
+30. `support_cases_jira` — `support_cases.origin` (`ticket|apoio|manutencao|melhoria|outro`) e `fixed_in` (versões corrigidas, do Jira); `support_case_refs.system` aceita `jira` e guarda `zendesk_ids`. Leitura do BigQuery da LYNN Data: `npm run casos -- descobrir` (`scripts/cases/`, só SELECT, teto de bytes; GSA em `CASES_GSA_KEY_FILE`).
 
-Aplicadas pelo usuário até a 27; a 28 e a 29 ainda não.
+Aplicadas pelo usuário até a 27; a 28, a 29 e a 30 ainda não.
 
 ## Regras de RLS e gravação
 

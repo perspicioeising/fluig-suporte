@@ -29,6 +29,7 @@ Regras obrigatórias:
 6. "solucao" descreve o que foi feito para resolver, em passos curtos no imperativo ("Ajuste o parâmetro X para Y no standalone.xml"). Não inclua o que foi tentado e não funcionou.
 7. Não escreva nomes de pessoas, empresas, e-mails, servidores ou dados de cliente; use termos genéricos ("o cliente", "o servidor").
 8. "tipo": "erro" quando há falha, mensagem de erro ou comportamento incorreto; "duvida" quando é pergunta de uso ou configuração sem falha.
+8a. Issues do Jira: comentários marcados [CHAVE · Tipo] são do time do produto. Em "Apoio", a causa e a solução costumam estar na análise (seções ANALISE, CAUSA, SOLUCAO, REPRODUCAO, RESULTADO). Em "Manutenção", "solucao" descreve a correção feita no produto e, se houver, o contorno até atualizar; não invente versão (as versões corrigidas vêm do Jira, fora do texto).
 9. Responda em português do Brasil e APENAS com o JSON, sem texto antes ou depois.
 
 Formato:
@@ -50,7 +51,13 @@ Exemplo de saída:
 
 /** Monta o texto do ticket para o prompt: comentários limpos, anonimizados e identificados. */
 export function renderTicket(t: SourceTicket, cleaned: TicketComment[]): string {
-  const head = [`Assunto: ${anonymizeTicketText(t.subject, t.knownNames)}`, t.fluigVersion ? `Versão do Fluig (campo do ticket): ${t.fluigVersion}` : null, t.jiraKeys.length ? `Issues do Jira: ${t.jiraKeys.join(", ")}` : null]
+  const head = [
+    `Assunto: ${anonymizeTicketText(t.subject, t.knownNames)}`,
+    t.jira ? `Origem: issue do Jira ${t.id} · Tipo: ${t.jira.issueType}${t.jira.components.length ? ` · Componentes: ${t.jira.components.join(", ")}` : ""}` : null,
+    t.fluigVersion ? `Versão do Fluig (campo do ticket): ${t.fluigVersion}` : null,
+    t.jira?.affectedVersions.length ? `Versões afetadas: ${t.jira.affectedVersions.join(", ")}` : null,
+    t.jiraKeys.length ? `Issues do Jira: ${t.jiraKeys.join(", ")}` : null,
+  ]
     .filter(Boolean)
     .join("\n");
   const parts = cleaned.map((c) => `[${c.id}] ${c.author === "agente" ? "AGENTE" : c.author === "cliente" ? "CLIENTE" : "AUTOR"}${c.public ? "" : " (NOTA INTERNA)"} · ${c.createdAt.slice(0, 10)}\n${c.body}`);
@@ -171,7 +178,9 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
       signals,
       confidence: Math.max(0, Math.min(1, Math.round(confidence * 100) / 100)),
       notes,
-      source: { system: "zendesk", instance: ticket.instance, id: ticket.id, group: ticket.group, solvedAt: ticket.solvedAt, jiraKeys: ticket.jiraKeys },
+      origin: ticket.system === "jira" ? (ticket.jira?.kind ?? "outro") : "ticket",
+      fixedIn: ticket.jira?.kind === "manutencao" ? ticket.jira.fixVersions : [],
+      source: { system: ticket.system, instance: ticket.instance, id: ticket.id, group: ticket.group, solvedAt: ticket.solvedAt, jiraKeys: ticket.jiraKeys, zendeskIds: ticket.jira?.zendeskIds },
     },
   };
 }

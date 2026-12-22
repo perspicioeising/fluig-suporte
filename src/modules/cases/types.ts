@@ -34,9 +34,14 @@ export type TicketComment = {
   body: string;
 };
 
-/** Ticket já lido da origem (Zendesk) e normalizado para o processamento. */
+export type CaseSystem = "zendesk" | "jira";
+
+/** Categoria da issue do Jira (o campo Tipo): Apoio vira caso resolvido; Manutenção, correção do produto. */
+export type JiraKind = "apoio" | "manutencao" | "melhoria" | "outro";
+
+/** Ticket do Zendesk ou issue do Jira, já lido da origem e normalizado para o processamento. */
 export type SourceTicket = {
-  system: "zendesk";
+  system: CaseSystem;
   /** Instância de origem ("nova" / "antiga"), quando houver mais de uma. */
   instance: string | null;
   id: string;
@@ -55,6 +60,17 @@ export type SourceTicket = {
   comments: TicketComment[];
   /** Nomes conhecidos (organização, solicitante, agentes) para retirar do texto. */
   knownNames: string[];
+  /** Só Jira: categoria (Apoio, Manutenção...), versões e componentes. */
+  jira?: {
+    kind: JiraKind;
+    /** Valor original do campo Tipo. */
+    issueType: string;
+    affectedVersions: string[];
+    fixVersions: string[];
+    components: string[];
+    /** Tickets do Zendesk que originaram a issue (campo do chamado ou citados no texto). */
+    zendeskIds: string[];
+  };
 };
 
 /** Linha ou mensagem de log encontrada no ticket, normalizada como as assinaturas do Explorador. */
@@ -81,5 +97,9 @@ export type ResolvedCase = {
   confidence: number;
   /** Por que o caso tem essa confiança (para revisão). */
   notes: string[];
-  source: { system: "zendesk"; instance: string | null; id: string; group: string | null; solvedAt: string | null; jiraKeys: string[] };
+  /** Origem do caso: ticket, issue de apoio ou correção no produto (manutenção). */
+  origin: "ticket" | JiraKind;
+  /** Manutenção: versões em que a correção saiu (do Jira; não da IA). */
+  fixedIn: string[];
+  source: { system: CaseSystem; instance: string | null; id: string; group: string | null; solvedAt: string | null; jiraKeys: string[]; zendeskIds?: string[] };
 };
