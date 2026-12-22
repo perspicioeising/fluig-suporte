@@ -235,7 +235,7 @@ export function SupportTabs({
       </div>
 
       {chatOpen && logResult && (
-        <LogChatPanel chat={chat} pkg={pkg} onClose={closeChat} onMinimize={minimizeChat} minimized={chatMin} onOpenLine={openLine} />
+        <LogChatPanel chat={chat} pkg={pkg} file={logFile} onClose={closeChat} onMinimize={minimizeChat} minimized={chatMin} onOpenLine={openLine} />
       )}
       {/* Acesso de qualquer ponto da página: abrir (fechado) ou restaurar (minimizado). */}
       {logResult && fileTab && (!chatOpen || chatMin) && (

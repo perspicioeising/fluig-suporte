@@ -16,8 +16,8 @@ import { formatLogTime } from "../format";
 type Chat = {
   turns: ChatTurn[];
   running: boolean;
-  send: (question: string, pkg: EvidencePackage) => Promise<void>;
-  retry: (pkg: EvidencePackage) => Promise<void>;
+  send: (question: string, pkg: EvidencePackage, file?: File | null) => Promise<void>;
+  retry: (pkg: EvidencePackage, file?: File | null) => Promise<void>;
   stop: () => void;
   reset: () => void;
 };
@@ -65,9 +65,12 @@ export function LogChatPanel({
   onMinimize,
   minimized = false,
   onOpenLine,
+  file = null,
 }: {
   chat: Chat;
   pkg: EvidencePackage;
+  /** Arquivo analisado, quando ainda aberto na aba: a solicitação citada é procurada nele inteiro. */
+  file?: File | null;
   onClose: () => void;
   /** Esconde o painel sem perder a conversa nem o rascunho (volta pelo botão flutuante). */
   onMinimize: () => void;
@@ -105,7 +108,7 @@ export function LogChatPanel({
     const text = question.trim();
     if (!text || chat.running) return;
     setDraft("");
-    void chat.send(text, pkg);
+    void chat.send(text, pkg, file);
   }
 
   return (
@@ -181,7 +184,8 @@ export function LogChatPanel({
               <p className="text-sm font-medium">Pergunte sobre este log</p>
               <p className="mt-1 text-sm text-muted">
                 Eu já conheço o resumo da análise, os problemas detectados, os reinícios e os erros mais relacionados à
-                sua pergunta. Não precisa colar o log. Cada conclusão vem com a linha de origem para você conferir.
+                sua pergunta. Cite o número da solicitação e eu procuro no log inteiro. Não precisa colar o log. Cada
+                conclusão vem com a linha de origem para você conferir.
               </p>
             </div>
             <div className="flex flex-col gap-2">
@@ -222,7 +226,7 @@ export function LogChatPanel({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => void chat.retry(pkg)}
+                        onClick={() => void chat.retry(pkg, file)}
                         disabled={chat.running}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition active:scale-[0.98] hover:opacity-90 disabled:opacity-60"
                       >
@@ -238,6 +242,11 @@ export function LogChatPanel({
                       </button>
                     </div>
                   </div>
+                ) : waiting && t.status ? (
+                  <p role="status" className="flex items-center gap-2 py-1 text-sm">
+                    <span className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" aria-hidden />
+                    {t.status}
+                  </p>
                 ) : waiting ? (
                   <ThinkingSteps />
                 ) : diagnosis ? (
@@ -382,8 +391,8 @@ export function LogChatPanel({
         </form>
         <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted">
           <ShieldCheck className="mt-0.5 size-3 shrink-0 text-success" aria-hidden />
-          Enter envia, Shift+Enter quebra a linha. Enviamos só o resumo da análise e trechos de erro relacionados, nunca o
-          arquivo inteiro; senhas e tokens são ocultados. A IA pode errar: confira as linhas citadas.
+          Enter envia, Shift+Enter quebra a linha. Enviamos só o resumo da análise, trechos de erro relacionados e as linhas
+          que citam a solicitação perguntada, nunca o arquivo inteiro; senhas e tokens são ocultados. A IA pode errar: confira as linhas citadas.
         </p>
       </div>
     </aside>

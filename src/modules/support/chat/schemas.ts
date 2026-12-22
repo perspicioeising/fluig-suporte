@@ -11,7 +11,8 @@ export const LogChatRequestSchema = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) }))
     .max(12)
     .catch([]),
-  context: z.string().min(1).max(32_000),
+  // Resumo (15k) + eventos (9k) + linhas da solicitação perguntada (até 2 × ~8k).
+  context: z.string().min(1).max(44_000),
 });
 export type LogChatRequest = z.infer<typeof LogChatRequestSchema>;
 

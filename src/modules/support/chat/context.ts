@@ -77,6 +77,110 @@ export function pickRelevantEvents(events: LogEvent[], question: string, limit =
     .sort((a, b) => a.line - b.line);
 }
 
+/** No máximo quantas solicitações citadas na pergunta são procuradas no arquivo. */
+export const MAX_REQUEST_IDS = 2;
+const MAX_REQUEST_LINES = 40;
+const MAX_REQUEST_CHARS = 7_000;
+const MAX_THREAD_ERRORS = 8;
+/** Janela para ligar um erro à solicitação pela mesma thread. */
+const THREAD_WINDOW_MS = 2 * 60_000;
+
+/**
+ * Números de solicitação citados na pergunta: depois de "solicitação", "processo", "instância",
+ * "nº" ou "#" (4 a 9 dígitos), ou soltos com 6 a 9 dígitos. Ficam de fora horários, datas,
+ * decimais e medidas ("8642 ms").
+ */
+export function requestIdsIn(question: string): number[] {
+  const ids: number[] = [];
+  const add = (s: string) => {
+    const n = Number(s);
+    if (Number.isSafeInteger(n) && n > 0 && !ids.includes(n)) ids.push(n);
+  };
+  const UNIT = /^\s*(?:ms|s|seg|segundos?|min|minutos?|h|horas?|bytes?|kb|mb|gb|%|linhas?|registros?)\b/i;
+  const ctx = /(?:solicita[cç](?:[aã]o|[oõ]es)|processo|inst[aâ]ncia|processinstanceid|n[ºo°]\.?|n[uú]mero|#)[^\d\n]{0,15}?(\d{4,9})(?![\d.,:/-]*\d)/gi;
+  for (const m of question.matchAll(ctx)) if (!UNIT.test(question.slice((m.index ?? 0) + m[0].length))) add(m[1]);
+  for (const m of question.matchAll(/(?<![\w.,:/-])(\d{6,9})(?![\w]|[.,:/-]\d)/g)) {
+    if (!UNIT.test(question.slice((m.index ?? 0) + m[0].length))) add(m[1]);
+  }
+  return ids.slice(0, MAX_REQUEST_IDS);
+}
+
+/** Linha do log que cita a solicitação (busca no arquivo inteiro ou nos erros guardados). */
+export type RequestLine = { line: number; timestamp: string | null; level: string | null; text: string };
+
+/** Resultado da busca de uma solicitação, para o contexto da IA. */
+export type RequestLogHits = {
+  id: number;
+  lines: RequestLine[];
+  /** "arquivo": o log inteiro foi lido; "guardados": só os erros/avisos retidos (arquivo fora da aba). */
+  source: "arquivo" | "guardados";
+  /** Parou antes do fim (limite de ocorrências ou de tempo). */
+  truncated: boolean;
+  /** Parou por tempo nesta linha (o resto do arquivo não foi lido). */
+  stoppedAtLine?: number;
+};
+
+const THREAD_OF = /^\S+\s+\S+\s+\w+\s+\[[^\]]*\]\s+\(([^()]+)\)/;
+const isProblem = (level: string | null) => level === "ERROR" || level === "FATAL" || level === "WARN";
+
+/** Até MAX_REQUEST_LINES linhas: erros e avisos primeiro, depois as primeiras e as últimas, na ordem do arquivo. */
+function pickRequestLines(lines: RequestLine[]): RequestLine[] {
+  if (lines.length <= MAX_REQUEST_LINES) return lines;
+  const keep = new Set<RequestLine>(lines.filter((l) => isProblem(l.level)).slice(0, MAX_REQUEST_LINES / 2));
+  const rest = lines.filter((l) => !keep.has(l));
+  const room = MAX_REQUEST_LINES - keep.size;
+  for (const l of [...rest.slice(0, Math.ceil(room / 2)), ...rest.slice(-Math.floor(room / 2))]) keep.add(l);
+  return lines.filter((l) => keep.has(l));
+}
+
+/**
+ * Seção do contexto com as linhas que citam a solicitação e os erros da mesma thread a até 2 min
+ * delas (o erro da atividade costuma não repetir o número). Diz com clareza quando nada foi achado
+ * e o que foi lido, para a IA não afirmar que "o log não tem a solicitação" sem ter procurado.
+ */
+export function renderRequestHits(h: RequestLogHits, events: LogEvent[]): string {
+  const scope =
+    h.source === "arquivo"
+      ? h.stoppedAtLine
+        ? `busca no arquivo até a linha ${h.stoppedAtLine} (o resto não foi lido por tempo)`
+        : "busca no arquivo inteiro, em todos os níveis, inclusive INFO"
+      : "o arquivo não está aberto nesta aba: busca só nos erros e avisos guardados pela análise";
+  const head = `## Linhas do log que citam a solicitação ${h.id} (${scope})`;
+  if (h.lines.length === 0) return `${head}\nNenhuma linha cita ${h.id}.`;
+
+  const picked = pickRequestLines(h.lines);
+  const out: string[] = [];
+  let used = 0;
+  for (const l of picked) {
+    // Linha de continuação (stack trace) não traz o horário: usa o do evento.
+    const when = l.timestamp && !/^\d{4}-\d{2}-\d{2}/.test(l.text) ? `${l.timestamp.replace("T", " ").slice(0, 19)} ` : "";
+    const text = `[L${l.line}] ${when}${l.text.replace(/\s+/g, " ").trim().slice(0, 300)}`;
+    if (used + text.length > MAX_REQUEST_CHARS) break;
+    out.push(text);
+    used += text.length;
+  }
+  const total = h.truncated && !h.stoppedAtLine ? `${h.lines.length}+` : String(h.lines.length);
+  const parts = [`${head}\n${total} linha(s); ${out.length < h.lines.length ? `mostrando ${out.length}` : "todas abaixo"}.`, out.join("\n")];
+
+  // Erros da mesma thread perto das linhas da solicitação.
+  const anchors = h.lines
+    .map((l) => ({ thread: THREAD_OF.exec(l.text)?.[1], at: l.timestamp ? Date.parse(`${l.timestamp}Z`) : NaN }))
+    .filter((a): a is { thread: string; at: number } => !!a.thread && Number.isFinite(a.at));
+  if (anchors.length > 0) {
+    const cited = new Set(h.lines.map((l) => l.line));
+    const related = events
+      .filter((e) => !cited.has(e.line) && isProblem(e.level))
+      .filter((e) => anchors.some((a) => a.thread === e.thread && Math.abs(Date.parse(`${e.timestamp}Z`) - a.at) <= THREAD_WINDOW_MS))
+      .slice(0, MAX_THREAD_ERRORS);
+    parts.push(
+      related.length > 0
+        ? `Erros e avisos na mesma thread, a até 2 min dessas linhas:\n${related.map(renderEvent).join("\n")}`
+        : "Nenhum erro ou aviso guardado na mesma thread a até 2 min dessas linhas.",
+    );
+  }
+  return parts.join("\n");
+}
+
 /** "[L123] 10:20:08 ERROR [categoria] mensagem" + as linhas "Caused by" (causa raiz costuma estar nelas). */
 export function renderEvent(e: LogEvent): string {
   const head = `[L${e.line}] ${formatLogTime(e.epochMs)} ${e.level}${e.rawLevel ? ` (${e.rawLevel})` : ""} [${e.category}] ${e.message.replace(/\s+/g, " ").slice(0, MAX_EVENT_MESSAGE)}`;
@@ -90,11 +194,12 @@ export function renderEvent(e: LogEvent): string {
 }
 
 /** Texto completo de contexto enviado ao servidor junto da pergunta. */
-export function buildLogChatContext(pkg: EvidencePackage, question: string): string {
+export function buildLogChatContext(pkg: EvidencePackage, question: string, requests: RequestLogHits[] = []): string {
   const parts: string[] = [];
   parts.push(buildEvidenceText(pkg).slice(0, MAX_EVIDENCE_CHARS));
 
   const events = pkg.logAnalysis?.keptErrorEvents ?? [];
+  for (const h of requests) parts.push(renderRequestHits(h, events));
   if (events.length > 0) {
     let used = 0;
     const lines: string[] = [];

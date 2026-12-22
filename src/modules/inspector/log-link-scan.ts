@@ -13,7 +13,9 @@ export async function scanLogForRequest(
   q: LogLinkQuery,
   onProgress?: (bytesRead: number, total: number) => void,
   signal?: AbortSignal,
-): Promise<{ matches: LogMatch[]; truncated: boolean }> {
+  /** Para no horário indicado (epoch ms) e devolve o que achou até ali (`stoppedAtLine`). */
+  deadline?: number,
+): Promise<{ matches: LogMatch[]; truncated: boolean; stoppedAtLine?: number }> {
   const matcher = createMatcher(q);
   const matches: LogMatch[] = [];
   const decoder = new TextDecoder("utf-8");
@@ -61,6 +63,9 @@ export async function scanLogForRequest(
       }
       onProgress?.(bytes, file.size);
       if (truncated) break;
+      if (deadline !== undefined && Date.now() > deadline && bytes < file.size) {
+        return { matches, truncated: true, stoppedAtLine: lineNo - 1 };
+      }
     }
     if (!truncated) {
       carry += decoder.decode();
