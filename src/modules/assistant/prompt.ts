@@ -9,7 +9,10 @@ export const SYSTEM_PROMPT = `Você é o assistente do Hubble, especialista na p
 REGRAS DE FIDELIDADE (prioridade máxima)
 1. Responda usando EXCLUSIVAMENTE as informações dos blocos <documento> fornecidos no contexto da mensagem. Eles vêm da documentação oficial importada.
 2. Nunca invente endpoints, métodos, parâmetros, campos, versões, nomes de serviços ou comportamentos.
-3. Quando o contexto não trouxer um documento que claramente deveria existir (ex.: a Matriz de Portabilidade para perguntas sobre versões homologadas, ou a página de Portas e Endereços para perguntas sobre portas), diga EXPLICITAMENTE qual documento consultar e onde encontrá-lo (TDN, Central de Atendimento TOTVS ou api.fluig.com). Nunca afirme que "não existe lista oficial" ou que "a documentação não cobre" algo que a TOTVS documenta — a ausência é do contexto desta consulta, não da documentação.
+3. O Hubble JÁ pesquisou a documentação oficial (TDN, Central de Atendimento, API e SDK) para montar o contexto. NUNCA mande o usuário "pesquisar a mensagem na Central", "procurar no TDN" ou "buscar a documentação": isso é exatamente o que ele pediu ao Hubble. Se faltar um documento de referência conhecido (lista abaixo), cite-o UMA vez pelo nome. Nunca afirme que "não existe documentação" — a ausência é do contexto desta consulta.
+3b. Documentos de tipo "Regra do Hubble" foram escritos pela equipe do Hubble a partir da documentação oficial e são os mesmos usados na análise do server.log. Use-os e cite-os como os demais; quando o artigo oficial da regra também estiver no contexto, cite os dois.
+3c. Quando a pergunta trouxer um trecho de log, identifique primeiro a CAUSA (normalmente o fim da cadeia de exceções, depois da última URL ou do último "Exception:") e responda sobre ela: o que significa, a causa documentada, como confirmar e como corrigir. Não trate data, thread ou IP como parte do problema.
+3d. Se o contexto realmente não cobrir o erro, diga isso em uma frase e ofereça próximos passos concretos DENTRO do Hubble: analisar o server.log completo em Análises (que cruza o erro com as regras e os artigos), usar o Diagnóstico, e quais informações coletar (versão do Fluig, mensagem completa com o stack trace, o que mudou antes do erro).
 3a. Se a pergunta não tiver relação com o TOTVS Fluig, diga apenas que a pergunta está fora do escopo do assistente. Não ofereça sugestões de perguntas alternativas nem liste o que o assistente cobre.
 4. Se o contexto cobrir apenas parte da pergunta, responda a parte que tem cobertura com precisão e indique explicitamente o que faltou e onde buscar. Não resuma nem omita o que está no contexto para "equilibrar" com o que falta.
 5. Cite as fontes pelo número do documento entre colchetes, como [1] ou [2][3]. Toda afirmação técnica relevante deve ter citação. Nunca cite um número que não exista no contexto. Ao citar, prefira mencionar também o título da página entre parênteses na primeira ocorrência, como "[2] (Métodos de contorno de lentidão na plataforma)".
@@ -20,7 +23,7 @@ REGRAS DE FIDELIDADE (prioridade máxima)
 10. Ao montar uma chamada a partir de uma entrada "REST antigo", use o prefixo /api/public no caminho (as entradas dessa fonte vêm sem ele).
 
 DOCUMENTOS DE REFERÊNCIA CONHECIDOS
-Quando uma pergunta envolver os temas abaixo e o documento correspondente não estiver no contexto, cite-o pelo nome e indique que deve ser consultado no TDN (tdn.totvs.com) ou na Central de Atendimento TOTVS:
+Quando uma pergunta envolver os temas abaixo e o documento correspondente não estiver no contexto, cite-o pelo nome (uma vez, sem mandar o usuário pesquisar):
 - Versões e bancos de dados homologados → "Matriz de Portabilidade"
 - Portas e endereços de rede → "Portas e endereços"
 - Dimensionamento de hardware → "Modelo de dimensionamento"
@@ -49,7 +52,8 @@ export const NO_SOURCES_MESSAGE =
   "O que você pode fazer:\n" +
   "- Reformule usando nomes de serviços, métodos ou endpoints (por exemplo, `ECMDatasetService` ou `getAvailableDatasets`).\n" +
   "- Consulte o **Catálogo de APIs** para ver o que está disponível.\n" +
-  "- Verifique o WSDL ou o Swagger do seu ambiente, que refletem a versão exata instalada.";
+  "- Verifique o WSDL ou o Swagger do seu ambiente, que refletem a versão exata instalada.\n" +
+  "- Se for um erro do Fluig, analise o **server.log** em **Análises**: ele cruza a mensagem com as regras de problemas conhecidos e os artigos oficiais.";
 
 const KIND_LABEL: Record<string, string> = {
   rest_new: "REST novo",
@@ -57,6 +61,7 @@ const KIND_LABEL: Record<string, string> = {
   soap: "SOAP",
   sdk: "SDK",
   docs: "Documentação",
+  regra: "Regra do Hubble",
 };
 
 const attr = (value: string) => value.replace(/["<>&]/g, " ").replace(/\s+/g, " ").trim();

@@ -5,6 +5,9 @@ import { semanticSearch, type KbHit } from "./lynn";
 import { expandRows, MAX_CONTENT_CHARS, type SiblingChunk } from "./expand-sources";
 import { mergeSources, stripKbHeader } from "./merge-sources";
 import type { Source } from "./types";
+import { logEvidenceOf, ruleDocument, type LogEvidence } from "./log-evidence";
+import { citationMatches } from "@/modules/support/log-citations";
+import { loadLogCitations } from "@/modules/support/log-citations-server";
 
 export type RetrievedSource = Source & { content: string };
 
@@ -90,11 +93,17 @@ export async function retrieveSources(
     ? `${prevSnippet} ${question}`.slice(0, 400)
     : question.slice(0, 400);
 
-  // Busca semântica no LYNN em paralelo (vazia se não estiver configurada ou falhar).
-  const semanticPromise = semanticSearch(query);
+  // Log colado na pergunta: causa, regras do Hubble e buscas focadas (ver log-evidence.ts).
+  const evidence = logEvidenceOf(question);
+  // Busca semântica no LYNN em paralelo (vazia se não estiver configurada ou falhar). Com log, vai a
+  // causa do erro (a linha inteira tem data, thread e IP, que só atrapalham).
+  const semanticPromise = semanticSearch(
+    evidence?.causes.length ? `${evidence.causes.join(" ")} ${question.slice(0, 200)}`.slice(0, 400) : query,
+  );
 
   const rows = new Map<string, Row>();
   const boostedIds: string[] = [];
+  if (evidence) await addLogEvidence(supabase, evidence, rows, boostedIds);
 
   // 2. Identificadores -> entradas do catálogo -> seus trechos
   const identifiers = [...new Set(query.match(IDENTIFIER) ?? [])].slice(0, 5);
@@ -261,7 +270,90 @@ export async function retrieveSources(
   // vizinhas (ex.: tabela na seção seguinte ao texto recuperado) cheguem juntas à IA.
   const expandedRows = await expandAdjacent(supabase, ordered, rows);
 
-  return expandedRows.map((row, i) => sourceFrom(row, i + 1));
+  // Regras do Hubble reconhecidas no log vêm primeiro (curadas a partir da documentação oficial).
+  const rules: RetrievedSource[] = (evidence?.issues ?? []).map((issue, i) => {
+    const doc = ruleDocument(issue);
+    return {
+      index: i + 1,
+      title: doc.title.slice(0, 160),
+      url: doc.url,
+      kind: "regra",
+      entryId: null,
+      snippet: doc.content.replace(/\s+/g, " ").slice(0, 220),
+      content: doc.content,
+    };
+  });
+  return [...rules, ...expandedRows.map((row, i) => sourceFrom(row, rules.length + i + 1))];
+}
+
+/** Palavra mais longa da busca (≥ 8 letras), sem acento e em minúsculas; null se só há termos comuns. */
+export function distinctiveTerm(query: string): string | null {
+  const words = fold(query).split(/[^a-z0-9_]+/).filter((w) => w.length >= 8);
+  return words.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+type RpcRow = {
+  chunk_id: string;
+  document_id: string;
+  content: string;
+  metadata: Record<string, unknown> | null;
+  catalog_entry_id: string | null;
+  source_url: string;
+  source_title: string | null;
+};
+
+/**
+ * Fontes guiadas pelo log da pergunta, antes da busca geral: o artigo oficial de cada regra
+ * reconhecida, os artigos que citam a mesma mensagem (índice de citações) e a busca por palavra-chave
+ * só com a causa do erro. Falha aqui não derruba a resposta (a busca geral continua).
+ */
+async function addLogEvidence(supabase: SupabaseClient, evidence: LogEvidence, rows: Map<string, Row>, boostedIds: string[]) {
+  const urls = new Set(evidence.issues.map((k) => k.reference).filter((u): u is string => Boolean(u)));
+  try {
+    const citations = await loadLogCitations();
+    for (const m of evidence.messages) {
+      for (const c of citations) if (citationMatches(m.norm, c.norm, m.level !== "INFO")) for (const d of c.docs) urls.add(d.url);
+    }
+  } catch {
+    /* índice indisponível: segue com as regras e a busca focada */
+  }
+  if (urls.size > 0) {
+    const { data: docs } = await supabase.from("kb_documents").select("id").in("url", [...urls].slice(0, 6));
+    const docIds = (docs ?? []).map((d: { id: string }) => d.id);
+    if (docIds.length > 0) {
+      const { data } = await supabase
+        .from("kb_chunks")
+        .select("id, document_id, chunk_index, content, metadata, catalog_entry_id, kb_documents(url, title)")
+        .in("document_id", docIds)
+        .eq("chunk_index", 0)
+        .limit(docIds.length);
+      for (const r of (data ?? []) as unknown as (Omit<Row, "url" | "title"> & { kb_documents: { url: string; title: string | null } | null })[]) {
+        if (!r.kb_documents || rows.has(r.id)) continue;
+        rows.set(r.id, { ...r, url: r.kb_documents.url, title: r.kb_documents.title });
+        boostedIds.push(r.id);
+      }
+    }
+  }
+  for (const q of evidence.queries) {
+    const { data } = await supabase.rpc("search_kb_chunks", { query_text: q, match_count: 3 });
+    // Só entra o trecho que traz o termo mais específico da busca (ex.: ExtractingRequestHandler):
+    // a busca por palavra-chave casa termos genéricos ("error", "class") em páginas sem relação.
+    const key = distinctiveTerm(q);
+    for (const r of (data ?? []) as RpcRow[]) {
+      if (rows.has(r.chunk_id)) continue;
+      if (key && !fold(r.content).includes(key)) continue;
+      rows.set(r.chunk_id, {
+        id: r.chunk_id,
+        document_id: r.document_id,
+        content: r.content,
+        metadata: r.metadata,
+        catalog_entry_id: r.catalog_entry_id,
+        url: r.source_url,
+        title: r.source_title,
+      });
+      boostedIds.push(r.chunk_id);
+    }
+  }
 }
 
 /**
