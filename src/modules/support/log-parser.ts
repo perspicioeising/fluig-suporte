@@ -104,6 +104,35 @@ export function parseLogHead(line: string, assumedDate = NO_DATE): { timestamp: 
   };
 }
 
+/** Como parseLogHead, com a categoria e a thread (busca no arquivo inteiro). */
+export function parseLogHeadFull(
+  line: string,
+  assumedDate = NO_DATE,
+): { timestamp: string; epochMs: number; level: LogLevel; category: string; thread: string } | null {
+  const m = HEAD.exec(line);
+  if (!m) return null;
+  const [y, mo, d] = dateOf(m, assumedDate);
+  // Thread com parênteses dentro ("Thread-7754 (ActiveMQ-client-global-threads)"): o HEAD não pega.
+  let thread = m[10] ?? "";
+  if (!thread && m[11]?.startsWith("(")) {
+    let depth = 0;
+    for (let i = 0; i < m[11].length && i < 300; i++) {
+      if (m[11][i] === "(") depth++;
+      else if (m[11][i] === ")" && --depth === 0) {
+        thread = m[11].slice(1, i);
+        break;
+      }
+    }
+  }
+  return {
+    timestamp: `${y}-${mo}-${d}T${m[4]}:${m[5]}:${m[6]}.${m[7]}`,
+    epochMs: epochOf(y, mo, d, m[4], m[5], m[6], m[7]),
+    level: toLevel(m[8]),
+    category: m[9] ?? "",
+    thread,
+  };
+}
+
 export type ParseResult = {
   events: LogEvent[];
   /** Linhas de continuação antes do primeiro evento (arquivo começando no meio). */

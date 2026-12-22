@@ -184,7 +184,7 @@ export function LogChatPanel({
               <p className="text-sm font-medium">Pergunte sobre este log</p>
               <p className="mt-1 text-sm text-muted">
                 Eu já conheço o resumo da análise, os problemas detectados, os reinícios e os erros mais relacionados à
-                sua pergunta. Cite o número da solicitação e eu procuro no log inteiro. Não precisa colar o log. Cada
+                sua pergunta. Cite o número da solicitação ou cole o trecho da mensagem e eu procuro no log inteiro, com a contagem exata. Não precisa colar o log. Cada
                 conclusão vem com a linha de origem para você conferir.
               </p>
             </div>
@@ -213,7 +213,9 @@ export function LogChatPanel({
                 </div>
               );
             }
-            const lines = citedLines(t.content).filter((n) => knownLines.has(n));
+            // Com o arquivo aberto, qualquer linha citada abre no explorador (INFO inclusive, lida do arquivo).
+            const known = file ? new Set([...knownLines, ...citedLines(t.content)]) : knownLines;
+            const lines = citedLines(t.content).filter((n) => known.has(n));
             const waiting = chat.running && isLast && !t.content && !t.error;
             // Só estrutura em cartões quando a resposta terminou (evita saltos de layout no streaming).
             const diagnosis = !t.error && !(chat.running && isLast) ? parseDiagnosis(t.content) : null;
@@ -262,8 +264,8 @@ export function LogChatPanel({
                       }
                     }}
                   >
-                    {diagnosis.intro && <Markdown text={linkLogCitations(diagnosis.intro, knownLines)} sources={t.sources} />}
-                    <DiagnosisBlocks d={diagnosis} sources={t.sources} knownLines={knownLines} />
+                    {diagnosis.intro && <Markdown text={linkLogCitations(diagnosis.intro, known)} sources={t.sources} />}
+                    <DiagnosisBlocks d={diagnosis} sources={t.sources} knownLines={known} />
                   </div>
                 ) : multi ? (
                   <div
@@ -278,17 +280,17 @@ export function LogChatPanel({
                       }
                     }}
                   >
-                    {multi.intro && <Markdown text={linkLogCitations(multi.intro, knownLines)} sources={t.sources} />}
+                    {multi.intro && <Markdown text={linkLogCitations(multi.intro, known)} sources={t.sources} />}
                     {multi.sections.map((sec, si) => (
                       <article key={si} className="space-y-2.5">
                         {sec.title && <h3 className="text-sm font-semibold">{sec.title}</h3>}
                         {sec.diagnosis ? (
                           <>
-                            {sec.diagnosis.intro && <Markdown text={linkLogCitations(sec.diagnosis.intro, knownLines)} sources={t.sources} />}
-                            <DiagnosisBlocks d={sec.diagnosis} sources={t.sources} knownLines={knownLines} />
+                            {sec.diagnosis.intro && <Markdown text={linkLogCitations(sec.diagnosis.intro, known)} sources={t.sources} />}
+                            <DiagnosisBlocks d={sec.diagnosis} sources={t.sources} knownLines={known} />
                           </>
                         ) : (
-                          <Markdown text={linkLogCitations(sec.body, knownLines)} sources={t.sources} />
+                          <Markdown text={linkLogCitations(sec.body, known)} sources={t.sources} />
                         )}
                       </article>
                     ))}
@@ -305,7 +307,7 @@ export function LogChatPanel({
                       }
                     }}
                   >
-                    <Markdown text={linkLogCitations(t.content, knownLines)} sources={t.sources} />
+                    <Markdown text={linkLogCitations(t.content, known)} sources={t.sources} />
                   </div>
                 )}
 
@@ -391,8 +393,8 @@ export function LogChatPanel({
         </form>
         <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted">
           <ShieldCheck className="mt-0.5 size-3 shrink-0 text-success" aria-hidden />
-          Enter envia, Shift+Enter quebra a linha. Enviamos só o resumo da análise, trechos de erro relacionados e as linhas
-          que citam a solicitação perguntada, nunca o arquivo inteiro; senhas e tokens são ocultados. A IA pode errar: confira as linhas citadas.
+          Enter envia, Shift+Enter quebra a linha. Números e mensagens citados na pergunta são procurados no arquivo inteiro,
+          aqui no navegador; para a IA vão só o resumo, as contagens e uma amostra das linhas, nunca o arquivo; senhas e tokens são ocultados. A IA pode errar: confira as linhas citadas.
         </p>
       </div>
     </aside>

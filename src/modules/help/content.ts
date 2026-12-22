@@ -421,6 +421,9 @@ Erros e avisos com detalhe: de cada padrão ficam as primeiras 15 e as últimas 
 - **Agrupar por padrão:** mensagens equivalentes ficam juntas. Números, datas, ids e **URLs** são normalizados, então o mesmo erro com parâmetros diferentes na URL vira um padrão só.
 - **Detalhe** ao lado, fixo ao rolar: mensagem (as muito longas vêm recolhidas, com "Ver mensagem completa"), stack trace, **Ver contexto** (linhas antes e depois, lidas do arquivo) e **Copiar para ticket**.
 - **Atalhos:** / busca, j/k navegam, e só erros, g agrupa, Esc fecha.
+- **No arquivo inteiro:** ao digitar na busca, o quadro **No arquivo inteiro** procura o termo em todas as linhas do log, em todos os níveis (INFO inclusive), sem diferenciar maiúsculas nem acentos. Mostra o total exato, a contagem por nível (clique para filtrar) e a lista das linhas; clique numa linha para abrir o evento no detalhe, com contexto e cópia para ticket. Os filtros de nível e de período valem também aqui. Serve para número de solicitação, mensagem de evento (ex.: "Atividade de serviço executada com falha", que o Fluig grava em INFO) e qualquer texto. Precisa do arquivo aberto na aba (análise restaurada: use **Abrir o arquivo**).
+
+O **assistente do log** faz a mesma busca quando a pergunta cita um número de solicitação ou um trecho de mensagem (entre aspas ou como frase): a IA recebe o total exato, a contagem por nível, por hora e por formato de mensagem e uma amostra espalhada pelo período, e as linhas que ela cita abrem no Explorador.
 
 ### Ambiente
 

@@ -2,10 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { Source } from "@/modules/assistant/types";
-import { matchRetainedEvents, type LogLinkQuery, type LogMatch } from "@/modules/inspector/log-link";
-import { scanLogForRequest } from "@/modules/inspector/log-link-scan";
 import type { EvidencePackage } from "../evidence";
-import { buildLogChatContext, requestIdsIn, type RequestLogHits } from "./context";
+import { numberTerm, searchLogFile, textTerm, type SearchTerm } from "../full-search";
+import { buildLogChatContext, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
 import type { LogChatEvent } from "./schemas";
 
 export type ChatTurn = {
@@ -23,49 +22,38 @@ const MAX_HISTORY_TURNS = 10;
 /** Tempo máximo lendo o arquivo por pergunta (logs de vários GB): depois, segue com o que achou. */
 const SCAN_BUDGET_MS = 30_000;
 
-const toLines = (matches: LogMatch[]) => matches.map((m) => ({ line: m.line, timestamp: m.timestamp, level: m.level, text: m.text }));
-
 /**
- * Solicitações citadas na pergunta, procuradas no log: no arquivo inteiro (no navegador, todos os
- * níveis) quando ele está aberto; senão, nos erros e avisos guardados pela análise.
+ * Números de solicitação e trechos de mensagem citados na pergunta, procurados no log numa leitura
+ * só: no arquivo inteiro (no navegador, todos os níveis) quando ele está aberto; senão, nos erros e
+ * avisos guardados pela análise.
  */
-async function findRequests(
+async function findInLog(
   question: string,
   pkg: EvidencePackage,
   file: File | null | undefined,
   signal: AbortSignal,
   onStatus: (text: string) => void,
-): Promise<RequestLogHits[]> {
-  const ids = requestIdsIn(question);
+): Promise<LogSearchSection[]> {
   const analysis = pkg.logAnalysis;
-  if (ids.length === 0 || !analysis) return [];
+  if (!analysis) return [];
+  const terms: SearchTerm[] = [...requestIdsIn(question).map(numberTerm), ...searchPhrasesIn(question).map(textTerm)];
+  if (terms.length === 0) return [];
   // Arquivo diferente do analisado (outro tamanho): a numeração das linhas não bate.
   const usable = file && file.size === analysis.fileSize ? file : null;
-  const out: RequestLogHits[] = [];
-  const deadline = Date.now() + SCAN_BUDGET_MS;
-  for (const id of ids) {
-    const q: LogLinkQuery = { requestId: id, processId: null, movements: [] };
-    if (!usable) {
-      out.push({ id, lines: toLines(matchRetainedEvents(analysis.keptErrorEvents, q)), source: "guardados", truncated: false });
-      continue;
-    }
-    let last = -1;
-    const res = await scanLogForRequest(
-      usable,
-      q,
-      (read, total) => {
-        const pct = total ? Math.floor((read / total) * 100) : 0;
-        if (pct !== last) {
-          last = pct;
-          onStatus(`Procurando a solicitação ${id} no log inteiro… ${pct}%`);
-        }
-      },
-      signal,
-      deadline,
-    );
-    out.push({ id, lines: toLines(res.matches), source: "arquivo", truncated: res.truncated, stoppedAtLine: res.stoppedAtLine });
-  }
-  return out;
+  if (!usable) return searchRetained(analysis.keptErrorEvents, terms).map((result) => ({ result, source: "guardados" }));
+  let last = -1;
+  const res = await searchLogFile(usable, terms, {
+    signal,
+    deadline: Date.now() + SCAN_BUDGET_MS,
+    onProgress: (read, total) => {
+      const pct = total ? Math.floor((read / total) * 100) : 0;
+      if (pct !== last) {
+        last = pct;
+        onStatus(`Procurando no log inteiro (${terms.map((t) => `“${t.label.length > 40 ? `${t.label.slice(0, 40)}…` : t.label}”`).join(", ")})… ${pct}%`);
+      }
+    },
+  });
+  return res.terms.map((result) => ({ result, source: "arquivo", stoppedAtLine: res.stoppedAtLine }));
 }
 
 /**
@@ -108,9 +96,9 @@ export function useLogChat() {
       abortRef.current = controller;
 
       try {
-        let requests: RequestLogHits[] = [];
+        let searches: LogSearchSection[] = [];
         try {
-          requests = await findRequests(text, pkg, file, controller.signal, (status) => patchBot((t) => ({ ...t, status })));
+          searches = await findInLog(text, pkg, file, controller.signal, (status) => patchBot((t) => ({ ...t, status })));
         } catch (e) {
           if ((e as Error).name === "AbortError") throw e;
           // Arquivo ilegível (removido, permissão): segue sem a busca, como antes.
@@ -120,7 +108,7 @@ export function useLogChat() {
         const res = await fetch("/api/support/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, history, context: buildLogChatContext(pkg, text, requests) }),
+          body: JSON.stringify({ message: text, history, context: buildLogChatContext(pkg, text, searches) }),
           signal: controller.signal,
         });
         const type = res.headers.get("content-type") ?? "";

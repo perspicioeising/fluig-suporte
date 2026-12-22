@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FullFileSearch } from "./full-file-search";
 import { Check, ChevronLeft, ChevronRight, ClipboardList, Copy, Layers, List, Rows3, Search, SearchX, X } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
@@ -648,6 +649,20 @@ export function EventsExplorer({
     setScrollTo({ index: idx, nonce: focus.nonce });
   }
 
+  // Linha citada pela IA que não está entre os erros guardados (ex.: INFO achado na busca do
+  // arquivo inteiro): lê o evento do arquivo e abre no detalhe.
+  const pendingFocus = focus && focus.nonce !== seenNonce && !byLine.has(focus.line) && file ? focus : null;
+  useEffect(() => {
+    if (!pendingFocus) return;
+    const t = setTimeout(() => {
+      setSeenNonce(pendingFocus.nonce);
+      void openOccurrence(`f${pendingFocus.line}`, pendingFocus.line);
+    }, 0);
+    return () => clearTimeout(t);
+    // openOccurrence muda a cada render; o gatilho é só o pedido de foco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingFocus?.nonce]);
+
   useEffect(() => {
     if (!scrollTo || !listRef.current) return;
     listRef.current.scrollTop = Math.max(0, scrollTo.index * ROW_H - LIST_H / 2);
@@ -835,16 +850,30 @@ export function EventsExplorer({
         {rows.length.toLocaleString("pt-BR")} {grouped ? "padrões" : "eventos"} · atalhos: <kbd className="rounded bg-surface-2 px-1">/</kbd> buscar,{" "}
         <kbd className="rounded bg-surface-2 px-1">j</kbd>/<kbd className="rounded bg-surface-2 px-1">k</kbd> navegar,{" "}
         <kbd className="rounded bg-surface-2 px-1">e</kbd> só erros, <kbd className="rounded bg-surface-2 px-1">g</kbd> agrupar.
-        {truncatedEvents && " O detalhe de cada padrão é uma amostra (primeiras e últimas ocorrências); as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca por texto (≈), que considera só as amostras." : ".")}
+        {truncatedEvents && " Os padrões abaixo são erros e avisos; o detalhe de cada um é uma amostra (primeiras e últimas ocorrências) e as contagens são do arquivo inteiro" + (termActive ? ", exceto com busca por texto (≈). O quadro No arquivo inteiro conta todas as linhas, em todos os níveis." : ".")}
       </p>
+
+      <FullFileSearch
+        term={term}
+        file={file}
+        mode={mode}
+        range={range}
+        selectedLine={sel?.key.startsWith("f") ? sel.line : null}
+        onOpen={(line) => void openOccurrence(`f${line}`, line)}
+        onRequestFile={onRequestFile}
+      />
 
       <div className={cn("grid gap-3", selectedRow && selectedEvent && "@2xl/main:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
         {/* Lista virtualizada */}
         {rows.length === 0 ? (
           <div className="grid place-items-center gap-2 rounded-lg bg-surface-2/50 py-12 text-center">
             <SearchX className="size-6 text-muted" aria-hidden />
-            <p className="text-sm font-medium">Nenhum evento com esses filtros</p>
-            <p className="max-w-xs text-xs text-muted">Amplie o período no histograma, remova a categoria ou busque outro termo.</p>
+            <p className="text-sm font-medium">{termActive ? "Nenhum erro ou aviso guardado com esse termo" : "Nenhum evento com esses filtros"}</p>
+            <p className="max-w-xs text-xs text-muted">
+              {termActive && file
+                ? "As linhas de todos os níveis (INFO inclusive) estão no quadro No arquivo inteiro, acima."
+                : "Amplie o período no histograma, remova a categoria ou busque outro termo."}
+            </p>
             {activeFilters > 0 && (
               <button type="button" onClick={clearFilters} className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50">
                 Limpar filtros

@@ -11,6 +11,7 @@
 import { buildEvidenceText, type EvidencePackage } from "../evidence";
 import { formatLogTime } from "../format";
 import type { LogEvent } from "../log-parser";
+import { fold, type SearchHit, type SearchTerm, type TermResult } from "../full-search";
 
 const STOPWORDS = new Set([
   "para", "como", "qual", "quais", "que", "com", "por", "uma", "uns", "umas", "dos", "das", "nos", "nas",
@@ -79,10 +80,13 @@ export function pickRelevantEvents(events: LogEvent[], question: string, limit =
 
 /** No máximo quantas solicitações citadas na pergunta são procuradas no arquivo. */
 export const MAX_REQUEST_IDS = 2;
-const MAX_REQUEST_LINES = 40;
-const MAX_REQUEST_CHARS = 7_000;
-const MAX_THREAD_ERRORS = 8;
-/** Janela para ligar um erro à solicitação pela mesma thread. */
+/** No máximo quantas frases da pergunta são procuradas no arquivo. */
+export const MAX_PHRASES = 5;
+/** Espaço de todas as seções de busca juntas no contexto. */
+const SEARCH_CHARS = 16_000;
+const MAX_SAMPLES = 30;
+const MAX_THREAD_ERRORS = 6;
+/** Janela para ligar um erro à linha encontrada pela mesma thread. */
 const THREAD_WINDOW_MS = 2 * 60_000;
 
 /**
@@ -105,80 +109,234 @@ export function requestIdsIn(question: string): number[] {
   return ids.slice(0, MAX_REQUEST_IDS);
 }
 
-/** Linha do log que cita a solicitação (busca no arquivo inteiro ou nos erros guardados). */
-export type RequestLine = { line: number; timestamp: string | null; level: string | null; text: string };
+/** Palavras de conversa (pergunta, pedido) que não vêm do log. */
+const TALK = new Set([
+  ...STOPWORDS,
+  "a", "o", "e", "de", "do", "da", "em", "no", "na", "um", "os", "as", "ao", "aos", "se", "me", "eu", "ele", "ela", "vc", "voce", "voces",
+  "estou", "esta", "estao", "tenho", "temos", "ter", "isso", "disso", "nisso", "quantas", "quantos", "quanto", "mensagem", "mensagens",
+  "registro", "registros", "linha", "linhas", "relacionado", "relacionados", "relacionada", "relacionadas", "identifica", "identificar",
+  "consegue", "conseguem", "localiza", "localizar", "encontra", "encontrar", "aparece", "aparecem", "traga", "traz", "mostre", "mostra",
+  "liste", "lista", "diagnostico", "possivel", "solucao", "referente", "favor", "ajuda", "preciso", "gostaria", "saber", "fluig", "nao",
+  "sim", "ou", "seja", "qualquer", "todos", "todas", "tudo", "ver", "veja", "existe", "existem", "ha", "dele", "dela", "deles", "dessa", "desse",
+]);
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-/** Resultado da busca de uma solicitação, para o contexto da IA. */
-export type RequestLogHits = {
-  id: number;
-  lines: RequestLine[];
+/**
+ * Trechos da pergunta que parecem texto do log, para procurar no arquivo inteiro: o que está entre
+ * aspas e os pedaços (separados por "?", ":", " - ", quebra de linha) com pelo menos 3 palavras e
+ * pouca conversa ("quantas mensagens você identifica" fica de fora). Nomes de classe e exceção
+ * (com.x.Y, java.lang.Exception) entram sozinhos. Os mais longos primeiro.
+ */
+export function searchPhrasesIn(question: string): string[] {
+  const out: string[] = [];
+  const add = (raw: string) => {
+    const p = raw.replace(/\s+/g, " ").replace(/^[\s"'“”‘’«».,;:-]+|[\s"'“”‘’«».,;:-]+$/g, "").trim();
+    if (p.length < 6 || p.length > 160) return;
+    if (out.some((x) => norm(x) === norm(p))) return;
+    out.push(p);
+  };
+  const QUOTED = /["“”«]([^"“”«»\n]{4,200})["“”»]/g;
+  for (const m of question.matchAll(QUOTED)) add(m[1]);
+  for (const m of question.matchAll(/\b(?:[a-z]\w*\.){2,}[A-Z]\w+(?:Exception|Error)?\b/g)) add(m[0]);
+  // O que está entre aspas já entrou inteiro; o resto da frase é dividido em pedaços.
+  const pieces = question.replace(QUOTED, " ; ").split(/\?|\n|;|:\s|\s-\s|\.\s/);
+  for (const piece of pieces) {
+    const words = norm(piece).split(/[^a-z0-9_$.#]+/).filter(Boolean);
+    if (words.length < 3) continue;
+    // Pedaço que é só número + conversa (ex.: "5126674 com o erro no"): o número já é buscado à parte.
+    const content = words.filter((w) => !TALK.has(w) && !/^\d+$/.test(w));
+    if (content.length < 2 || content.length / words.length < 0.5) continue;
+    add(piece);
+  }
+  return out.sort((a, b) => b.length - a.length).slice(0, MAX_PHRASES);
+}
+
+/** Resultado de um termo buscado, pronto para o contexto (o que foi lido e o que foi achado). */
+export type LogSearchSection = {
+  result: TermResult;
   /** "arquivo": o log inteiro foi lido; "guardados": só os erros/avisos retidos (arquivo fora da aba). */
   source: "arquivo" | "guardados";
-  /** Parou antes do fim (limite de ocorrências ou de tempo). */
-  truncated: boolean;
   /** Parou por tempo nesta linha (o resto do arquivo não foi lido). */
   stoppedAtLine?: number;
 };
 
-const THREAD_OF = /^\S+\s+\S+\s+\w+\s+\[[^\]]*\]\s+\(([^()]+)\)/;
-const isProblem = (level: string | null) => level === "ERROR" || level === "FATAL" || level === "WARN";
-
-/** Até MAX_REQUEST_LINES linhas: erros e avisos primeiro, depois as primeiras e as últimas, na ordem do arquivo. */
-function pickRequestLines(lines: RequestLine[]): RequestLine[] {
-  if (lines.length <= MAX_REQUEST_LINES) return lines;
-  const keep = new Set<RequestLine>(lines.filter((l) => isProblem(l.level)).slice(0, MAX_REQUEST_LINES / 2));
-  const rest = lines.filter((l) => !keep.has(l));
-  const room = MAX_REQUEST_LINES - keep.size;
-  for (const l of [...rest.slice(0, Math.ceil(room / 2)), ...rest.slice(-Math.floor(room / 2))]) keep.add(l);
-  return lines.filter((l) => keep.has(l));
+/** Sem o arquivo: a mesma busca nos erros e avisos guardados pela análise. */
+export function searchRetained(events: LogEvent[], terms: SearchTerm[], maxHits = 2000): TermResult[] {
+  return terms.map((term) => {
+    const r: TermResult = { term, total: 0, byLevel: {}, byHour: {}, byCategory: {}, first: null, last: null, hits: [], tail: [] };
+    for (const e of events) {
+      const text = e.detail ? `${e.message}\n${e.detail}` : e.message;
+      if (!term.test(text, fold(text))) continue;
+      // Mesmo formato da linha do arquivo (o cabeçalho é reconhecido na hora de mostrar).
+      const raw = `${e.timestamp.replace("T", " ").replace(".", ",")} ${e.level} [${e.category}] ${e.thread ? `(${e.thread}) ` : ""}${e.message}`;
+      const hit: SearchHit = { line: e.line, epochMs: e.epochMs, timestamp: e.timestamp, level: e.level, category: e.category, thread: e.thread || null, text: raw.slice(0, 600) };
+      r.total++;
+      r.byLevel[e.level] = (r.byLevel[e.level] ?? 0) + 1;
+      r.byHour[e.timestamp.slice(0, 13)] = (r.byHour[e.timestamp.slice(0, 13)] ?? 0) + 1;
+      r.byCategory[e.category] = (r.byCategory[e.category] ?? 0) + 1;
+      r.first ??= hit;
+      r.last = hit;
+      if (r.hits.length < maxHits) r.hits.push(hit);
+    }
+    return r;
+  });
 }
 
+const isProblem = (level: string | null) => level === "ERROR" || level === "FATAL" || level === "WARN";
 /**
- * Seção do contexto com as linhas que citam a solicitação e os erros da mesma thread a até 2 min
- * delas (o erro da atividade costuma não repetir o número). Diz com clareza quando nada foi achado
- * e o que foi lido, para a IA não afirmar que "o log não tem a solicitação" sem ter procurado.
+ * Formato da mensagem: sem data, nível, categoria e thread, sem números, ids, e-mails e nomes
+ * próprios depois de "=" (linhas que só mudam o valor viram a mesma). Mantém o texto até o fim, onde
+ * costuma estar o que diferencia uma mensagem da outra ("...: Fornecedor não localizado").
  */
-export function renderRequestHits(h: RequestLogHits, events: LogEvent[]): string {
-  const scope =
-    h.source === "arquivo"
-      ? h.stoppedAtLine
-        ? `busca no arquivo até a linha ${h.stoppedAtLine} (o resto não foi lido por tempo)`
-        : "busca no arquivo inteiro, em todos os níveis, inclusive INFO"
-      : "o arquivo não está aberto nesta aba: busca só nos erros e avisos guardados pela análise";
-  const head = `## Linhas do log que citam a solicitação ${h.id} (${scope})`;
-  if (h.lines.length === 0) return `${head}\nNenhuma linha cita ${h.id}.`;
+const shape = (t: string) =>
+  t
+    .replace(HEADER, "")
+    .replace(/[\w.+-]+@[\w.-]+/g, "@")
+    // Ids com letras e números (usuário, sessão) e números viram "#".
+    .replace(/\b\w*\d\w*\b/g, "#")
+    // Até onde costuma ir a mensagem; depois vêm campos por linha (destinatário, URL...).
+    .slice(0, 320);
 
-  const picked = pickRequestLines(h.lines);
-  const out: string[] = [];
-  let used = 0;
-  for (const l of picked) {
-    // Linha de continuação (stack trace) não traz o horário: usa o do evento.
-    const when = l.timestamp && !/^\d{4}-\d{2}-\d{2}/.test(l.text) ? `${l.timestamp.replace("T", " ").slice(0, 19)} ` : "";
-    const text = `[L${l.line}] ${when}${l.text.replace(/\s+/g, " ").trim().slice(0, 300)}`;
-    if (used + text.length > MAX_REQUEST_CHARS) break;
-    out.push(text);
+/**
+ * Amostra para a IA: erros e avisos primeiro; depois linhas espalhadas pelo período todo (começo,
+ * meio e fim), sem repetir o mesmo formato de mensagem; completa com as primeiras e as últimas.
+ * Na ordem do arquivo.
+ */
+function pickSamples(r: TermResult, max: number): SearchHit[] {
+  const all = [...r.hits, ...r.tail.filter((t) => !r.hits.some((h) => h.line === t.line))];
+  if (all.length <= max) return all;
+  const keep = new Map<number, SearchHit>();
+  for (const h of all.filter((x) => isProblem(x.level)).slice(0, Math.floor(max / 3))) keep.set(h.line, h);
+  const stride = Math.max(1, Math.floor(all.length / (max * 2)));
+  const spread = all.filter((_, i) => i % stride === 0);
+  // Um de cada formato primeiro; depois completa com linhas espalhadas pelo período.
+  const seen = new Set<string>();
+  for (const h of spread) {
+    if (keep.size >= max - 4) break;
+    const s = shape(h.text);
+    if (seen.has(s)) continue;
+    seen.add(s);
+    keep.set(h.line, h);
+  }
+  for (const h of [...all.slice(0, 2), ...all.slice(-2)]) if (keep.size < max) keep.set(h.line, h);
+  for (const h of spread) {
+    if (keep.size >= max) break;
+    keep.set(h.line, h);
+  }
+  return [...keep.values()].sort((a, b) => a.line - b.line);
+}
+
+/** Formatos de mensagem diferentes e quantas linhas de cada (entre as linhas guardadas da busca). */
+function formatsOf(r: TermResult, max = 8): { count: number; example: SearchHit }[] {
+  const by = new Map<string, { count: number; example: SearchHit }>();
+  for (const h of [...r.hits, ...r.tail]) {
+    const s = shape(h.text);
+    const g = by.get(s);
+    if (g) g.count++;
+    else by.set(s, { count: 1, example: h });
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count).slice(0, max);
+}
+
+const when = (t: string | null) => (t ? `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 19)}` : "");
+/** Data, hora, nível, categoria e thread no começo da linha (thread pode ter parênteses dentro). */
+const HEADER = /^(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2}[,.]\d{3}\s+[A-Z]+\s+\[[^\]]*\]\s+(?:\((?:[^()]|\([^()]*\))*\)\s+)?/;
+
+/**
+ * Seção do contexto para um termo buscado: total, níveis, período, distribuição por hora,
+ * categorias, amostra variada e erros da mesma thread perto das linhas achadas. Diz com clareza o
+ * que foi lido e quando nada foi achado, para a IA não afirmar que "não está no log" sem ter procurado.
+ */
+export function renderSearchSection(s: LogSearchSection, events: LogEvent[], budget = 7_000): string {
+  const r = s.result;
+  const what = r.term.kind === "numero" ? `o número ${r.term.label}` : `"${r.term.label}"`;
+  const scope =
+    s.source === "arquivo"
+      ? s.stoppedAtLine
+        ? `arquivo lido até a linha ${s.stoppedAtLine}; o resto não foi lido por tempo`
+        : "arquivo inteiro, todos os níveis, inclusive INFO"
+      : "o arquivo não está aberto nesta aba: só nos erros e avisos guardados pela análise";
+  const head = `## Busca no log por ${what} (${scope})`;
+  if (r.total === 0) return `${head}\nNenhuma linha contém ${what} (sem diferenciar maiúsculas nem acentos).`;
+
+  const levels = Object.entries(r.byLevel)
+    .sort((a, b) => b[1] - a[1])
+    .map(([l, n]) => `${l} ${n}`)
+    .join(", ");
+  const hours = Object.entries(r.byHour).sort((a, b) => a[0].localeCompare(b[0]));
+  const days = new Set(hours.map(([h]) => h.slice(0, 10))).size;
+  const perHour = hours.map(([h, n]) => `${days > 1 ? `${h.slice(8, 10)}/${h.slice(5, 7)} ` : ""}${h.slice(11, 13)}h: ${n}`).join(" · ");
+  const cats = Object.entries(r.byCategory)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([c, n]) => `${c} (${n})`)
+    .join(", ");
+  const facts = [
+    `${r.total.toLocaleString("pt-BR")} linha(s) contêm ${what}: ${levels || "sem nível"}.`,
+    r.first && r.last ? `Primeira: [L${r.first.line}] ${when(r.first.timestamp)} · última: [L${r.last.line}] ${when(r.last.timestamp)}.` : "",
+    perHour ? `Por hora: ${perHour}.` : "",
+    cats ? `Categorias: ${cats}.` : "",
+  ].filter(Boolean);
+
+  // Compacto: o cabeçalho (data, categoria, thread) ocupa muito e cortava o fim da mensagem.
+  const render = (h: SearchHit, chars: number) => {
+    const own = HEADER.exec(h.text);
+    const body = (own ? h.text.slice(own[0].length) : h.text).replace(/\s+/g, " ").trim();
+    const cat = h.category ? ` [${h.category.split(".").slice(-1)[0]}]` : "";
+    const thread = h.thread ? ` (${h.thread.length > 40 ? `${h.thread.slice(0, 40)}…` : h.thread})` : "";
+    return `[L${h.line}] ${when(h.timestamp)} ${h.level ?? ""}${cat}${thread}${own ? "" : " ↳"} ${body.slice(0, chars)}`;
+  };
+
+  let used = facts.join("\n").length;
+  const formats = r.total > 1 ? formatsOf(r) : [];
+  const counted = r.hits.length + r.tail.length;
+  const formatLines: string[] = [];
+  if (formats.length > 1) {
+    for (const f of formats) {
+      const text = `- ${f.count.toLocaleString("pt-BR")}× ${render(f.example, 440)}`;
+      if (used + text.length > budget / 2) break;
+      formatLines.push(text);
+      used += text.length;
+    }
+  }
+  const lines: string[] = [];
+  for (const h of pickSamples(r, MAX_SAMPLES)) {
+    const text = render(h, 360);
+    if (used + text.length > budget) break;
+    lines.push(text);
     used += text.length;
   }
-  const total = h.truncated && !h.stoppedAtLine ? `${h.lines.length}+` : String(h.lines.length);
-  const parts = [`${head}\n${total} linha(s); ${out.length < h.lines.length ? `mostrando ${out.length}` : "todas abaixo"}.`, out.join("\n")];
+  const parts = [head, ...facts];
+  if (formatLines.length > 0) {
+    parts.push(
+      `Formatos de mensagem (linhas que só mudam números contam juntas${counted < r.total ? `; contados nas ${counted.toLocaleString("pt-BR")} linhas guardadas da busca` : ""}):`,
+      formatLines.join("\n"),
+    );
+  }
+  parts.push(`Amostra (${lines.length} de ${r.total.toLocaleString("pt-BR")}, espalhada pelo período):`, lines.join("\n"));
 
-  // Erros da mesma thread perto das linhas da solicitação.
-  const anchors = h.lines
-    .map((l) => ({ thread: THREAD_OF.exec(l.text)?.[1], at: l.timestamp ? Date.parse(`${l.timestamp}Z`) : NaN }))
-    .filter((a): a is { thread: string; at: number } => !!a.thread && Number.isFinite(a.at));
+  // Erros da mesma thread perto das linhas achadas (o erro costuma não repetir o termo).
+  const anchors = [...r.hits.slice(0, 200), ...r.tail].filter((h): h is SearchHit & { thread: string; epochMs: number } => !!h.thread && h.epochMs !== null);
   if (anchors.length > 0) {
-    const cited = new Set(h.lines.map((l) => l.line));
+    const found = new Set(r.hits.map((h) => h.line));
     const related = events
-      .filter((e) => !cited.has(e.line) && isProblem(e.level))
-      .filter((e) => anchors.some((a) => a.thread === e.thread && Math.abs(Date.parse(`${e.timestamp}Z`) - a.at) <= THREAD_WINDOW_MS))
+      .filter((e) => !found.has(e.line) && isProblem(e.level))
+      .filter((e) => anchors.some((a) => a.thread === e.thread && Math.abs(e.epochMs - a.epochMs) <= THREAD_WINDOW_MS))
       .slice(0, MAX_THREAD_ERRORS);
     parts.push(
       related.length > 0
-        ? `Erros e avisos na mesma thread, a até 2 min dessas linhas:\n${related.map(renderEvent).join("\n")}`
+        ? `Erros e avisos guardados na mesma thread, a até 2 min dessas linhas:\n${related.map(renderEvent).join("\n")}`
         : "Nenhum erro ou aviso guardado na mesma thread a até 2 min dessas linhas.",
     );
   }
   return parts.join("\n");
+}
+
+/** Espaço de cada seção: os termos achados dividem o total; os sem resultado ocupam uma linha. */
+export function renderSearchSections(sections: LogSearchSection[], events: LogEvent[]): string[] {
+  const withHits = sections.filter((s) => s.result.total > 0).length || 1;
+  const budget = Math.max(2_500, Math.floor(SEARCH_CHARS / withHits));
+  return sections.map((s) => renderSearchSection(s, events, budget));
 }
 
 /** "[L123] 10:20:08 ERROR [categoria] mensagem" + as linhas "Caused by" (causa raiz costuma estar nelas). */
@@ -194,12 +352,12 @@ export function renderEvent(e: LogEvent): string {
 }
 
 /** Texto completo de contexto enviado ao servidor junto da pergunta. */
-export function buildLogChatContext(pkg: EvidencePackage, question: string, requests: RequestLogHits[] = []): string {
+export function buildLogChatContext(pkg: EvidencePackage, question: string, searches: LogSearchSection[] = []): string {
   const parts: string[] = [];
   parts.push(buildEvidenceText(pkg).slice(0, MAX_EVIDENCE_CHARS));
 
   const events = pkg.logAnalysis?.keptErrorEvents ?? [];
-  for (const h of requests) parts.push(renderRequestHits(h, events));
+  parts.push(...renderSearchSections(searches, events));
   if (events.length > 0) {
     let used = 0;
     const lines: string[] = [];
