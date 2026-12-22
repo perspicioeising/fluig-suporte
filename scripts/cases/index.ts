@@ -46,9 +46,59 @@ async function discover() {
   console.log(`\nColunas de cada tabela em ${file}`);
 }
 
+const JIRA = "shd_totvs_monitoriaqa_base_de_dados_do_jira_software";
+const KCS = "shd_totvs_monitoriaqa_base_artigos_zendesk_kcs";
+/** Issues do Fluig (projeto, produto ou linha com "fluig"), sem as apagadas, uma versão por issue. */
+const FLUIG_ISSUES = `
+  select issue_key, project_key, project_name, produto, type_name, statuscategory, created, components
+  from \`${JIRA}.jira_gold_issues\`
+  where coalesce(mdmDeleted, false) = false
+    and (lower(project_name) like '%fluig%' or lower(coalesce(produto, '')) like '%fluig%' or lower(project_key) like '%fluig%')
+  qualify row_number() over (partition by issue_key order by mdmCounterForEntity desc) = 1`;
+
+/**
+ * Só contagens agregadas (nenhum texto de cliente). As views recalculam a partir da tabela bruta, então
+ * cada consulta lê ~2 GB mesmo com poucas colunas: lê as issues do Fluig UMA vez e conta aqui.
+ * Comentários e campos personalizados: só a estimativa de leitura (sem rodar).
+ */
+async function profile() {
+  const bq = BigQuery.fromEnv();
+  const sql = `select issue_key, project_key, project_name, type_name, statuscategory, extract(year from created) ano, components from (${FLUIG_ISSUES})`;
+  const bytes = await bq.estimate(sql);
+  console.log(`Issues do Fluig: lê ${(bytes / 1024 ** 3).toFixed(2)} GB (≈ US$ ${((bytes / 1024 ** 4) * 6.25).toFixed(3)})`);
+  type R = { issue_key: string; project_key: string; project_name: string; type_name: string; statuscategory: string; ano: string; components: string | null };
+  const rows = await bq.query<R>(sql, { maxBytes: Math.ceil(bytes * 1.2) });
+  const count = (key: (r: R) => string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
+    return [...m].sort((x, y) => y[1] - x[1]);
+  };
+  const result: Record<string, unknown> = {
+    at: new Date().toISOString(),
+    total: rows.length,
+    projetos: count((r) => `${r.project_key} · ${r.project_name}`),
+    tipos: count((r) => `${r.type_name} · ${r.statuscategory}`),
+    anos_tipo: count((r) => `${r.ano} · ${r.type_name}`).sort((x, y) => y[0].localeCompare(x[0])),
+    componentes: count((r) => r.components ?? "(sem componente)").slice(0, 40),
+  };
+  console.log(`\nTotal de issues do Fluig: ${rows.length.toLocaleString("pt-BR")}`);
+  for (const k of ["projetos", "tipos", "anos_tipo", "componentes"]) {
+    console.log(`\n## ${k}`);
+    for (const [n, c] of (result[k] as [string, number][]).slice(0, 45)) console.log(`  ${c.toLocaleString("pt-BR").padStart(7)}  ${n}`);
+  }
+  for (const [name, t] of [["comentários", "jira_gold_comments"], ["campos personalizados", "jira_gold_customfields_full"], ["artigos KCS", ""]] as const) {
+    const q = t ? `select issue_key from \`${JIRA}.${t}\`` : `select id from \`${KCS}.artigos\``;
+    const b = await bq.estimate(q);
+    console.log(`\nLer ${name}: ${(b / 1024 ** 3).toFixed(2)} GB (≈ US$ ${((b / 1024 ** 4) * 6.25).toFixed(3)})`);
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, "perfil.json"), JSON.stringify(result, null, 2));
+}
+
 async function main() {
   if (cmd === "descobrir") return discover();
-  console.log("Uso: npm run casos -- descobrir [--dataset=NOME]");
+  if (cmd === "perfil") return profile();
+  console.log("Uso: npm run casos -- descobrir [--dataset=NOME] | perfil");
   process.exitCode = 1;
 }
 
