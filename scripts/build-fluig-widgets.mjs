@@ -112,7 +112,13 @@ async function buildCss() {
     "--foreground:var(--fs-color-neutral-dark-90,#eeeeee);" +
     "--muted:var(--fs-color-neutral-dark-70,#c1c1c1);" +
     "--primary:var(--fs-color-brand-01-dark,#9a4fc9);" +
-    "--primary-foreground:#ffffff}";
+    "--primary-foreground:#ffffff;" +
+    // Destaque (links, abas, foco, gráficos) no roxo claro do Hubble no lugar do ciano; o ciano passa
+    // a ser a 2ª série dos gráficos (nós do cluster continuam com cores distintas).
+    "--accent:#b98cff;" +
+    "--accent-foreground:#1a1424;" +
+    "--chart-1:#b98cff;" +
+    "--chart-2:#3fd8f5}";
   return { css, properties: properties.join("") };
 }
 
