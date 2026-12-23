@@ -36,6 +36,36 @@ const WIDGETS = [
 
 // ---------- CSS ----------
 
+const rem = (text) => text.replace(/(-?\d*\.?\d+)rem\b/g, (_, n) => `${+(Number(n) * 16).toFixed(3)}px`);
+
+/**
+ * rem → px só nos valores e nas condições de @media/@container. Seletores ficam intactos: as classes
+ * com valor arbitrário (ex.: max-h-[34rem]) precisam continuar com o mesmo nome do HTML.
+ */
+function remToPx(css) {
+  let out = "";
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === "\\") i++;
+    else if (c === "{" || c === "}" || c === ";") {
+      const chunk = css.slice(start, i);
+      // Antes de "{": seletor (intacto) ou prelúdio de at-rule (converte). Antes de "}"/";": declarações.
+      const isSelector = c === "{" && !chunk.trimStart().startsWith("@");
+      out += (isSelector ? chunk : rem(chunk)) + c;
+      start = i + 1;
+    }
+  }
+  return out + rem(css.slice(start));
+}
+
 async function buildCss() {
   const base = join(ROOT, "src/app");
   const input = readFileSync(join(base, "globals.css"), "utf8").replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
@@ -54,8 +84,7 @@ async function buildCss() {
     properties.push(rule);
     return "";
   });
-  css = css
-    .replace(/(-?\d*\.?\d+)rem\b/g, (_, n) => `${+(Number(n) * 16).toFixed(3)}px`)
+  css = remToPx(css)
     .replace(/:root\[data-theme=(["']?)light\1\]/g, '[data-theme="light"]')
     .replace(/:root/g, ":host");
   // O <body> do Hubble dá fundo, cor e fonte; no widget, a raiz montada no Shadow DOM.
@@ -206,6 +235,8 @@ developer.url=${HUBBLE_URL}
 const only = process.argv.slice(2);
 const css = await buildCss();
 mkdirSync(DIST, { recursive: true });
+// Cópia do CSS para inspeção e prévias locais (fora do .war).
+writeFileSync(join(DIST, "hubble_widgets.css"), `${css.properties}\n${css.css}`);
 
 for (const widget of WIDGETS.filter((w) => only.length === 0 || only.includes(w.name))) {
   const app = await buildApp(widget, css);
