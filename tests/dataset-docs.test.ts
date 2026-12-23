@@ -57,3 +57,29 @@ test("datasetMarkdown: alerta com o artigo e seção de documentação oficial",
   assert.match(md, /## Documentação oficial relacionada\n- \[Erro Possible SQL Injection\]\(https:\/\/central\/sqli\)\n- \[Desenvolvimento de Datasets\]\(https:\/\/tdn\/dev\)/);
   assert.ok(!/Documentação oficial/.test(datasetMarkdown(item, [], null, {})), "sem artigos resolvidos, sem a seção");
 });
+
+test("Acessando Datasets: ligado quando o dataset chama outro (getDataset ou datasets.get)", () => {
+  const novo = analyzeDataset(`function createDataset(fields, constraints, sortFields) {
+  var ds = DatasetBuilder.newDataset();
+  ds.addColumn("ID");
+  var docs = datasets.get("document").search({ "documentType": ["1", "2"], "limit": 50 });
+  for (var i = 0; i < docs.length; i++) ds.addRow([docs[i]["documentPK.documentId"]]);
+  return ds;
+}`);
+  assert.deepEqual(novo.datasets, ["document"]);
+  assert.ok(refsForDataset(novo).includes("acessando"));
+  const dinamico = analyzeDataset(`function createDataset(f, c, s) { var n = "x"; var r = datasets.get(n).search({}); return null; }`);
+  assert.equal(dinamico.dynamicDatasets, true);
+  assert.ok(refsForDataset(dinamico).includes("acessando"));
+  assert.equal(DATASET_REFS.acessando, "https://tdn.totvs.com/display/fluig/Acessando+Datasets");
+  for (const code of ["dataset-em-laco", "values-json", "sem-filtro"]) assert.ok(ALERT_REFS[code].includes("acessando"), code);
+});
+
+test("datasets.get dentro de laço também gera o alerta de dataset em laço", () => {
+  const a = analyzeDataset(`function createDataset(f, constraints, s) {
+  var ds = DatasetBuilder.newDataset();
+  for (var i = 0; i < 10; i++) { var r = datasets.get("colleague").search({ "colleagueId": { "value": [String(i)] } }); }
+  return ds;
+}`);
+  assert.ok(a.alerts.some((x) => x.code === "dataset-em-laco"));
+});

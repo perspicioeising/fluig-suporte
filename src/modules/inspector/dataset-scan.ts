@@ -199,8 +199,12 @@ export function analyzeDataset(src: string): DatasetAnalysis {
     ...all(/["']([^"']+)["']\s*(?:===?)\s*[\w.$[\]]*fieldName\b/g).map((m) => m[1]),
     ...all(/["']([^"']+)["']\s*\.\s*equals(?:IgnoreCase)?\(\s*[\w.$[\]]*fieldName\s*\)/g).map((m) => m[1]),
   ]);
-  const datasets = uniq(all(/DatasetFactory\.getDataset\(\s*["']([^"']+)["']/g).map((m) => m[1]));
-  const dynamicDatasets = all(/DatasetFactory\.getDataset\(\s*(?!["'\s])/g, bare).length > 0;
+  // DatasetFactory.getDataset e a forma nova datasets.get("x").search({...}) (TDN "Acessando Datasets").
+  const datasets = uniq([
+    ...all(/DatasetFactory\.getDataset\(\s*["']([^"']+)["']/g).map((m) => m[1]),
+    ...all(/\bdatasets\.get\(\s*["']([^"']+)["']/g).map((m) => m[1]),
+  ]);
+  const dynamicDatasets = all(/(?:DatasetFactory\.getDataset|\bdatasets\.get)\(\s*(?!["'\s])/g, bare).length > 0;
   const services = uniq([
     ...all(/ServiceManager\.getService(?:Instance)?\(\s*["']([^"']+)["']/g).map((m) => m[1]),
     ...all(/serviceCode["']?\s*:\s*["']([^"']+)["']/g).map((m) => m[1]),
@@ -258,7 +262,7 @@ export function analyzeDataset(src: string): DatasetAnalysis {
     alert("alto", "sql-concatenado", "Monta o SQL concatenando valores (ex.: o filtro recebido): risco de SQL injection e de erro com aspas. Use PreparedStatement com parâmetros (?).", concat.index);
   }
   const loops = loopRanges(bare);
-  const inLoop = all(/DatasetFactory\.getDataset\s*\(/g, bare).find((m) => loops.some(([a, b]) => m.index >= a && m.index < b));
+  const inLoop = all(/(?:DatasetFactory\.getDataset|\bdatasets\.get)\s*\(/g, bare).find((m) => loops.some(([a, b]) => m.index >= a && m.index < b));
   if (inLoop) alert("medio", "dataset-em-laco", "Chama outro dataset dentro de um laço: uma consulta por linha, lento com volume. Busque tudo de uma vez com constraints.", inLoop.index);
   // Problema conhecido: no servidor o getDataset devolve objeto Java, não o JSON do navegador.
   const valuesJson = /DatasetFactory\.getDataset\s*\(/.test(bare) ? /\.values\s*(?:\[|\.length\b)/.exec(bare) : null;

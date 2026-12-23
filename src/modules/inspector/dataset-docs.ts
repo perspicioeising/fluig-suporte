@@ -21,6 +21,7 @@ export type DatasetRefKey =
   | "offline"
   | "lentidao"
   | "constraints"
+  | "acessando"
   | "rhino";
 
 /** URL oficial de cada artigo (como gravada em kb_documents.url). */
@@ -42,6 +43,7 @@ export const DATASET_REFS: Record<DatasetRefKey, string> = {
     "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56892788208531-Fluig-Plataforma-DES-Como-avaliar-lentid%C3%A3o-em-Datasets-avan%C3%A7ados",
   constraints:
     "https://centraldeatendimento.totvs.com/hc/pt-br/articles/56867192629651-Fluig-Plataforma-DES-Como-gerenciar-datasets-no-TOTVS-Fluig-utilizando-constraints-din%C3%A2micas",
+  acessando: "https://tdn.totvs.com/display/fluig/Acessando+Datasets",
   rhino: "https://tdn.totvs.com/pages/viewpage.action?pageId=757236193",
 };
 
@@ -63,6 +65,7 @@ export const DATASET_REF_TITLES: Record<DatasetRefKey, string> = {
   offline: "Fluig - Plataforma - DES - Habilitar dataset offline no mobile",
   lentidao: "Fluig - Plataforma- DES - Como avaliar lentidão em Datasets avançados",
   constraints: "Fluig - Plataforma - DES - Como gerenciar datasets no TOTVS Fluig utilizando constraints dinâmicas",
+  acessando: "Acessando Datasets",
   rhino: "Características da programação no Rhino",
 };
 
@@ -78,16 +81,16 @@ export const ALERT_REFS: Record<string, DatasetRefKey[]> = {
   credencial: ["api", "convencoes"],
   "sem-createDataset": ["desenvolvimento", "avancado"],
   es6: ["rhino", "arquitetura"],
-  "values-json": ["arquitetura", "rhino"],
+  "values-json": ["acessando", "arquitetura", "rhino"],
   "conexao-aberta": ["banco"],
   "conexao-sem-finally": ["banco"],
   "sql-concatenado": ["sql-injection", "banco"],
   "sql-externo": ["sql-injection", "banco"],
-  "dataset-em-laco": ["lentidao"],
+  "dataset-em-laco": ["lentidao", "acessando"],
   "erro-ignorado": ["convencoes"],
   "ip-fixo": ["api"],
   "sem-https": ["api"],
-  "sem-filtro": ["constraints"],
+  "sem-filtro": ["constraints", "acessando"],
   grava: ["desenvolvimento"],
 };
 
@@ -118,6 +121,8 @@ export function refsForDataset(a: DatasetAnalysis, item: { offline?: boolean; mo
   if (a.services.length || a.urls.length || a.sdk.includes("getAuthorizeClientService")) add("api");
   if (a.synced || a.functions.onSync || item.offline) add("sincronizacao");
   if (item.mobileCache || a.functions.onMobileSync) add("offline");
+  // Chama outros datasets (getDataset ou datasets.get): como acessar, constraints especiais e retorno.
+  if (a.datasets.length || a.dynamicDatasets) add("acessando");
   if (a.constraints.length) add("constraints");
   for (const al of a.alerts.filter((x) => x.level === "baixo")) add(...(ALERT_REFS[al.code] ?? []));
   add("desenvolvimento", "avancado", "scaffolding");
