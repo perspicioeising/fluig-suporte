@@ -106,6 +106,9 @@ export function requestIdsIn(question: string): number[] {
   const UNIT = /^\s*(?:ms|s|seg|segundos?|min|minutos?|h|horas?|bytes?|kb|mb|gb|%|linhas?|registros?)\b/i;
   const ctx = /(?:solicita[cç](?:[aã]o|[oõ]es)|processo|inst[aâ]ncia|processinstanceid|n[ºo°]\.?|n[uú]mero|#)[^\d\n]{0,15}?(\d{4,9})(?![\d.,:/-]*\d)/gi;
   for (const m of question.matchAll(ctx)) if (!UNIT.test(question.slice((m.index ?? 0) + m[0].length))) add(m[1]);
+  // Documento, pasta, formulário (ficha/card): ids curtos também (a partir de 3 dígitos).
+  const doc = /(?:documento|documentid|doc\.?|pasta|folder|formul[aá]rio|ficha|card(?:id)?|cardindex)\s*(?:id|n[ºo°]\.?|n[uú]mero|c[oó]digo)?\s*[:=#]?\s*(\d{3,9})(?![\d.,:/-]*\d)/gi;
+  for (const m of question.matchAll(doc)) add(m[1]);
   for (const m of question.matchAll(/(?<![\w.,:/-])(\d{6,9})(?![\w]|[.,:/-]\d)/g)) {
     if (!UNIT.test(question.slice((m.index ?? 0) + m[0].length))) add(m[1]);
   }
@@ -138,8 +141,14 @@ export function searchPhrasesIn(question: string): string[] {
     if (out.some((x) => norm(x) === norm(p))) return;
     out.push(p);
   };
+  // Identificadores podem ser curtos (ex.: "dsCep"), mas uma palavra só.
+  const addId = (id: string) => {
+    if (id.length >= 4 && id.length <= 120 && !out.some((x) => norm(x) === norm(id))) out.push(id);
+  };
   const QUOTED = /["“”«]([^"“”«»\n]{4,200})["“”»]/g;
   for (const m of question.matchAll(QUOTED)) add(m[1]);
+  // Identificadores soltos (sem aspas): nome de dataset, e-mail e login de usuário.
+  for (const id of identifiersIn(question)) addId(id);
   for (const m of question.matchAll(/\b(?:[a-z]\w*\.){2,}[A-Z]\w+(?:Exception|Error)?\b/g)) add(m[0]);
   // O que está entre aspas já entrou inteiro; o resto da frase é dividido em pedaços.
   const pieces = question.replace(QUOTED, " ; ").split(/\?|\n|;|:\s|\s-\s|\.\s/);
@@ -152,6 +161,26 @@ export function searchPhrasesIn(question: string): string[] {
     add(piece);
   }
   return out.sort((a, b) => b.length - a.length).slice(0, MAX_PHRASES);
+}
+
+/** Palavras depois de "dataset"/"usuário" que são conversa, não nome. */
+const NOT_ID = new Set(["de", "do", "da", "dos", "das", "que", "esta", "está", "estao", "estão", "nao", "não", "com", "sem", "para", "customizado", "interno", "avancado", "avançado", "novo", "admin", "logado", "fluig"]);
+
+/**
+ * Identificadores na pergunta que valem uma busca no arquivo, mesmo sem aspas: nome de dataset
+ * ("dataset dsClientes", "dsClientes"), e-mail e login de usuário ("usuário joao.silva").
+ */
+export function identifiersIn(question: string): string[] {
+  const out: string[] = [];
+  const add = (s: string) => {
+    const v = s.replace(/[.,;:!?)]+$/, "");
+    if (v.length >= 4 && !NOT_ID.has(v.toLowerCase()) && !out.includes(v)) out.push(v);
+  };
+  for (const m of question.matchAll(/\bdatasets?\s+["']?([A-Za-z_][\w$-]{2,})/gi)) add(m[1]);
+  for (const m of question.matchAll(/\b(ds[A-Z_][\w$]{2,})\b/g)) add(m[1]);
+  for (const m of question.matchAll(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g)) add(m[0]);
+  for (const m of question.matchAll(/\b(?:usu[aá]rio|user|login|matr[ií]cula|colleague(?:id)?)\s*[:=]?\s*["']?([A-Za-z][\w.-]{2,}(?:@[\w.-]+)?)/gi)) add(m[1]);
+  return out.slice(0, 3);
 }
 
 /** Resultado de um termo buscado, pronto para o contexto (o que foi lido e o que foi achado). */

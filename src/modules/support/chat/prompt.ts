@@ -28,8 +28,8 @@ REGRAS DE FIDELIDADE (prioridade máxima)
    - Se nenhuma linha de erro tem o termo, diga isso com o escopo da busca. Os erros na mesma thread e horário são o elo mais provável com a falha; trate-os como correlação, não como prova.
    - Se a busca foi só nos erros guardados ou parou antes do fim, diga que o resultado é parcial e sugira abrir o arquivo na aba Logs.
    - Só diga que um trecho não está no log quando a seção da busca disser "Nenhuma linha contém". Nesse caso, ele pode ter ocorrido em outro nó, em outro dia ou só no histórico da solicitação.
-9. A seção "Rastro da solicitação" é a execução completa, em ordem, na thread que processou a solicitação: é a fonte principal para diagnosticar aquela solicitação. Linhas marcadas com " ·" não citam o número, mas são da mesma thread logo depois (é ali que costuma aparecer o erro do evento). Leia nessa ordem:
-   - os "Fatos gravados pelo Fluig" (processo, versão, estado atual e destino, evento);
+9. As seções "Rastro ..." (da solicitação, do documento, do dataset, do usuário ou de um trecho) são a execução completa, em ordem, na thread em que o termo apareceu: são a fonte principal para diagnosticar aquele caso. Linhas marcadas com " ·" não citam o termo, mas são da mesma thread logo depois (é ali que costuma aparecer o erro). Leia nessa ordem:
+   - os "Fatos gravados pelo Fluig" (processo, versão, estados, evento, documento, dataset, usuário, empresa);
    - o primeiro ERROR da execução e a ÚLTIMA linha "↳ Caused by" dele (causa raiz);
    - as linhas marcadas "← script", que dizem qual script do cliente (evento, dataset, formulário) e qual linha falhou;
    - as mensagens do próprio script (log.info/log.error do cliente) antes do erro.
@@ -58,11 +58,15 @@ const escapeTag = (text: string) => text.replaceAll("</", "<\\/");
  * Fluig executava e o tipo do erro do script. Sem rastro, vazio (a busca usa só a pergunta).
  */
 export function logRetrievalHint(context: string): string {
-  if (!context.includes("## Rastro da solicitação")) return "";
+  if (!context.includes("## Rastro ")) return "";
   const out = new Set<string>();
   const event = /Fatos gravados pelo Fluig:[^\n]*?evento ([\w$]+(?:\.[\w$]+)*)/.exec(context)?.[1];
   if (event) out.add(`evento ${event}`);
   for (const m of context.matchAll(/\b(TypeError|ReferenceError|EcmaError|EvaluatorException|JavaScriptException|WrappedException|NullPointerException|NumberFormatException|ClassCastException)\b/g)) out.add(m[1]);
+  const dataset = /Fatos gravados pelo Fluig:[^\n]*?dataset ([\w$-]+)/.exec(context)?.[1] ?? /## Rastro do dataset ([\w$-]+)/.exec(context)?.[1];
+  if (dataset) out.add("dataset customizado erro");
+  if (/## Rastro do documento|Fatos gravados pelo Fluig:[^\n]*?documento \d/.test(context)) out.add("documento GED");
+  if (/## Rastro do usuário/.test(context) && /identity|saml|sso|oauth|token|autentica/i.test(context)) out.add("Identity login autenticação");
   if (context.includes("← script")) out.add("eventos de processo customização script");
   return [...out].slice(0, 6).join(" ");
 }

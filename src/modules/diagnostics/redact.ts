@@ -40,6 +40,12 @@ const RULES: Rule[] = [
     pattern: new RegExp(`\\b(${SENSITIVE_KEY})(\\s*[=:]\\s*)(?!\\*\\*\\*)(?:"[^"\\r\\n]*"|'[^'\\r\\n]*'|[^\\s&,;"'<>]+)`, "gi"),
     replace: (_m, key, sep) => `${key}${sep}***`,
   },
+  // Senha com palavras no meio ou "pass" (comum em log.info do cliente): "Senha informada: x",
+  // "senha do usuário = x", "pass: x".
+  {
+    pattern: /\b(senha|password|passwd|pwd|pass)\b([ \t\w\u00C0-\u00FF]{0,25}?)(\s*[=:]\s*)(?!\*\*\*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;"'<>]+)/gi,
+    replace: (_m, key, mid, sep) => `${key}${mid}${sep}***`,
+  },
   // JWT
   {
     pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g,

@@ -7,7 +7,7 @@ import { numberTerm, textTerm, type SearchTerm } from "../full-search";
 import { runFullSearch } from "../full-search-parallel";
 import { createWorkerRunner } from "../worker-runner";
 import { buildLogChatContext, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
-import { pickRuns, renderRun, renderTraceSection, runRange, traceRuns } from "./request-trace";
+import { pickRuns, renderRun, renderTraceSection, runRange, traceRuns, traceTitle } from "./request-trace";
 import { readLineRange } from "../context-reader";
 import type { TermResult } from "../full-search";
 import type { LineIndex } from "../line-index";
@@ -64,12 +64,17 @@ async function findInLog(
   });
   const readPercent = res.stoppedAtLine !== undefined ? Math.min(99, Math.floor((res.bytesRead / usable.size) * 100)) : undefined;
   const sections: LogSearchSection[] = res.terms.map((result) => ({ result, source: "arquivo", readPercent }));
-  // Solicitação citada: lê do arquivo a execução inteira na thread que a processou (rastro).
-  for (const s of sections) {
-    if (s.result.term.kind !== "numero" || s.result.total === 0) continue;
-    onStatus(`Montando o rastro da solicitação ${s.result.term.label}…`);
+  // Termo achado (solicitação, documento, dataset, usuário, trecho): lê do arquivo a execução inteira
+  // na thread das ocorrências com erro (rastro). Até 2 por pergunta, números primeiro.
+  const traced = sections
+    .filter((s) => s.result.total > 0 && s.result.term.kind !== "nivel")
+    .sort((a, b) => Number(b.result.term.kind === "numero") - Number(a.result.term.kind === "numero"))
+    .slice(0, MAX_TRACES);
+  for (const s of traced) {
+    const label = traceTitle(s.result.term.kind, s.result.term.label, question);
+    onStatus(`Montando o rastro de ${label}…`);
     try {
-      s.trace = await requestTrace(usable, s.result, analysis.lineIndex ?? null, signal);
+      s.trace = await requestTrace(usable, s.result, label, analysis.lineIndex ?? null, signal);
     } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
       // Falha ao ler o trecho: segue com a amostra da busca.
@@ -78,8 +83,10 @@ async function findInLog(
   return sections;
 }
 
-/** Até duas execuções da solicitação (as com erro primeiro), lidas do arquivo e resumidas. */
-async function requestTrace(file: File, r: TermResult, index: LineIndex | null, signal: AbortSignal): Promise<string> {
+const MAX_TRACES = 2;
+
+/** Até duas execuções do termo (as com erro primeiro), lidas do arquivo e resumidas. */
+async function requestTrace(file: File, r: TermResult, label: string, index: LineIndex | null, signal: AbortSignal): Promise<string> {
   const hits = [...r.hits, ...r.tail.filter((t) => !r.hits.some((h) => h.line === t.line))];
   const runs = traceRuns(hits);
   const picked = pickRuns(runs, 2);
@@ -90,7 +97,7 @@ async function requestTrace(file: File, r: TermResult, index: LineIndex | null, 
     const ctx = await readLineRange(file, from, to, signal, index);
     rendered.push({ run, ...renderRun(run, ctx.startLine, ctx.lines, per) });
   }
-  return renderTraceSection(r.term.label, rendered, runs.length);
+  return renderTraceSection(label, rendered, runs.length);
 }
 
 /** Espaço de cada rastro (o contexto reserva 16 mil para os dois). */
