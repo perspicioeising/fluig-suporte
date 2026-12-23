@@ -12,6 +12,7 @@ import { buildEvidenceText, type EvidencePackage } from "../evidence";
 import { formatLogTime } from "../format";
 import type { LogEvent } from "../log-parser";
 import { fold, type SearchHit, type SearchTerm, type TermResult } from "../full-search";
+import { SCRIPT_FRAME } from "./request-trace";
 
 const STOPWORDS = new Set([
   "para", "como", "qual", "quais", "que", "com", "por", "uma", "uns", "umas", "dos", "das", "nos", "nas",
@@ -85,6 +86,8 @@ export const MAX_PHRASES = 5;
 /** Espaço de todas as seções de busca juntas no contexto. */
 const SEARCH_CHARS = 16_000;
 const MAX_SAMPLES = 30;
+/** Espaço do rastro das solicitações (as duas juntas). */
+const TRACE_CHARS = 16_000;
 const MAX_THREAD_ERRORS = 6;
 /** Janela para ligar um erro à linha encontrada pela mesma thread. */
 const THREAD_WINDOW_MS = 2 * 60_000;
@@ -160,6 +163,8 @@ export type LogSearchSection = {
   stoppedAtLine?: number;
   /** Parte do arquivo lida (0 a 100) quando a leitura parou por tempo (busca em paralelo). */
   readPercent?: number;
+  /** Rastro da solicitação (execução completa na thread, lida do arquivo): só para números. */
+  trace?: string;
 };
 
 /** Sem o arquivo: a mesma busca nos erros e avisos guardados pela análise. */
@@ -337,37 +342,43 @@ export function renderSearchSection(s: LogSearchSection, events: LogEvent[], bud
 }
 
 /** Espaço de cada seção: os termos achados dividem o total; os sem resultado ocupam uma linha. */
-export function renderSearchSections(sections: LogSearchSection[], events: LogEvent[]): string[] {
+export function renderSearchSections(sections: LogSearchSection[], events: LogEvent[], total = SEARCH_CHARS): string[] {
   const withHits = sections.filter((s) => s.result.total > 0).length || 1;
-  const budget = Math.max(2_500, Math.floor(SEARCH_CHARS / withHits));
+  const budget = Math.max(2_500, Math.floor(total / withHits));
   return sections.map((s) => renderSearchSection(s, events, budget));
 }
 
 /** "[L123] 10:20:08 ERROR [categoria] mensagem" + as linhas "Caused by" (causa raiz costuma estar nelas). */
 export function renderEvent(e: LogEvent): string {
   const head = `[L${e.line}] ${formatLogTime(e.epochMs)} ${e.level}${e.rawLevel ? ` (${e.rawLevel})` : ""} [${e.category}] ${e.message.replace(/\s+/g, " ").slice(0, MAX_EVENT_MESSAGE)}`;
-  const caused = e.detail
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith("Caused by:"))
-    .slice(0, MAX_CAUSED_BY)
-    .map((l) => `   ↳ ${l.slice(0, 220)}`);
-  return [head, ...caused].join("\n");
+  const detail = e.detail.split("\n").map((l) => l.trim());
+  const all = detail.filter((l) => l.startsWith("Caused by:"));
+  // A causa raiz é a ÚLTIMA "Caused by": com cadeia longa, a primeira e as últimas.
+  const caused = (all.length > MAX_CAUSED_BY ? [all[0], ...all.slice(-(MAX_CAUSED_BY - 1))] : all).map((l) => `   ↳ ${l.slice(0, 260)}`);
+  // Onde no script do cliente (evento, dataset, formulário) e em qual linha.
+  const frames = detail.filter((l) => l.startsWith("at ") && SCRIPT_FRAME.test(l)).slice(0, 2).map((l) => `     ${l.slice(0, 200)}  ← script`);
+  return [head, ...caused, ...frames].join("\n");
 }
 
 /** Texto completo de contexto enviado ao servidor junto da pergunta. */
 export function buildLogChatContext(pkg: EvidencePackage, question: string, searches: LogSearchSection[] = []): string {
   const parts: string[] = [];
-  parts.push(buildEvidenceText(pkg).slice(0, MAX_EVIDENCE_CHARS));
+  // Com o rastro de uma solicitação, ele vem primeiro (é o diagnóstico pedido) e o resto encolhe
+  // para o total caber no limite do pedido (44 mil caracteres).
+  const traces = searches.map((s) => s.trace).filter((t): t is string => !!t);
+  const traceChars = traces.length > 0 ? TRACE_CHARS : 0;
+  parts.push(buildEvidenceText(pkg).slice(0, traces.length > 0 ? 11_000 : MAX_EVIDENCE_CHARS));
+  if (traces.length > 0) parts.push(traces.join("\n\n").slice(0, traceChars));
 
   const events = pkg.logAnalysis?.keptErrorEvents ?? [];
-  parts.push(...renderSearchSections(searches, events));
+  parts.push(...renderSearchSections(searches, events, traces.length > 0 ? 8_000 : SEARCH_CHARS));
+  const eventsChars = traces.length > 0 ? 5_000 : MAX_EVENTS_CHARS;
   if (events.length > 0) {
     let used = 0;
     const lines: string[] = [];
     for (const e of pickRelevantEvents(events, question)) {
       const text = renderEvent(e);
-      if (used + text.length > MAX_EVENTS_CHARS) break;
+      if (used + text.length > eventsChars) break;
       lines.push(text);
       used += text.length;
     }
@@ -376,8 +387,11 @@ export function buildLogChatContext(pkg: EvidencePackage, question: string, sear
       parts.push(lines.join("\n"));
     }
   }
-  return parts.join("\n\n");
+  // Teto do pedido no servidor: 44 mil caracteres.
+  return parts.join("\n\n").slice(0, MAX_CONTEXT_CHARS);
 }
+
+export const MAX_CONTEXT_CHARS = 43_500;
 
 /** Perguntas iniciais úteis, escolhidas a partir do que a análise realmente encontrou. */
 export function suggestQuestions(pkg: EvidencePackage): string[] {

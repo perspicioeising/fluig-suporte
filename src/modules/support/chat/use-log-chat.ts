@@ -7,6 +7,10 @@ import { numberTerm, textTerm, type SearchTerm } from "../full-search";
 import { runFullSearch } from "../full-search-parallel";
 import { createWorkerRunner } from "../worker-runner";
 import { buildLogChatContext, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
+import { pickRuns, renderRun, renderTraceSection, runRange, traceRuns } from "./request-trace";
+import { readLineRange } from "../context-reader";
+import type { TermResult } from "../full-search";
+import type { LineIndex } from "../line-index";
 import type { LogChatEvent } from "./schemas";
 
 export type ChatTurn = {
@@ -59,8 +63,38 @@ async function findInLog(
     },
   });
   const readPercent = res.stoppedAtLine !== undefined ? Math.min(99, Math.floor((res.bytesRead / usable.size) * 100)) : undefined;
-  return res.terms.map((result) => ({ result, source: "arquivo", readPercent }));
+  const sections: LogSearchSection[] = res.terms.map((result) => ({ result, source: "arquivo", readPercent }));
+  // Solicitação citada: lê do arquivo a execução inteira na thread que a processou (rastro).
+  for (const s of sections) {
+    if (s.result.term.kind !== "numero" || s.result.total === 0) continue;
+    onStatus(`Montando o rastro da solicitação ${s.result.term.label}…`);
+    try {
+      s.trace = await requestTrace(usable, s.result, analysis.lineIndex ?? null, signal);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") throw e;
+      // Falha ao ler o trecho: segue com a amostra da busca.
+    }
+  }
+  return sections;
 }
+
+/** Até duas execuções da solicitação (as com erro primeiro), lidas do arquivo e resumidas. */
+async function requestTrace(file: File, r: TermResult, index: LineIndex | null, signal: AbortSignal): Promise<string> {
+  const hits = [...r.hits, ...r.tail.filter((t) => !r.hits.some((h) => h.line === t.line))];
+  const runs = traceRuns(hits);
+  const picked = pickRuns(runs, 2);
+  const per = Math.floor(TRACE_BUDGET / Math.max(1, picked.length));
+  const rendered = [];
+  for (const run of picked) {
+    const { from, to } = runRange(run);
+    const ctx = await readLineRange(file, from, to, signal, index);
+    rendered.push({ run, ...renderRun(run, ctx.startLine, ctx.lines, per) });
+  }
+  return renderTraceSection(r.term.label, rendered, runs.length);
+}
+
+/** Espaço de cada rastro (o contexto reserva 16 mil para os dois). */
+const TRACE_BUDGET = 7_500;
 
 /**
  * Conversa com o assistente do log. O contexto (resumo da análise + eventos relacionados à pergunta

@@ -8,7 +8,7 @@ import { markCitedSources } from "@/modules/assistant/citations";
 import { retrieveSources, type RetrievedSource } from "@/modules/assistant/retrieve";
 import type { Source } from "@/modules/assistant/types";
 import { redactSecrets } from "@/modules/diagnostics/redact";
-import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, normalizeHistory } from "./prompt";
+import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, logRetrievalHint, normalizeHistory } from "./prompt";
 import type { LogChatEvent, LogChatRequest } from "./schemas";
 
 /**
@@ -50,7 +50,8 @@ export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient
   let sources: RetrievedSource[] = [];
   try {
     const previous = [...input.history].reverse().find((h) => h.role === "user")?.content;
-    sources = await retrieveSources(supabase, question, previous);
+    const hint = logRetrievalHint(context);
+    sources = await retrieveSources(supabase, hint ? `${question} ${hint}` : question, previous);
   } catch {
     sources = [];
   }

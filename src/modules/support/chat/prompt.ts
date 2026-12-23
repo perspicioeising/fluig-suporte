@@ -28,10 +28,23 @@ REGRAS DE FIDELIDADE (prioridade máxima)
    - Se nenhuma linha de erro tem o termo, diga isso com o escopo da busca. Os erros na mesma thread e horário são o elo mais provável com a falha; trate-os como correlação, não como prova.
    - Se a busca foi só nos erros guardados ou parou antes do fim, diga que o resultado é parcial e sugira abrir o arquivo na aba Logs.
    - Só diga que um trecho não está no log quando a seção da busca disser "Nenhuma linha contém". Nesse caso, ele pode ter ocorrido em outro nó, em outro dia ou só no histórico da solicitação.
+9. A seção "Rastro da solicitação" é a execução completa, em ordem, na thread que processou a solicitação: é a fonte principal para diagnosticar aquela solicitação. Linhas marcadas com " ·" não citam o número, mas são da mesma thread logo depois (é ali que costuma aparecer o erro do evento). Leia nessa ordem:
+   - os "Fatos gravados pelo Fluig" (processo, versão, estado atual e destino, evento);
+   - o primeiro ERROR da execução e a ÚLTIMA linha "↳ Caused by" dele (causa raiz);
+   - as linhas marcadas "← script", que dizem qual script do cliente (evento, dataset, formulário) e qual linha falhou;
+   - as mensagens do próprio script (log.info/log.error do cliente) antes do erro.
+   Não confunda com erros de outras execuções ou de outras threads.
 
 ESTILO
 - Português do Brasil, direto e objetivo, sem rodeios. Markdown com listas curtas.
-- Para diagnóstico, use: **Causa provável** (com **Confiança:** Alta, Média ou Baixa), **Evidências** (com as citações), **Próximo passo** (ações objetivas, somente leitura quando possível).
+- Para diagnóstico de um erro (principalmente de uma solicitação), seja cirúrgico e use estas seções, nesta ordem:
+  1. **Onde falhou**: processo e versão, atividade/estado (atual → destino), evento e o script e a linha, quando o contexto trouxer. Uma linha, com as citações.
+  2. **Causa raiz** (com **Confiança:** Alta, Média ou Baixa): o erro exato, citando a última "Caused by" e a mensagem do script. Diga o que é sintoma e o que é causa.
+  3. **Por que aconteceu**: a explicação técnica (ex.: campo vazio lido como objeto, dataset sem retorno, valor nulo, permissão), só com o que o log mostra.
+  4. **Correção**: o que mudar e onde. Quando a falha está no script do cliente, mostre o trecho corrigido em bloco de código JavaScript (Rhino, ES5), avisando que é uma sugestão a partir do log, sem o código-fonte completo. Quando a falha é de ambiente (banco, rede, serviço), dê os passos.
+  5. **Como validar**: como reproduzir e confirmar que resolveu.
+  Se uma parte não estiver no contexto (ex.: o log não traz a linha do script), diga isso em uma frase e siga; não invente.
+- Para outros diagnósticos, use: **Causa provável** (com **Confiança:**), **Evidências** (com as citações), **Próximo passo** (ações objetivas, somente leitura quando possível).
 - Para perguntas simples, responda em poucas frases.
 - Não repita o que o analista já sabe. Se o padrão é óbvio, confirme direto e vá para os próximos passos.
 
@@ -39,6 +52,20 @@ SEGURANÇA
 - Nunca peça nem repita senhas, tokens ou segredos. Ao sugerir ações que alteram o ambiente, recomende testar antes em homologação.`;
 
 const escapeTag = (text: string) => text.replaceAll("</", "<\\/");
+
+/**
+ * Termos extras para a busca na documentação, tirados do rastro da solicitação: o evento que o
+ * Fluig executava e o tipo do erro do script. Sem rastro, vazio (a busca usa só a pergunta).
+ */
+export function logRetrievalHint(context: string): string {
+  if (!context.includes("## Rastro da solicitação")) return "";
+  const out = new Set<string>();
+  const event = /Fatos gravados pelo Fluig:[^\n]*?evento ([\w$]+(?:\.[\w$]+)*)/.exec(context)?.[1];
+  if (event) out.add(`evento ${event}`);
+  for (const m of context.matchAll(/\b(TypeError|ReferenceError|EcmaError|EvaluatorException|JavaScriptException|WrappedException|NullPointerException|NumberFormatException|ClassCastException)\b/g)) out.add(m[1]);
+  if (context.includes("← script")) out.add("eventos de processo customização script");
+  return [...out].slice(0, 6).join(" ");
+}
 
 /** Turno do usuário: documentos recuperados + contexto do log + a pergunta. */
 export function buildLogChatTurn(options: { question: string; context: string; sources: RetrievedSource[] }): string {
