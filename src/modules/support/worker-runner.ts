@@ -9,8 +9,12 @@ import type { WorkerRequest, WorkerResponse } from "./worker-protocol";
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (bytes: number) => void };
 
-/** Worker compilado por scripts/build-log-worker.mjs (roda antes do build e do dev). */
-const LOG_WORKER_URL = "/workers/hubble-log-worker.js";
+/**
+ * Worker compilado por scripts/build-log-worker.mjs (roda antes do build e do dev). No widget do
+ * Fluig, o worker vem do contexto do widget (mesma origem do portal): a cola define o endereço em
+ * window.HUBBLE_LOG_WORKER_URL antes de carregar o pacote.
+ */
+const logWorkerUrl = () => (globalThis as { HUBBLE_LOG_WORKER_URL?: string }).HUBBLE_LOG_WORKER_URL ?? "/workers/hubble-log-worker.js";
 
 /**
  * Conjunto de Web Workers para a análise. Cada worker roda uma tarefa por vez (o coordenador não
@@ -27,7 +31,7 @@ export function createWorkerRunner(size = workerCount()): TaskRunner | null {
 
   try {
     for (let i = 0; i < size; i++) {
-      const w = new Worker(LOG_WORKER_URL, { name: `hubble-log-${i + 1}` });
+      const w = new Worker(logWorkerUrl(), { name: `hubble-log-${i + 1}` });
       w.onmessage = (ev: MessageEvent<WorkerResponse>) => {
         const msg = ev.data;
         const p = pending.get(msg.id);

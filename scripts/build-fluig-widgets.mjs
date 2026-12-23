@@ -15,6 +15,7 @@ import { build } from "esbuild";
 import { zipSync, strToU8 } from "fflate";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -31,6 +32,16 @@ const WIDGETS = [
     title: "Hubble · Datasets",
     description: "Inventário, Raio-X (alertas e documentação oficial), código, histórico, explicação com IA e consulta dos datasets. Só administradores.",
     edit: "Hubble · Datasets: inventário, Raio-X e consulta dos datasets. Só administradores; a explicação com IA usa o serviço hubble e o dataset dsHubble.",
+  },
+  {
+    name: "hubble",
+    code: "hubble_app",
+    object: "HubbleApp",
+    title: "Hubble · Análises",
+    description: "Análise de logs (explorador, busca no arquivo inteiro, configurações, diagnóstico e assistente), datasets e monitoramento do Hubble. Só administradores.",
+    edit: "Hubble · Análises: logs, configurações, diagnóstico, datasets e monitoramento. Só administradores; a IA e o monitoramento usam o serviço hubble e o dataset dsHubble.",
+    // A análise do log roda em Web Workers (mesma origem do portal: o worker vai no .war).
+    worker: true,
   },
 ];
 
@@ -94,11 +105,18 @@ async function buildCss() {
 
 // ---------- JS ----------
 
-const INSPECTOR = join(ROOT, "src/modules/inspector");
-const SWAP = new Map([
-  [join(INSPECTOR, "actions"), join(ROOT, "fluig/adapters/inspector-actions.ts")],
-  [join(INSPECTOR, "dataset-scan-actions"), join(ROOT, "fluig/adapters/dataset-scan-actions.ts")],
-]);
+/** Módulo do Hubble (sem extensão) → adaptador do widget, com os mesmos nomes e contratos. */
+const SWAP = new Map(
+  [
+    ["src/modules/inspector/actions", "fluig/adapters/inspector-actions.ts"],
+    ["src/modules/inspector/dataset-scan-actions", "fluig/adapters/dataset-scan-actions.ts"],
+    ["src/modules/monitoring/actions", "fluig/adapters/monitoring-actions.ts"],
+    ["src/modules/support/server-log-client", "fluig/adapters/server-log-client.ts"],
+    ["src/modules/environments/components/environment-context", "fluig/adapters/environment-context.tsx"],
+    ["src/modules/feedback/components/feedback-buttons", "fluig/adapters/feedback-buttons.tsx"],
+  ].map(([from, to]) => [join(ROOT, from), join(ROOT, to)]),
+);
+const SWAP_FILTER = /(^|\/)(actions|dataset-scan-actions|server-log-client|environment-context|feedback-buttons)$/;
 
 const fluigPlugin = {
   name: "hubble-fluig",
@@ -107,10 +125,11 @@ const fluigPlugin = {
     b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
     b.onResolve({ filter: /^next\/link$/ }, () => ({ path: join(ROOT, "fluig/runtime/link.tsx") }));
     b.onResolve({ filter: /^next\// }, (a) => ({ errors: [{ text: `${a.path} não existe no widget (importado por ${a.importer}). Crie um adaptador.` }] }));
-    b.onResolve({ filter: /(^|\/)(actions|dataset-scan-actions)$/ }, (a) => {
+    b.onResolve({ filter: SWAP_FILTER }, (a) => {
       const abs = a.path.startsWith("@/") ? join(ROOT, "src", a.path.slice(2)) : resolve(dirname(a.importer), a.path);
       const to = SWAP.get(abs);
-      return to ? { path: to } : undefined;
+      // O próprio adaptador pode reaproveitar o módulo original (ex.: descompactar o log).
+      return to && to !== a.importer ? { path: to } : undefined;
     });
     // Nenhuma server action pode sobrar no pacote: ela tentaria chamar o servidor do Next.
     b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
@@ -135,6 +154,8 @@ async function buildApp(widget, css) {
     legalComments: "none",
     tsconfig: join(ROOT, "tsconfig.json"),
     plugins: [fluigPlugin],
+    // fetch("/api/support/...") dos componentes vai pelo dsHubble; o resto segue para o fetch do navegador.
+    inject: [join(ROOT, "fluig/runtime/hubble-fetch.ts")],
     define: {
       "process.env.NODE_ENV": '"production"',
       HUBBLE_URL: JSON.stringify(HUBBLE_URL),
@@ -152,7 +173,7 @@ async function buildApp(widget, css) {
 
 const FREEMARKER = ["${", "[=", "[#", "[@", "<#", "<@", "#{"];
 
-function glue(widget, appFile) {
+function glue(widget, appFile, workerFile) {
   // ES5 puro: vai na lista de recursos do application.info (passa pelo FreeMarker).
   const js = `/* Hubble: cola SuperWidget do ${widget.code} (gerado; não editar). */
 var ${widget.object} = SuperWidget.extend({
@@ -168,7 +189,7 @@ var ${widget.object} = SuperWidget.extend({
     };
     if (window.HubbleWidgets && window.HubbleWidgets[${JSON.stringify(widget.name)}]) return mount();
     var base = typeof WCMAPI !== "undefined" && WCMAPI.getServerURL ? WCMAPI.getServerURL() : "";
-    var tag = document.createElement("script");
+${workerFile ? `    window.HUBBLE_LOG_WORKER_URL = base + "/${widget.code}/resources/js/${workerFile}";\n` : ""}    var tag = document.createElement("script");
     tag.src = base + "/${widget.code}/resources/js/${appFile}";
     tag.async = true;
     tag.onload = mount;
@@ -233,6 +254,9 @@ developer.url=${HUBBLE_URL}
 // ---------- principal ----------
 
 const only = process.argv.slice(2);
+// Worker da análise de logs (o mesmo do Hubble), gerado a partir do código atual.
+const LOG_WORKER = join(ROOT, "public/workers/hubble-log-worker.js");
+execFileSync(process.execPath, [join(ROOT, "scripts/build-log-worker.mjs")], { stdio: "inherit" });
 const css = await buildCss();
 mkdirSync(DIST, { recursive: true });
 // Cópia do CSS para inspeção e prévias locais (fora do .war).
@@ -244,7 +268,14 @@ for (const widget of WIDGETS.filter((w) => only.length === 0 || only.includes(w.
   const hash = createHash("sha256").update(app).digest("hex").slice(0, 10);
   const appFile = `${widget.code}_app.${hash}.js`;
   const glueFile = `${widget.code}.js`;
-  const files = { ...descriptors(widget, glueFile), [`resources/js/${glueFile}`]: glue(widget, appFile), [`resources/js/${appFile}`]: app };
+  const files = { ...descriptors(widget, glueFile), [`resources/js/${appFile}`]: app };
+  let workerFile = null;
+  if (widget.worker) {
+    const worker = readFileSync(LOG_WORKER, "utf8");
+    workerFile = `hubble-log-worker.${createHash("sha256").update(worker).digest("hex").slice(0, 10)}.js`;
+    files[`resources/js/${workerFile}`] = worker;
+  }
+  files[`resources/js/${glueFile}`] = glue(widget, appFile, workerFile);
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 9 });
   writeFileSync(join(DIST, `${widget.code}.war`), zip);
   // Cópia do pacote para prévias locais (fora do .war).

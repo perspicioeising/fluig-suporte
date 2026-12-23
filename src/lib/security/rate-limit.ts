@@ -44,6 +44,8 @@ export const RATE_RULES = {
   widgetMonitoring: { limit: 6, windowSeconds: 60 },
   widgetAiMinute: { limit: 8, windowSeconds: 60 },
   widgetAiDay: { limit: 300, windowSeconds: 86_400 },
+  /** Widget do Fluig: consultas sem IA à base (soluções oficiais e citações do log). */
+  widgetData: { limit: 30, windowSeconds: 60 },
 } as const satisfies Record<string, RateRule>;
 
 export type RateBucket = keyof typeof RATE_RULES;

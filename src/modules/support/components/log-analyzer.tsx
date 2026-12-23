@@ -13,7 +13,7 @@ import { formatBytes } from "../format";
 import { LogResults, type SearchRequest } from "./log-results";
 import type { FocusRequest } from "./log/events-explorer";
 import { useEnvironment } from "@/modules/environments/components/environment-context";
-import { downloadServerLog, type DownloadProgress } from "../server-log-client";
+import { downloadServerLog, SERVER_LOG_NOTE, type DownloadProgress } from "../server-log-client";
 
 type Phase = "idle" | "downloading" | "reading" | "done" | "error";
 
@@ -366,10 +366,7 @@ export function LogAnalyzer({
                 <>
                   <span className="space-y-1">
                     <span className="block text-sm font-semibold">Baixar do ambiente {env.name}</span>
-                    <span className="block max-w-sm text-xs text-muted">
-                      Busca o log completo pelo Controle de log do Fluig. O zip passa pelo Hubble só em trânsito e é
-                      descompactado e analisado aqui no navegador.
-                    </span>
+                    <span className="block max-w-sm text-xs text-muted">{SERVER_LOG_NOTE}</span>
                   </span>
                   <button
                     type="button"

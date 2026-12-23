@@ -3,7 +3,7 @@
 // "Authorization:Bearer <token>") e nunca chega ao navegador. Motor Rhino: sintaxe ES5.
 //
 // Constraints de entrada:
-//   acao    = monitoramento | assistente | log | dataset
+//   acao    = monitoramento | assistente | log | dataset | chat-log | solucoes | citacoes | monitoramento-completo
 //   payload = JSON (texto) com a pergunta, o histórico e, no "log", o contexto da análise
 // Saída: coluna RESULT (JSON devolvido pelo Hubble) ou ERROR.
 //
@@ -16,15 +16,20 @@ var ROTAS = {
   monitoramento: { endpoint: "/api/widget/v1/monitoring", method: "get" },
   assistente: { endpoint: "/api/widget/v1/assistant", method: "post" },
   log: { endpoint: "/api/widget/v1/log-chat", method: "post" },
-  dataset: { endpoint: "/api/widget/v1/dataset-explain", method: "post" }
+  dataset: { endpoint: "/api/widget/v1/dataset-explain", method: "post" },
+  // Widget Hubble (Análise de logs e Monitoramento completos, como na tela do Hubble).
+  "chat-log": { endpoint: "/api/widget/v1/support-chat", method: "post" },
+  solucoes: { endpoint: "/api/widget/v1/solutions", method: "post" },
+  citacoes: { endpoint: "/api/widget/v1/log-citations", method: "post" },
+  "monitoramento-completo": { endpoint: "/api/widget/v1/monitoring-full", method: "get" }
 };
 
 function createDataset(fields, constraints, sortFields) {
   var dataset = DatasetBuilder.newDataset();
   try {
     var acao = obterParametro(constraints, "acao");
-    var rota = ROTAS[acao];
-    if (!rota) throw "Ação inválida: use monitoramento, assistente, log ou dataset.";
+    var rota = Object.prototype.hasOwnProperty.call(ROTAS, acao) ? ROTAS[acao] : null;
+    if (!rota) throw "Ação inválida: " + acao + ".";
     if (!usuarioPermitido()) throw "Seu usuário não tem permissão para usar o Hubble.";
 
     var data = {

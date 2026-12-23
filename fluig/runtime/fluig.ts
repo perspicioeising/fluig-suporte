@@ -23,6 +23,16 @@ declare const WCMAPI: { isAdmin(): boolean; getServerURL(): string; userCode?: s
 /** Endereço do portal (vazio = mesma origem). */
 export const serverUrl = () => (typeof WCMAPI !== "undefined" && WCMAPI.getServerURL ? WCMAPI.getServerURL() : "");
 
+/** Código do usuário logado (separa a análise guardada no navegador por usuário). */
+export function currentUserCode(): string {
+  try {
+    if (typeof WCMAPI === "undefined") return "";
+    return String((WCMAPI.getUserCode ? WCMAPI.getUserCode() : WCMAPI.userCode) ?? "");
+  } catch {
+    return "";
+  }
+}
+
 /** Administrador da plataforma (WCMAPI.isAdmin, chamada síncrona: guardar o resultado). */
 let adminCache: boolean | null = null;
 export function isFluigAdmin(): boolean {

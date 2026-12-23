@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { hitRateLimit } from "@/lib/security/rate-limit";
 import { WRITE_ROLES, getActiveWorkspace } from "@/lib/workspace";
@@ -34,6 +35,46 @@ function json(body: unknown, status: number) {
  * relacionados (nunca o arquivo inteiro); aqui os segredos são ocultados antes de chegar ao modelo e
  * a documentação oficial relevante é recuperada para fundamentar a resposta com citações.
  */
+/**
+ * Núcleo do assistente do log, sem sessão: oculta segredos, busca a documentação e gera a resposta,
+ * emitindo os eventos (meta, delta, done ou error). Usado pela rota do Hubble (em streaming) e pela
+ * rota do widget do Fluig (eventos juntos numa resposta só).
+ */
+export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient, signal: AbortSignal, send: (event: LogChatEvent) => void): Promise<void> {
+  // Segredos ocultados ANTES de qualquer uso do texto.
+  const context = redactSecrets(input.context).text;
+  const question = redactSecrets(input.message).text;
+  const history = normalizeHistory(input.history.map((h) => ({ role: h.role, content: redactSecrets(h.content).text })));
+
+  // Documentação oficial relacionada (a base pode não estar instalada: segue sem fontes).
+  let sources: RetrievedSource[] = [];
+  try {
+    const previous = [...input.history].reverse().find((h) => h.role === "user")?.content;
+    sources = await retrieveSources(supabase, question, previous);
+  } catch {
+    sources = [];
+  }
+  const publicSources = (list: RetrievedSource[]): Source[] =>
+    list.map((s) => ({ index: s.index, title: s.title, url: s.url, kind: s.kind, entryId: s.entryId, snippet: s.snippet }));
+
+  try {
+    send({ type: "meta", sources: publicSources(sources) });
+    const text = await generateWithLynn({
+      system: LOG_CHAT_SYSTEM_PROMPT,
+      turns: [...history, { role: "user", content: buildLogChatTurn({ question, context, sources }) }],
+      signal,
+      label: "assistente-log",
+    });
+    send({ type: "delta", text });
+    send({ type: "done", sources: markCitedSources(text, publicSources(sources)) });
+  } catch (error) {
+    if (!signal.aborted) {
+      console.error("[assistente-log] falha ao gerar:", error instanceof Error ? error.message : error);
+      send({ type: "error", message: friendlyAiError(error) });
+    }
+  }
+}
+
 export async function handleLogChat(input: LogChatRequest, requestSignal: AbortSignal): Promise<Response> {
   const workspace = await getActiveWorkspace();
   if (!workspace) return json({ error: "Sessão expirada. Entre novamente." }, 401);
@@ -45,23 +86,7 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
   const limited = await rateLimited(workspace.userId);
   if (limited) return json({ error: limited }, 429);
 
-  // Segredos ocultados ANTES de qualquer uso do texto.
-  const context = redactSecrets(input.context).text;
-  const question = redactSecrets(input.message).text;
-  const history = normalizeHistory(input.history.map((h) => ({ role: h.role, content: redactSecrets(h.content).text })));
-
-  // Documentação oficial relacionada (a base pode não estar instalada: segue sem fontes).
   const supabase = await createClient();
-  let sources: RetrievedSource[] = [];
-  try {
-    const previous = [...input.history].reverse().find((h) => h.role === "user")?.content;
-    sources = await retrieveSources(supabase, question, previous);
-  } catch {
-    sources = [];
-  }
-  const publicSources = (list: RetrievedSource[]): Source[] =>
-    list.map((s) => ({ index: s.index, title: s.title, url: s.url, kind: s.kind, entryId: s.entryId, snippet: s.snippet }));
-
   const encoder = new TextEncoder();
   const abort = new AbortController();
   requestSignal.addEventListener("abort", () => abort.abort());
@@ -70,21 +95,7 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
     async start(controller) {
       const send = (event: LogChatEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
-        send({ type: "meta", sources: publicSources(sources) });
-
-        const text = await generateWithLynn({
-          system: LOG_CHAT_SYSTEM_PROMPT,
-          turns: [...history, { role: "user", content: buildLogChatTurn({ question, context, sources }) }],
-          signal: abort.signal,
-          label: "assistente-log",
-        });
-        send({ type: "delta", text });
-        send({ type: "done", sources: markCitedSources(text, publicSources(sources)) });
-      } catch (error) {
-        if (!abort.signal.aborted) {
-          console.error("[assistente-log] falha ao gerar:", error instanceof Error ? error.message : error);
-          send({ type: "error", message: friendlyAiError(error) });
-        }
+        await runLogChat(input, supabase, abort.signal, send);
       } finally {
         try {
           controller.close();

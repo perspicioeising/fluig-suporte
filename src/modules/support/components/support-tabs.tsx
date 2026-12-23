@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ScanSearch, ScrollText, Settings2, Stethoscope, Trash2 } from "lucide-react";
+import { ScanSearch, ScrollText, Settings2, Stethoscope, Trash2, type LucideIcon } from "lucide-react";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import type { AnalysisResult } from "../stream-reader";
 import { clearAnalysis, loadAnalysis, saveAnalysis, type ConfigAnalyzed, type StoredAnalysis } from "../persistence";
@@ -20,7 +20,11 @@ import { LogSessionProvider, type LogSession } from "./log-session";
 
 import type { AnalysisTab } from "../tabs";
 
-type Tab = AnalysisTab;
+/** Abas da análise mais as extras (ex.: Datasets e Monitoramento no widget do Fluig). */
+type Tab = AnalysisTab | (string & {});
+
+/** Aba extra: montada ao abrir pela primeira vez e mantida (não perde o estado ao alternar). */
+export type ExtraTab = { id: string; label: string; icon: LucideIcon; content: ReactNode };
 
 /** Grava a aba em ?aba= (sem recarregar) para o link abrir no mesmo lugar. */
 function syncTab(t: Tab) {
@@ -38,17 +42,28 @@ export function SupportTabs({
   initialTab = "logs",
   devtools,
   ownerId,
+  extraTabs = [],
+  syncUrl = true,
 }: {
   initialTab?: Tab;
+  /** Aba DevTools (só aparece se informada). */
   devtools?: ReactNode;
   /** Usuário logado: a análise salva só é restaurada para quem a fez. */
   ownerId: string;
+  extraTabs?: ExtraTab[];
+  /** Grava a aba em ?aba= (no widget do Fluig, não: a URL é a do portal). */
+  syncUrl?: boolean;
 }) {
   const [tab, setTabState] = useState<Tab>(initialTab);
-  const setTab = useCallback((t: Tab) => {
-    setTabState(t);
-    syncTab(t);
-  }, []);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([initialTab]));
+  const setTab = useCallback(
+    (t: Tab) => {
+      setTabState(t);
+      setVisited((prev) => (prev.has(t) ? prev : new Set(prev).add(t)));
+      if (syncUrl) syncTab(t as AnalysisTab);
+    },
+    [syncUrl],
+  );
   // Análise salva (IndexedDB), restaurada ao abrir a tela. Zerada ao limpar: senão os filhos, ao
   // remontar, recebiam de novo a análise antiga como inicial.
   const [restored, setRestored] = useState<StoredAnalysis | null>(null);
@@ -178,10 +193,11 @@ export function SupportTabs({
     { id: "logs", label: "Logs (server.log)", icon: ScrollText },
     { id: "config", label: "Configurações", icon: Settings2 },
     { id: "diag", label: "Diagnóstico", icon: Stethoscope },
-    { id: "devtools", label: "DevTools", icon: ScanSearch },
+    ...(devtools ? [{ id: "devtools" as const, label: "DevTools", icon: ScanSearch }] : []),
+    ...extraTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon })),
   ];
-  // As ações do cabeçalho valem para a análise de arquivos; no DevTools não se aplicam.
-  const fileTab = tab !== "devtools";
+  // As ações do cabeçalho valem para a análise de arquivos; no DevTools e nas extras não se aplicam.
+  const fileTab = tab === "logs" || tab === "config" || tab === "diag";
 
   return (
     <div>
@@ -232,6 +248,14 @@ export function SupportTabs({
         </div>
         {/* Só monta ao abrir: não consulta o ambiente enquanto o usuário está nos logs. */}
         {tab === "devtools" && <LogSessionProvider value={logSession}>{devtools}</LogSessionProvider>}
+        {extraTabs.map(
+          (t) =>
+            visited.has(t.id) && (
+              <div key={t.id} hidden={tab !== t.id}>
+                <LogSessionProvider value={logSession}>{t.content}</LogSessionProvider>
+              </div>
+            ),
+        )}
       </div>
 
       {chatOpen && logResult && (

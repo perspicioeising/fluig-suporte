@@ -34,6 +34,10 @@ export function isLogEntry(name: string): boolean {
 
 export type DownloadProgress = { downloaded: number; extracted: number };
 
+/** Como o download funciona (texto da tela do analisador). */
+export const SERVER_LOG_NOTE =
+  "Busca o log completo pelo Controle de log do Fluig. O zip passa pelo Hubble só em trânsito e é descompactado e analisado aqui no navegador.";
+
 /**
  * Baixa o log do servidor do ambiente pelo Hubble e descompacta no navegador enquanto chega
  * (fflate em streaming). Devolve um File pronto para o analisador, que continua rodando só aqui.

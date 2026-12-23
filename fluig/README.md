@@ -35,7 +35,10 @@ Referências oficiais usadas: TDN "Autorização para client de Serviços REST" 
 
 ## Widgets React (mesmas telas do Hubble)
 
-Os widgets separados (`hubble_datasets`; depois logs, monitoramento e assistente) usam **os mesmos componentes React da web**, montados num **Shadow DOM** (o CSS do portal não afeta o Hubble e vice-versa).
+Os widgets React usam **os mesmos componentes da web**, montados num **Shadow DOM** (o CSS do portal não afeta o Hubble e vice-versa):
+
+- **`hubble_app` (Hubble · Análises)**: abas lado a lado com Logs (explorador com busca no arquivo inteiro e nível INFO), Configurações, Diagnóstico (placar e relatório técnico), Datasets e Monitoramento, mais o assistente do log (botão "Perguntar à IA", com busca no arquivo inteiro). O log é lido e analisado só no navegador, em Web Workers servidos pelo próprio widget. "Baixar do servidor" usa o Controle de log do Fluig com a sessão do usuário.
+- **`hubble_datasets` (Hubble · Datasets)**: só a tela Datasets.
 
 ```
 fluig/widgets/<nome>/entry.tsx   tela do Hubble + moldura + checagem de administrador
@@ -45,12 +48,23 @@ scripts/build-fluig-widgets.mjs  empacota, compila o Tailwind e gera um .war por
 ```
 
 - **Dados do Fluig** (datasets, código, histórico, consulta) são lidos **no navegador, com a sessão do usuário logado**. O Hubble não usa credencial guardada para isso.
-- **IA** (explicar dataset) passa pelo `dsHubble` (ação `dataset` → `/api/widget/v1/dataset-explain`). O Hubble oculta segredos do código antes da IA.
+- **IA e base do Hubble** passam pelo `dsHubble`, e o Hubble oculta segredos antes da IA:
+
+  | Ação | Rota do widget | Uso |
+  |---|---|---|
+  | `dataset` | `/api/widget/v1/dataset-explain` | Explicar dataset |
+  | `chat-log` | `/api/widget/v1/support-chat` | Assistente do log (mesmo pedido de `/api/support/chat`) |
+  | `solucoes` | `/api/widget/v1/solutions` | Página oficial de cada problema |
+  | `citacoes` | `/api/widget/v1/log-citations` | Linhas de log citadas na documentação |
+  | `monitoramento-completo` | `/api/widget/v1/monitoring-full` | Painel do Monitoramento (histórico dos últimos 7 dias, até 1.000 coletas) |
+
+  No pacote do widget, o `fetch("/api/support/…")` dos componentes é trocado por `fluig/runtime/hubble-fetch.ts`, que chama o `dsHubble` e devolve a resposta no formato da rota do Hubble. O chat, que no Hubble chega em streaming, vem de uma vez.
+- **Não aparecem no widget:** as avaliações 👍/👎, que dependem do usuário do Hubble, e a troca de ambiente, porque o ambiente é o próprio Fluig.
 - **Só administradores**: o widget confere `WCMAPI.isAdmin()`. A própria API de datasets do Fluig também exige administrador.
 - O pacote React é carregado pela cola SuperWidget (`resources/js/<código>.js`) a partir do contexto do widget, com hash no nome do arquivo. Ele fica fora da lista de recursos do `application.info`, então o FreeMarker não o interpreta.
 - O build troca as server actions pelos adaptadores e **falha** se sobrar alguma (`"use server"`) ou algum import de `next/*` sem substituto.
 
-Instalação: `npm run build:fluig-widgets` gera `fluig/dist/hubble_datasets.war`. Envie pela **Central de Componentes**, atualize o `dsHubble` com a versão deste repositório (ele ganhou a ação `dataset`) e adicione o widget **Hubble · Datasets** a uma página.
+Instalação: `npm run build:fluig-widgets` gera `fluig/dist/hubble_app.war` e `fluig/dist/hubble_datasets.war`. Envie pela **Central de Componentes**, atualize o `dsHubble` com a versão deste repositório (ações novas acima) e adicione o widget a uma página.
 
 ## Observações
 

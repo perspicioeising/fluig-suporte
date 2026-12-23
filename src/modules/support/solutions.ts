@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { KNOWN_ISSUES } from "./known-issues";
 import { SLOW_SOLUTION_ID, type IssueSolution } from "./solutions-types";
@@ -89,8 +90,10 @@ export async function findSolutions(
   issueIds: string[],
   hasSlow: boolean,
   queries: SolutionQuery[] = [],
+  /** Cliente do banco; padrão: o do usuário logado. O widget do Fluig (sem sessão) passa o de serviço. */
+  client?: SupabaseClient,
 ): Promise<IssueSolution[]> {
-  const supabase = await createClient();
+  const supabase = client ?? (await createClient());
 
   const rpc = async (query: string): Promise<SearchRow[]> => {
     // 5 candidatos: o bestMatch filtra páginas-índice e prefere o trecho mais substancial.

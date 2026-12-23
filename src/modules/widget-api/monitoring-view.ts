@@ -63,3 +63,24 @@ export function toWidgetMonitoring(input: {
     trend,
   };
 }
+
+/** Histórico enviado ao widget completo: o dataset do Fluig leva a resposta inteira numa coluna. */
+export const WIDGET_TREND_DAYS = 7;
+export const WIDGET_TREND_MAX_POINTS = 1000;
+
+/**
+ * Corta o histórico para o widget: últimos 7 dias e, se passar de 1.000 coletas, uma a cada N (a
+ * mais recente sempre fica). A coleta "anterior" (comparação dos KPIs) não muda.
+ */
+export function trimTrendForWidget<T extends { available: true; points: TrendPoint[]; previous?: TrendPoint | null } | { available: false; reason: string }>(
+  trend: T,
+  now = Date.now(),
+): T {
+  if (!trend.available) return trend;
+  const recent = trend.points.filter((p) => p.at >= now - WIDGET_TREND_DAYS * DAY_MS);
+  if (recent.length <= WIDGET_TREND_MAX_POINTS) return { ...trend, points: recent };
+  const step = Math.ceil(recent.length / WIDGET_TREND_MAX_POINTS);
+  const last = recent.length - 1;
+  const points = recent.filter((_, i) => (last - i) % step === 0);
+  return { ...trend, points };
+}
