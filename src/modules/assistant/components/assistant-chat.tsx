@@ -76,6 +76,8 @@ export function AssistantChat({
   initialTotal,
   initialLoaded,
   initialInput = "",
+  syncUrl = true,
+  onNavigate,
 }: {
   initialConversationId: string | null;
   initialMessages: ChatMessage[];
@@ -84,6 +86,10 @@ export function AssistantChat({
   initialTotal: number;
   initialLoaded: number;
   initialInput?: string;
+  /** Grava a conversa em ?c= (no widget do Fluig, não: a URL é a do portal). */
+  syncUrl?: boolean;
+  /** Abrir conversa (id) ou começar uma nova (null) sem navegar (widget do Fluig). Sem isso, abre por link. */
+  onNavigate?: (conversationId: string | null) => void;
 }) {
   const [conversations, setConversations] = useState(initialConversations);
   const [input, setInput] = useState(initialInput);
@@ -109,7 +115,7 @@ export function AssistantChat({
       setConversations((prev) => [{ id, title, updated_at: new Date().toISOString() }, ...prev]);
       setTotal((t) => t + 1);
       setLoaded((n) => n + 1);
-      window.history.replaceState(null, "", `/assistente?c=${id}`);
+      if (syncUrl) window.history.replaceState(null, "", `/assistente?c=${id}`);
     },
   });
 
@@ -184,7 +190,8 @@ export function AssistantChat({
   function newConversation() {
     reset();
     setShowList(false);
-    window.history.replaceState(null, "", "/assistente");
+    if (syncUrl) window.history.replaceState(null, "", "/assistente");
+    onNavigate?.(null);
     inputRef.current?.focus();
   }
 
@@ -243,7 +250,13 @@ export function AssistantChat({
                       <Link
                         href={`/assistente?c=${c.id}`}
                         aria-current={active ? "page" : undefined}
-                        onClick={() => setShowList(false)}
+                        onClick={(e) => {
+                          setShowList(false);
+                          if (onNavigate) {
+                            e.preventDefault();
+                            onNavigate(c.id);
+                          }
+                        }}
                         title={c.title ?? undefined}
                         className={cn(
                           "flex items-center gap-2 rounded-lg py-1.5 pr-8 pl-2 text-sm transition-colors hover:bg-surface-2",

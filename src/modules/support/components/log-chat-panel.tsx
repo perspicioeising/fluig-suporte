@@ -117,7 +117,8 @@ export function LogChatPanel({
       hidden={minimized}
       className={cn(
         "flex flex-col border-border bg-surface animate-slide-in-right",
-        "fixed inset-y-0 right-0 z-50 w-full max-w-md border-l shadow-2xl",
+        // --hubble-overlay-top: no widget do Fluig, a altura da barra fixa do portal (o painel abre abaixo dela).
+        "fixed top-[var(--hubble-overlay-top,0px)] bottom-0 right-0 z-50 w-full max-w-md border-l shadow-2xl",
         minimized && "hidden",
       )}
     >

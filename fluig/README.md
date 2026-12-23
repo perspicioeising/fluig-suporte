@@ -37,7 +37,7 @@ Referências oficiais usadas: TDN "Autorização para client de Serviços REST" 
 
 Os widgets React usam **os mesmos componentes da web**, montados num **Shadow DOM** (o CSS do portal não afeta o Hubble e vice-versa):
 
-- **`hubble_app` (Hubble · Análises)**: abas lado a lado com Logs (explorador com busca no arquivo inteiro e nível INFO), Configurações, Diagnóstico (placar e relatório técnico), Datasets e Monitoramento, mais o assistente do log (botão "Perguntar à IA", com busca no arquivo inteiro). O log é lido e analisado só no navegador, em Web Workers servidos pelo próprio widget. "Baixar do servidor" usa o Controle de log do Fluig com a sessão do usuário.
+- **`hubble_app` (Hubble · Análises)**: abas lado a lado com Logs (explorador com busca no arquivo inteiro e nível INFO), Configurações, Diagnóstico (placar e relatório técnico), Datasets, Monitoramento e Assistente IA, mais o assistente do log (botão "Perguntar à IA", com busca no arquivo inteiro). As conversas do Assistente IA ficam neste navegador, por portal e usuário do Fluig, porque no Fluig não existe o usuário do Hubble. Os painéis fixos abrem abaixo da barra do portal (`--hubble-overlay-top`, medida na montagem). O log é lido e analisado só no navegador, em Web Workers servidos pelo próprio widget. "Baixar do servidor" usa o Controle de log do Fluig com a sessão do usuário.
 - **`hubble_datasets` (Hubble · Datasets)**: só a tela Datasets.
 
 ```

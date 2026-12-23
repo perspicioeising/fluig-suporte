@@ -110,7 +110,8 @@ export async function answerAssistant(ctx: WidgetContext, input: z.infer<typeof 
       signal,
       label: "widget-assistente",
     });
-    return widgetJson({ answer: text, sources: toWidgetSources(markCitedSources(text, publicSources(sources))) });
+    // Fontes completas (tipo e trecho, como na tela do Hubble); o painel antigo lê só título e URL.
+    return widgetJson({ answer: text, sources: markCitedSources(text, publicSources(sources)) });
   } catch (error) {
     return widgetJson({ error: friendlyAiError(error) }, 502);
   }

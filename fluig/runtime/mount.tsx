@@ -29,7 +29,30 @@ export function mountInShadow(host: HTMLElement, node: ReactNode): Root {
   app.className = "hubble-root @container/main bg-background text-foreground antialiased";
   app.setAttribute("data-theme", "light");
   shadow.appendChild(app);
+  // Painéis fixos do Hubble (ex.: assistente do log) abrem abaixo da barra fixa do portal: o widget
+  // está dentro do conteúdo da página e não fica por cima dela.
+  const applyTop = () => app.style.setProperty("--hubble-overlay-top", `${portalTopBarHeight(host)}px`);
+  applyTop();
+  window.addEventListener("resize", applyTop);
   const root = createRoot(app);
   root.render(node);
   return root;
+}
+
+/** Altura das barras fixas no topo da página (cabeçalho do Fluig), medida nos pontos do alto da tela. */
+export function portalTopBarHeight(host: HTMLElement): number {
+  let bottom = 0;
+  const xs = [window.innerWidth / 2, window.innerWidth - 40, 40];
+  for (const x of xs) {
+    for (let el = document.elementFromPoint(x, 2); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el === host || el.contains(host)) break;
+      const pos = getComputedStyle(el).position;
+      if (pos === "fixed" || pos === "sticky") {
+        const r = el.getBoundingClientRect();
+        if (r.top <= 1 && r.height < window.innerHeight / 2) bottom = Math.max(bottom, Math.ceil(r.bottom));
+        break;
+      }
+    }
+  }
+  return bottom;
 }

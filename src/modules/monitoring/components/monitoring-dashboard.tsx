@@ -46,10 +46,13 @@ export function MonitoringDashboard({
   environments,
   initialEnvId,
   initialTab,
+  urlSync = true,
 }: {
   environments: Environment[];
   initialEnvId: string;
   initialTab: MonitoringTab;
+  /** Grava a aba em ?aba= (no widget do Fluig, não: a URL é a do portal). */
+  urlSync?: boolean;
 }) {
   // O ambiente vem do seletor do cabeçalho; trocar remonta este painel (key na página).
   const envId = initialEnvId;
@@ -157,7 +160,7 @@ export function MonitoringDashboard({
             value={tab}
             onChange={(next) => {
               setTab(next);
-              syncUrl(envId, next);
+              if (urlSync) syncUrl(envId, next);
             }}
           />
 

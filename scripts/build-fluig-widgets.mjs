@@ -111,6 +111,7 @@ const SWAP = new Map(
     ["src/modules/inspector/actions", "fluig/adapters/inspector-actions.ts"],
     ["src/modules/inspector/dataset-scan-actions", "fluig/adapters/dataset-scan-actions.ts"],
     ["src/modules/monitoring/actions", "fluig/adapters/monitoring-actions.ts"],
+    ["src/modules/assistant/actions", "fluig/adapters/assistant-actions.ts"],
     ["src/modules/support/server-log-client", "fluig/adapters/server-log-client.ts"],
     ["src/modules/environments/components/environment-context", "fluig/adapters/environment-context.tsx"],
     ["src/modules/feedback/components/feedback-buttons", "fluig/adapters/feedback-buttons.tsx"],

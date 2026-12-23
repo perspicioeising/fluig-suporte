@@ -6,24 +6,28 @@
  *  - Monitoramento: o painel do Hubble, com a coleta feita pelo Hubble (somente leitura).
  * Só administradores. Empacotado por scripts/build-fluig-widgets.mjs.
  */
-import { Activity, Database } from "lucide-react";
+import { Activity, Database, Sparkles } from "lucide-react";
 import { DatasetsView } from "@/modules/inspector/components/datasets-view";
 import { MonitoringDashboard } from "@/modules/monitoring/components/monitoring-dashboard";
 import { SupportTabs } from "@/modules/support/components/support-tabs";
 import { WIDGET_ENVIRONMENT_ID } from "../../adapters/environment-context";
+import { setAssistantOwner } from "../../runtime/assistant-store";
 import { currentUserCode, isFluigAdmin } from "../../runtime/fluig";
+import { AssistantTab } from "./assistant-tab";
 import { mountInShadow } from "../../runtime/mount";
 import { AdminOnly, WidgetFrame } from "../../runtime/frame";
 
 export function mount(host: HTMLElement) {
   const admin = isFluigAdmin();
   const here = location.host;
+  const owner = `fluig:${here}:${currentUserCode()}`;
+  setAssistantOwner(owner);
   return mountInShadow(
     host,
-    <WidgetFrame title="Análises" subtitle="Logs, configurações, diagnóstico, datasets e monitoramento deste Fluig">
+    <WidgetFrame title="Análises" subtitle="Logs, configurações, diagnóstico, datasets, monitoramento e assistente deste Fluig">
       {admin ? (
         <SupportTabs
-          ownerId={`fluig:${here}:${currentUserCode()}`}
+          ownerId={owner}
           syncUrl={false}
           extraTabs={[
             { id: "datasets", label: "Datasets", icon: Database, content: <DatasetsView environmentId={WIDGET_ENVIRONMENT_ID} /> },
@@ -36,9 +40,11 @@ export function mount(host: HTMLElement) {
                   environments={[{ id: WIDGET_ENVIRONMENT_ID, name: here }]}
                   initialEnvId={WIDGET_ENVIRONMENT_ID}
                   initialTab="geral"
+                  urlSync={false}
                 />
               ),
             },
+            { id: "assistente", label: "Assistente IA", icon: Sparkles, content: <AssistantTab /> },
           ]}
         />
       ) : (
