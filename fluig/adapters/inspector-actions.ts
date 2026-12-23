@@ -13,12 +13,16 @@ export type { DatasetInfo };
 
 export type DatasetOutcome = { ok: true; result: DatasetResult; durationMs: number; path: string } | Failure;
 
+/**
+ * Mesma validação da consulta do Hubble, sem o ambiente: no widget o ambiente é o próprio Fluig (a
+ * tela passa um identificador fixo, que não é UUID).
+ */
+const WidgetDatasetQuerySchema = DatasetQuerySchema.omit({ environmentId: true });
+
 export async function runDataset(input: unknown): Promise<DatasetOutcome> {
-  const parsed = DatasetQuerySchema.safeParse(input);
+  const parsed = WidgetDatasetQuerySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Consulta inválida." };
-  const { environmentId: _env, ...query } = parsed.data;
-  void _env;
-  const path = datasetSearchPath(query);
+  const path = datasetSearchPath(parsed.data);
   const t0 = Date.now();
   const res = await fluigGet([path]);
   if ("error" in res) return { ok: false, error: res.error };
