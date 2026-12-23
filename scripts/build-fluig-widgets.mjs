@@ -43,6 +43,14 @@ const WIDGETS = [
     // A análise do log roda em Web Workers (mesma origem do portal: o worker vai no .war).
     worker: true,
   },
+  {
+    name: "monitor",
+    code: "hubble_monitor",
+    object: "HubbleMonitor",
+    title: "Hubble · Monitoramento",
+    description: "Painel do Monitoramento do Hubble (saúde, recursos, banco, licenças, artefatos e linha do tempo). Só administradores veem.",
+    edit: "Hubble · Monitoramento: o painel do Monitoramento do Hubble. Usuários que não são administradores não veem o widget. Usa o serviço hubble e o dataset dsHubble.",
+  },
 ];
 
 // ---------- CSS ----------
