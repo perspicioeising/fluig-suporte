@@ -24,11 +24,19 @@ export function mountInShadow(host: HTMLElement, node: ReactNode): Root {
   const style = document.createElement("style");
   style.textContent = HUBBLE_CSS;
   shadow.appendChild(style);
-  // Raiz com o mesmo papel do <main> do Hubble: container queries (@container/main) e tema claro.
+  // Raiz com o mesmo papel do <main> do Hubble: container queries (@container/main) e o tema.
   const app = document.createElement("div");
   app.className = "hubble-root @container/main bg-background text-foreground antialiased";
-  app.setAttribute("data-theme", "light");
   shadow.appendChild(app);
+  // Tema do Hubble acompanhando o do portal: o Fluig marca o modo escuro com <html class="theme-dark">
+  // e o botão "Habilitar modo escuro" troca a classe sem recarregar (o observador acompanha).
+  const applyTheme = () => {
+    const dark = document.documentElement.classList.contains("theme-dark");
+    app.setAttribute("data-theme", dark ? "dark" : "light");
+    app.style.colorScheme = dark ? "dark" : "light";
+  };
+  applyTheme();
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   // Painéis fixos do Hubble (ex.: assistente do log) abrem abaixo da barra fixa do portal: o widget
   // está dentro do conteúdo da página e não fica por cima dela.
   const applyTop = () => app.style.setProperty("--hubble-overlay-top", `${portalTopBarHeight(host)}px`);
