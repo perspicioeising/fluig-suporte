@@ -14,6 +14,7 @@
     "avaliar": "node --use-system-ca --env-file=.env --import tsx scripts/eval/avaliar-casos.ts",
     "casos": "node --use-system-ca --env-file=.env --import tsx scripts/cases/index.ts",
     "build:fluig-widget": "node scripts/build-fluig-widget.mjs",
+    "build:fluig-widgets": "node scripts/build-fluig-widgets.mjs",
     "build:log-worker": "node scripts/build-log-worker.mjs"
   },
   "dependencies": {

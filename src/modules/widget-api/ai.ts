@@ -9,6 +9,7 @@ import { retrieveSources, type RetrievedSource } from "@/modules/assistant/retri
 import type { Source } from "@/modules/assistant/types";
 import { redactSecrets } from "@/modules/diagnostics/redact";
 import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, normalizeHistory } from "@/modules/support/chat/prompt";
+import { explainDatasetCode } from "@/modules/inspector/dataset-explain-server";
 import { widgetJson, type WidgetContext } from "./auth";
 
 /**
@@ -29,6 +30,15 @@ export const WidgetLogChatSchema = z.object({
   message: z.string().trim().min(2).max(2000),
   history: History,
   context: z.string().min(1).max(32_000),
+});
+
+/** Explicação de dataset: o widget lê o código no Fluig (sessão do administrador) e envia. */
+export const WidgetDatasetSchema = z.object({
+  datasetId: z.string().trim().min(1).max(200).regex(/^[\w.$-]+$/),
+  description: z.string().max(500).nullable().catch(null),
+  code: z.string().min(1).max(150_000),
+  offline: z.boolean().catch(false),
+  mobileCache: z.boolean().catch(false),
 });
 
 export type WidgetSource = { index: number; title: string; url: string; cited: boolean };
@@ -57,6 +67,23 @@ function alternate(turns: { role: "user" | "assistant"; content: string }[]) {
   }
   while (out.length > 0 && out[0].role !== "user") out.shift();
   return out;
+}
+
+/** Raio-X de datasets no widget: a mesma explicação da tela do Hubble (código sem segredos + artigos oficiais). */
+export async function answerDatasetExplain(ctx: WidgetContext, input: z.infer<typeof WidgetDatasetSchema>): Promise<Response> {
+  const blocked = await guard(ctx);
+  if (blocked) return blocked;
+  const res = await explainDatasetCode(createAdminClient(), {
+    datasetId: input.datasetId,
+    description: input.description,
+    impl: input.code,
+    offline: input.offline,
+    mobileCache: input.mobileCache,
+    label: "widget-raio-x",
+  });
+  if (!res.ok) return widgetJson({ error: res.error }, 502);
+  // Fontes completas (o componente do Hubble usa os mesmos campos da tela web).
+  return widgetJson({ text: res.text, sources: res.sources });
 }
 
 export async function answerAssistant(ctx: WidgetContext, input: z.infer<typeof WidgetAssistantSchema>, signal: AbortSignal): Promise<Response> {

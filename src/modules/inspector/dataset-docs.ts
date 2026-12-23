@@ -45,6 +45,34 @@ export const DATASET_REFS: Record<DatasetRefKey, string> = {
   rhino: "https://tdn.totvs.com/pages/viewpage.action?pageId=757236193",
 };
 
+/**
+ * Título de cada artigo, como está na base (para mostrar sem consultar o banco, ex.: no widget do
+ * Fluig). No Hubble web o título vem do banco e este é só o reserva.
+ */
+export const DATASET_REF_TITLES: Record<DatasetRefKey, string> = {
+  desenvolvimento: "Desenvolvimento de Datasets",
+  avancado: "Construção do Dataset Avançado",
+  scaffolding: "Fluig Agent Skills › fluig-scaffolding-dataset › Scaffolding de Dataset (customizado, server-side)",
+  convencoes: "Fluig Agent Skills › Convenções de Código Fluig",
+  arquitetura: "Fluig Agent Skills › Arquitetura dos Artefatos de Customização Fluig",
+  banco: "Datasets acessando banco de dados externo",
+  "banco-conexao": "Fluig - Plataforma - DES - Conexão com outro banco de dados para criação de datasets",
+  "sql-injection": 'Fluig - Plataforma - DES - Erro "Possible SQL Injection" ao consultar dataset customizado',
+  api: "Fluig - Plataforma - DES - Realizar uma chamada de API em um dataset customizado",
+  sincronizacao: "Sincronização de datasets",
+  offline: "Fluig - Plataforma - DES - Habilitar dataset offline no mobile",
+  lentidao: "Fluig - Plataforma- DES - Como avaliar lentidão em Datasets avançados",
+  constraints: "Fluig - Plataforma - DES - Como gerenciar datasets no TOTVS Fluig utilizando constraints dinâmicas",
+  rhino: "Características da programação no Rhino",
+};
+
+/** Todos os artigos com título e URL (sem consultar o banco). */
+export function staticRefs(): Record<DatasetRefKey, ResolvedRef> {
+  return Object.fromEntries(
+    (Object.keys(DATASET_REFS) as DatasetRefKey[]).map((key) => [key, { key, title: DATASET_REF_TITLES[key], url: DATASET_REFS[key] }]),
+  ) as Record<DatasetRefKey, ResolvedRef>;
+}
+
 /** Artigos de cada alerta do Raio-X (o primeiro é o principal). */
 export const ALERT_REFS: Record<string, DatasetRefKey[]> = {
   credencial: ["api", "convencoes"],

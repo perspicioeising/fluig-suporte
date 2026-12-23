@@ -3,7 +3,7 @@
 // "Authorization:Bearer <token>") e nunca chega ao navegador. Motor Rhino: sintaxe ES5.
 //
 // Constraints de entrada:
-//   acao    = monitoramento | assistente | log
+//   acao    = monitoramento | assistente | log | dataset
 //   payload = JSON (texto) com a pergunta, o histórico e, no "log", o contexto da análise
 // Saída: coluna RESULT (JSON devolvido pelo Hubble) ou ERROR.
 //
@@ -15,7 +15,8 @@ var SERVICO = "hubble";
 var ROTAS = {
   monitoramento: { endpoint: "/api/widget/v1/monitoring", method: "get" },
   assistente: { endpoint: "/api/widget/v1/assistant", method: "post" },
-  log: { endpoint: "/api/widget/v1/log-chat", method: "post" }
+  log: { endpoint: "/api/widget/v1/log-chat", method: "post" },
+  dataset: { endpoint: "/api/widget/v1/dataset-explain", method: "post" }
 };
 
 function createDataset(fields, constraints, sortFields) {
@@ -23,7 +24,7 @@ function createDataset(fields, constraints, sortFields) {
   try {
     var acao = obterParametro(constraints, "acao");
     var rota = ROTAS[acao];
-    if (!rota) throw "Ação inválida: use monitoramento, assistente ou log.";
+    if (!rota) throw "Ação inválida: use monitoramento, assistente, log ou dataset.";
     if (!usuarioPermitido()) throw "Seu usuário não tem permissão para usar o Hubble.";
 
     var data = {

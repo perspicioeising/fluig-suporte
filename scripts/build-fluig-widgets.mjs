@@ -1,0 +1,225 @@
+/**
+ * Gera os widgets React do Hubble para o Fluig (um .war por widget em fluig/dist):
+ *  - empacota fluig/widgets/<nome>/entry.tsx com os mesmos componentes da web; as server actions do
+ *    Hubble são trocadas pelos adaptadores de fluig/adapters (mesmos nomes e contratos), next/link
+ *    por um link comum e server-only por um módulo vazio;
+ *  - compila o Tailwind do Hubble (src/app/globals.css) para dentro do Shadow DOM do widget:
+ *    rem vira px (o Bootstrap do Fluig muda o font-size do <html>), :root vira :host e as regras
+ *    @property vão à parte (só valem no documento);
+ *  - gera application.info, view.ftl, edit.ftl, traduções, a cola SuperWidget e o WEB-INF.
+ * O pacote React é carregado pela cola com <script> do contexto do widget, fora da lista de recursos
+ * do application.info, então o FreeMarker do Fluig não o interpreta. A cola (ES5) é conferida.
+ * Uso: npm run build:fluig-widgets
+ */
+import { build } from "esbuild";
+import { zipSync, strToU8 } from "fflate";
+import { compile, optimize } from "@tailwindcss/node";
+import { Scanner } from "@tailwindcss/oxide";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const ROOT = process.cwd();
+const DIST = join(ROOT, "fluig/dist");
+const HUBBLE_URL = (process.env.HUBBLE_URL ?? "https://fluig-suporte.vercel.app").replace(/\/$/, "");
+
+const WIDGETS = [
+  {
+    name: "datasets",
+    code: "hubble_datasets",
+    object: "HubbleDatasets",
+    title: "Hubble · Datasets",
+    description: "Inventário, Raio-X (alertas e documentação oficial), código, histórico, explicação com IA e consulta dos datasets. Só administradores.",
+    edit: "Hubble · Datasets: inventário, Raio-X e consulta dos datasets. Só administradores; a explicação com IA usa o serviço hubble e o dataset dsHubble.",
+  },
+];
+
+// ---------- CSS ----------
+
+async function buildCss() {
+  const base = join(ROOT, "src/app");
+  const input = readFileSync(join(base, "globals.css"), "utf8").replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
+  const compiler = await compile(input, { base, onDependency: () => {} });
+  const scanner = new Scanner({
+    sources: [
+      { base: join(ROOT, "src"), pattern: "**/*.{ts,tsx}", negated: false },
+      { base: join(ROOT, "fluig/runtime"), pattern: "**/*.{ts,tsx}", negated: false },
+      { base: join(ROOT, "fluig/widgets"), pattern: "**/*.{ts,tsx}", negated: false },
+    ],
+  });
+  let css = optimize(compiler.build(scanner.scan()), { minify: true }).code;
+
+  const properties = [];
+  css = css.replace(/@property\s+[^{]+\{[^}]*\}/g, (rule) => {
+    properties.push(rule);
+    return "";
+  });
+  css = css
+    .replace(/(-?\d*\.?\d+)rem\b/g, (_, n) => `${+(Number(n) * 16).toFixed(3)}px`)
+    .replace(/:root\[data-theme=(["']?)light\1\]/g, '[data-theme="light"]')
+    .replace(/:root/g, ":host");
+  // O <body> do Hubble dá fundo, cor e fonte; no widget, a raiz montada no Shadow DOM.
+  css += ".hubble-root{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;text-align:left}";
+  return { css, properties: properties.join("") };
+}
+
+// ---------- JS ----------
+
+const INSPECTOR = join(ROOT, "src/modules/inspector");
+const SWAP = new Map([
+  [join(INSPECTOR, "actions"), join(ROOT, "fluig/adapters/inspector-actions.ts")],
+  [join(INSPECTOR, "dataset-scan-actions"), join(ROOT, "fluig/adapters/dataset-scan-actions.ts")],
+]);
+
+const fluigPlugin = {
+  name: "hubble-fluig",
+  setup(b) {
+    b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+    b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "", loader: "js" }));
+    b.onResolve({ filter: /^next\/link$/ }, () => ({ path: join(ROOT, "fluig/runtime/link.tsx") }));
+    b.onResolve({ filter: /^next\// }, (a) => ({ errors: [{ text: `${a.path} não existe no widget (importado por ${a.importer}). Crie um adaptador.` }] }));
+    b.onResolve({ filter: /(^|\/)(actions|dataset-scan-actions)$/ }, (a) => {
+      const abs = a.path.startsWith("@/") ? join(ROOT, "src", a.path.slice(2)) : resolve(dirname(a.importer), a.path);
+      const to = SWAP.get(abs);
+      return to ? { path: to } : undefined;
+    });
+    // Nenhuma server action pode sobrar no pacote: ela tentaria chamar o servidor do Next.
+    b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
+      const text = readFileSync(a.path, "utf8");
+      if (/^\s*["']use server["']/.test(text)) return { errors: [{ text: `server action no pacote do widget: ${a.path}. Crie um adaptador em fluig/adapters.` }] };
+      return undefined;
+    });
+  },
+};
+
+async function buildApp(widget, css) {
+  const result = await build({
+    entryPoints: [join(ROOT, `fluig/widgets/${widget.name}/entry.tsx`)],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "__hubbleWidget",
+    platform: "browser",
+    target: ["es2020"],
+    jsx: "automatic",
+    minify: true,
+    legalComments: "none",
+    tsconfig: join(ROOT, "tsconfig.json"),
+    plugins: [fluigPlugin],
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      HUBBLE_URL: JSON.stringify(HUBBLE_URL),
+      HUBBLE_CSS: JSON.stringify(css.css),
+      HUBBLE_CSS_PROPERTIES: JSON.stringify(css.properties),
+    },
+    // Restos de process.env em dependências (ex.: checagens de ambiente).
+    banner: { js: `/* Hubble: widget ${widget.code} (gerado por scripts/build-fluig-widgets.mjs; não editar). */var process={env:{NODE_ENV:"production"}};` },
+    footer: { js: `(window.HubbleWidgets=window.HubbleWidgets||{})[${JSON.stringify(widget.name)}]=__hubbleWidget;` },
+  });
+  return result.outputFiles[0].text;
+}
+
+// ---------- descritores do Fluig ----------
+
+const FREEMARKER = ["${", "[=", "[#", "[@", "<#", "<@", "#{"];
+
+function glue(widget, appFile) {
+  // ES5 puro: vai na lista de recursos do application.info (passa pelo FreeMarker).
+  const js = `/* Hubble: cola SuperWidget do ${widget.code} (gerado; não editar). */
+var ${widget.object} = SuperWidget.extend({
+  init: function () {
+    var host = this.DOM && this.DOM[0];
+    if (!host) return;
+    var mount = function () {
+      try {
+        window.HubbleWidgets[${JSON.stringify(widget.name)}].mount(host);
+      } catch (err) {
+        host.textContent = "N\\u00e3o foi poss\\u00edvel abrir o Hubble: " + err;
+      }
+    };
+    if (window.HubbleWidgets && window.HubbleWidgets[${JSON.stringify(widget.name)}]) return mount();
+    var base = typeof WCMAPI !== "undefined" && WCMAPI.getServerURL ? WCMAPI.getServerURL() : "";
+    var tag = document.createElement("script");
+    tag.src = base + "/${widget.code}/resources/js/${appFile}";
+    tag.async = true;
+    tag.onload = mount;
+    tag.onerror = function () { host.textContent = "N\\u00e3o foi poss\\u00edvel carregar o Hubble (${appFile})."; };
+    document.head.appendChild(tag);
+  }
+});
+`;
+  const risky = FREEMARKER.filter((s) => js.includes(s));
+  if (risky.length) throw new Error(`cola do ${widget.code} contém ${risky.join(" ")}`);
+  return js;
+}
+
+const ascii = (s) => s.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+function descriptors(widget, glueFile) {
+  const info = `application.type=widget
+application.code=${widget.code}
+application.title=${ascii(widget.title)}
+application.description=${ascii(widget.description)}
+application.category=APPLICATION
+application.renderer=freemarker
+application.mobileapp=false
+application.uiwidget=true
+application.fluig.version=1.8.2
+simple.deploy=true
+view.file=view.ftl
+edit.file=edit.ftl
+application.resource.js.1=/resources/js/${glueFile}
+locale.file.base.name=${widget.code}
+developer.code=hubble
+developer.name=Hubble
+developer.url=${HUBBLE_URL}
+`;
+  const div = (inner) =>
+    `<div id="${widget.object}_\${instanceId}" class="super-widget wcm-widget-class fluig-style-guide" data-params="${widget.object}.instance()">${inner}</div>\n`;
+  const props = `hubble.edit.info=${ascii(widget.edit)}\n`;
+  return {
+    [`WEB-INF/classes/application.info`]: info,
+    [`WEB-INF/classes/view.ftl`]: `<script src="/webdesk/vcXMLRPC.js" type="text/javascript"></script>\n${div("")}`,
+    [`WEB-INF/classes/edit.ftl`]: div(`<p class="text-muted">\${i18n.getTranslation('hubble.edit.info')}</p>`),
+    [`WEB-INF/classes/${widget.code}.properties`]: props,
+    [`WEB-INF/classes/${widget.code}_pt_BR.properties`]: props,
+    [`WEB-INF/classes/${widget.code}_en_US.properties`]: props,
+    [`WEB-INF/classes/${widget.code}_es.properties`]: props,
+    [`WEB-INF/jboss-web.xml`]: `<?xml version="1.0" encoding="UTF-8"?>
+<jboss-web>
+    <context-root>/${widget.code}</context-root>
+    <disable-cross-context>false</disable-cross-context>
+</jboss-web>
+`,
+    [`WEB-INF/web.xml`]: `<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://java.sun.com/xml/ns/javaee"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-app_3_0.xsd"
+     version="3.0">
+</web-app>
+`,
+  };
+}
+
+// ---------- principal ----------
+
+const only = process.argv.slice(2);
+const css = await buildCss();
+mkdirSync(DIST, { recursive: true });
+
+for (const widget of WIDGETS.filter((w) => only.length === 0 || only.includes(w.name))) {
+  const app = await buildApp(widget, css);
+  // Nome com hash: a cada versão o navegador busca o pacote novo (sem cache antigo).
+  const hash = createHash("sha256").update(app).digest("hex").slice(0, 10);
+  const appFile = `${widget.code}_app.${hash}.js`;
+  const glueFile = `${widget.code}.js`;
+  const files = { ...descriptors(widget, glueFile), [`resources/js/${glueFile}`]: glue(widget, appFile), [`resources/js/${appFile}`]: app };
+  const zip = zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 9 });
+  writeFileSync(join(DIST, `${widget.code}.war`), zip);
+  // Cópia do pacote para prévias locais (fora do .war).
+  writeFileSync(join(DIST, `${widget.code}_app.js`), app);
+  console.log(`ok: fluig/dist/${widget.code}.war (pacote ${(app.length / 1024).toFixed(0)} KB, CSS ${(css.css.length / 1024).toFixed(0)} KB, war ${(zip.length / 1024).toFixed(0)} KB)`);
+}
+if (!existsSync(join(DIST, "dsHubble.js")) || readFileSync(join(DIST, "dsHubble.js"), "utf8") !== readFileSync(join(ROOT, "fluig/datasets/dsHubble.js"), "utf8")) {
+  writeFileSync(join(DIST, "dsHubble.js"), readFileSync(join(ROOT, "fluig/datasets/dsHubble.js")));
+}

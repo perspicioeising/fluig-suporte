@@ -6,6 +6,7 @@ import { audit } from "@/lib/security/audit";
 import { prepareInspector as prepare } from "./context";
 import { buildRequestReport, fluigErrorMessage, type RequestReport } from "./request";
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "./dataset";
+import { fetchDatasetFields, fetchDatasetList, type DatasetInfo, type FluigGet } from "./dataset-fetch";
 
 type Failure = { ok: false; error: string };
 
@@ -71,7 +72,15 @@ export async function runDataset(input: unknown): Promise<DatasetOutcome> {
   return { ok: true, result, durationMs: r.durationMs, path };
 }
 
-export type DatasetInfo = { id: string; description: string | null; type: string | null; active: boolean };
+export type { DatasetInfo };
+
+/** GETs com a sessão do portal no servidor (mesmo contrato do fetch do widget no Fluig). */
+const portalGet =
+  (ctx: Extract<Awaited<ReturnType<typeof prepare>>, { ok: true }>): FluigGet =>
+  async (paths) => {
+    const res = await portalGetMany(ctx.env, ctx.credentials, paths);
+    return res.ok ? res.results.map((r) => ({ status: r.status, json: r.json })) : { error: res.error };
+  };
 
 /**
  * Todos os datasets do ambiente (só metadados, sem o código): customizados, de formulário e padrão
@@ -80,21 +89,7 @@ export type DatasetInfo = { id: string; description: string | null; type: string
 export async function listDatasets(environmentId: string): Promise<{ ok: true; items: DatasetInfo[] } | Failure> {
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
-  const res = await portalGetMany(ctx.env, ctx.credentials, ["/dataset/api/v2/datasets?pageSize=1000"]);
-  if (!res.ok) return { ok: false, error: res.error };
-  const [r] = res.results;
-  if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
-  const raw = Array.isArray((r.json as { items?: unknown[] })?.items) ? ((r.json as { items: unknown[] }).items as Record<string, unknown>[]) : [];
-  const items = raw
-    .map((d) => ({
-      id: String(d.datasetId ?? ""),
-      description: typeof d.datasetDescription === "string" && d.datasetDescription.trim() ? d.datasetDescription.trim() : null,
-      type: typeof d.type === "string" ? d.type : null,
-      active: d.active !== false,
-    }))
-    .filter((d) => d.id)
-    .sort((a, b) => a.id.localeCompare(b.id));
-  return { ok: true, items };
+  return fetchDatasetList(portalGet(ctx));
 }
 
 /** Campos do dataset (estrutura), para sugerir campos e filtros. */
@@ -103,12 +98,5 @@ export async function datasetFields(environmentId: string, datasetId: string): P
   if (!id.success) return { ok: false, error: "Dataset inválido." };
   const ctx = await prepare(environmentId);
   if (!ctx.ok) return ctx;
-  const res = await portalGetMany(ctx.env, ctx.credentials, [`/api/public/ecm/dataset/datasetStructure/${encodeURIComponent(id.data)}`]);
-  if (!res.ok) return { ok: false, error: res.error };
-  const [r] = res.results;
-  if (r.status !== 200) return { ok: false, error: fluigErrorMessage(r.json, r.status) };
-  const fields = ((r.json as { content?: { fields?: { fieldName?: string; dataType?: string }[] } })?.content?.fields ?? [])
-    .map((f) => ({ name: String(f.fieldName ?? ""), type: f.dataType ?? null }))
-    .filter((f) => f.name && f.name !== "ID");
-  return { ok: true, fields };
+  return fetchDatasetFields(portalGet(ctx), id.data);
 }
