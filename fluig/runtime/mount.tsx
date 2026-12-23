@@ -27,6 +27,8 @@ export function mountInShadow(host: HTMLElement, node: ReactNode): Root {
   // Raiz com o mesmo papel do <main> do Hubble: container queries (@container/main) e o tema.
   const app = document.createElement("div");
   app.className = "hubble-root @container/main bg-background text-foreground antialiased";
+  // No escuro, o widget usa os cinzas do portal (regra no CSS gerado por build-fluig-widgets.mjs).
+  app.setAttribute("data-portal", "fluig");
   shadow.appendChild(app);
   // Tema do Hubble acompanhando o do portal: o Fluig marca o modo escuro com <html class="theme-dark">
   // e o botão "Habilitar modo escuro" troca a classe sem recarregar (o observador acompanha).

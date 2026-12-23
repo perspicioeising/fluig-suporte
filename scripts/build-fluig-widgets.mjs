@@ -100,6 +100,19 @@ async function buildCss() {
     .replace(/:root/g, ":host");
   // O <body> do Hubble dá fundo, cor e fonte; no widget, a raiz montada no Shadow DOM.
   css += ".hubble-root{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;text-align:left}";
+  // Fluig no modo escuro: fundos, cartões, bordas e textos com os cinzas do Style Guide do portal
+  // (variáveis --fs-color-*, herdadas da página pelo Shadow DOM) e os botões principais no roxo do
+  // portal. Destaques, gravidades e gráficos continuam os do Hubble. Valores de reserva: os do 2.0.
+  css +=
+    ".hubble-root[data-theme=dark][data-portal=fluig]{" +
+    "--background:transparent;" +
+    "--surface:var(--fs-color-neutral-light-10,#2b2b2b);" +
+    "--surface-2:var(--fs-color-neutral-light-20,#3b3b3b);" +
+    "--border:var(--fs-color-neutral-light-20,#3b3b3b);" +
+    "--foreground:var(--fs-color-neutral-dark-90,#eeeeee);" +
+    "--muted:var(--fs-color-neutral-dark-70,#c1c1c1);" +
+    "--primary:var(--fs-color-brand-01-dark,#9a4fc9);" +
+    "--primary-foreground:#ffffff}";
   return { css, properties: properties.join("") };
 }
 
