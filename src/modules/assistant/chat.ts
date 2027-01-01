@@ -6,6 +6,7 @@ import { markCitedSources } from "./citations";
 import { NO_SOURCES_MESSAGE, SYSTEM_PROMPT, buildUserTurn } from "./prompt";
 import { retrieveSources, type RetrievedSource } from "./retrieve";
 import { withTicketLinks } from "@/modules/cases/case-links-server";
+import { redactSecrets } from "@/modules/diagnostics/redact";
 import type { ChatRequest, Source, StreamEvent } from "./types";
 import { recordGap } from "@/modules/feedback/auto";
 import { looksLikeGap } from "@/modules/feedback/gaps";
@@ -36,6 +37,9 @@ function normalizeTurns(turns: Turn[]): Turn[] {
 }
 
 export async function handleChat(input: ChatRequest, requestSignal: AbortSignal): Promise<Response> {
+  // Segredos ocultados ANTES de qualquer uso do texto (gravar, buscar, IA, título da conversa), como no
+  // Diagnóstico e no chat do log: senha, token, Authorization, cookie e JWT colados com um trecho de log.
+  const message = redactSecrets(input.message).text;
   const workspace = await getActiveWorkspace();
   if (!workspace) return json({ error: "Sessão expirada. Entre novamente." }, 401);
   if (!(WRITE_ROLES as readonly string[]).includes(workspace.role)) {
@@ -76,14 +80,15 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT);
-    history = ((previous ?? []) as Turn[]).reverse();
+    // Perguntas gravadas antes da proteção também passam por ela antes de ir à IA.
+    history = ((previous ?? []) as Turn[]).reverse().map((t) => ({ ...t, content: redactSecrets(t.content).text }));
   } else {
     const { data: created, error } = await supabase
       .from("ai_conversations")
       .insert({
         workspace_id: workspace.workspaceId,
         user_id: workspace.userId,
-        title: input.message.replace(/\s+/g, " ").slice(0, 80),
+        title: message.replace(/\s+/g, " ").slice(0, 80),
       })
       .select("id")
       .single();
@@ -95,7 +100,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
     workspace_id: workspace.workspaceId,
     conversation_id: conversationId,
     role: "user",
-    content: input.message,
+    content: message,
   });
   if (userMessageError) return json({ error: "Não foi possível registrar a pergunta." }, 500);
 
@@ -104,7 +109,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
   let sources: RetrievedSource[];
   try {
     // Casos resolvidos: link do ticket só para quem a RLS libera (sessão do usuário).
-    sources = await withTicketLinks(supabase, await retrieveSources(supabase, input.message, lastUserQuestion));
+    sources = await withTicketLinks(supabase, await retrieveSources(supabase, message, lastUserQuestion));
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Falha na busca." }, 500);
   }
@@ -135,7 +140,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
           workspaceId: workspace.workspaceId,
           surface: "assistente",
           messageKey: messageId,
-          question: input.message,
+          question: message,
           answer: text,
           sources: finalSources.map((x) => ({ title: x.title ?? "", url: x.url ?? "" })),
         });
@@ -174,7 +179,7 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
 
         const turns = normalizeTurns([
           ...history,
-          { role: "user", content: buildUserTurn(input.message, sources) },
+          { role: "user", content: buildUserTurn(message, sources) },
         ]);
 
         // O LYNN responde de uma vez (a API REST não tem streaming): a resposta vai num bloco só.

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowUp, BookOpen, Check, CheckCircle2, Code2, Copy, KeyRound, ListTree, MessageSquarePlus, PanelLeft, Search, Sparkles, Square, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, FileSearch, Check, CheckCircle2, Code2, Copy, KeyRound, ListTree, MessageSquarePlus, PanelLeft, Search, Sparkles, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteConversation, loadConversations } from "../actions";
 import { groupConversations, textForCopy } from "../copy-text";
@@ -11,6 +11,7 @@ import { useChatStream } from "../use-chat";
 import type { ChatMessage, ConversationSummary } from "../types";
 import { Markdown } from "./markdown";
 import { SourcesList } from "./sources-list";
+import { looksLikeLargeLog } from "../log-paste";
 
 const SUGGESTIONS = [
   { icon: KeyRound, tag: "Autenticação", text: "Como autenticar na API pública do Fluig com OAuth 1.0a?" },
@@ -463,6 +464,19 @@ export function AssistantChat({
                 </button>
               )}
             </div>
+            {looksLikeLargeLog(input) && (
+              <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-accent/10 px-3 py-2 text-xs">
+                <FileSearch className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+                <span>
+                  Isso parece um trecho grande de log. Para analisar o log inteiro (reinícios, lentidão, busca no arquivo e casos
+                  resolvidos parecidos), use{" "}
+                  <Link href="/analise?aba=logs" className="font-medium text-accent hover:underline">
+                    Análises › Logs
+                  </Link>
+                  : o arquivo é lido no seu navegador e não sai dele. Aqui, envie só a linha do erro e o stack trace.
+                </span>
+              </p>
+            )}
             <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 px-1 text-[11px] text-muted">
               <span>Enter envia · Shift+Enter quebra a linha · O assistente pode errar: confira as fontes.</span>
               {input.length > MAX_CHARS - 500 && <span className="tabular-nums">{input.length}/{MAX_CHARS}</span>}

@@ -44,5 +44,5 @@ CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Polic
 
 - Histórico REST: `maskHeaders` / `maskUrl` (`environments/runtime.ts`).
 - Histórico SOAP: `maskSensitiveXml` (mantém os placeholders `{{ENV_*}}`).
-- Antes da IA (diagnóstico, chat do log, avaliações): `diagnostics/redact.ts` e `feedback/anonymize.ts` ocultam senhas, tokens, `Authorization`, cookies, JWT e dados pessoais.
+- Antes da IA (Assistente IA, diagnóstico, chat do log, widget, avaliações): `diagnostics/redact.ts` e `feedback/anonymize.ts` ocultam senhas, tokens, `Authorization`, cookies, JWT e dados pessoais.
 - Log e configuração: lidos no navegador; `maskConfigSecrets` mascara `<password>` e propriedades/opções com senha antes de exibir ou guardar. Reabrir no Tester a partir do histórico deixa campos mascarados vazios/desligados (`history/reopen.ts`).
