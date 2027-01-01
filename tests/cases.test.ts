@@ -190,3 +190,15 @@ test("anonymizeTicketText: número de ambiente do Cloud vira <id>", async () => 
   assert.equal(anonymizeTicketText("Renomear ambiente 154254 - De PRODUÇÃO"), "Renomear ambiente <id> - De PRODUÇÃO");
   assert.equal(anonymizeTicketText("tenant: 98765 e versão 1.8.2"), "tenant: <id> e versão 1.8.2");
 });
+
+test("anonymizeTicketText: e-mail colado, número pontuado e nome em saudação/despedida", async () => {
+  const { anonymizeTicketText } = await import("../src/modules/cases/clean");
+  assert.equal(anonymizeTicketText("texto___joao.silva@acme.com.br seguinte"), "<e-mail> seguinte");
+  assert.equal(anonymizeTicketText("IE no site do Sintegra: 250.146.270.112, conforme"), "IE no site do Sintegra: <número>, conforme");
+  assert.equal(anonymizeTicketText("Versão 1.8.2-241217 instalada"), "Versão 1.8.2-241217 instalada");
+  assert.equal(anonymizeTicketText("Olá, Bárbara, tudo certo?"), "Olá, <nome>, tudo certo?");
+  assert.equal(anonymizeTicketText("Bom dia Lucas dos Santos, segue"), "Bom dia <nome>, segue");
+  assert.equal(anonymizeTicketText("Problema resolvido.\nBárbara, boa tarde!"), "Problema resolvido.\n<nome>, boa tarde!");
+  assert.equal(anonymizeTicketText("Att,\nMaria Souza"), "Att,\n<nome>");
+  assert.equal(anonymizeTicketText("Reinicie o Solr e valide."), "Reinicie o Solr e valide.");
+});

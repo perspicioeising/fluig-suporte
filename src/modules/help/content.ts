@@ -385,6 +385,35 @@ Até **20.000 caracteres** por diagnóstico, **5 por minuto** e **100 por dia** 
 `,
   },
   {
+    id: "casos-resolvidos",
+    group: "Módulos",
+    title: "Casos resolvidos do suporte",
+    summary: "Tickets já resolvidos pelo suporte do Fluig usados como experiência do time no Assistente e na análise do log.",
+    body: md`
+Além da documentação oficial, o Fluig Hubble consulta **casos resolvidos**: tickets do Zendesk já encerrados pelos grupos de atendimento do Fluig (squads, Prime Fluig e Consultoria/Fábrica), de 2025 em diante.
+
+### O que entra
+
+Só entra o caso que ajuda a diagnosticar ou a orientar:
+
+- **erro** com a solução registrada no ticket (e a causa, quando confirmada);
+- **dúvida** de uso, configuração, instalação ou desenvolvimento com uma resposta técnica que serve a outros clientes.
+
+Pedidos operacionais (renomear ambiente, enviar arquivo, aplicar patch a pedido, liberar acesso), tickets sem solução explícita e problemas fora do Fluig ficam de fora. Cada campo do caso (problema, causa, solução, resposta) só é aceito com o trecho do ticket que o sustenta.
+
+### Privacidade
+
+Nomes, e-mails, telefones, CPF, CNPJ, endereços, IPs e números de ambiente são retirados **antes** de o texto ir para a IA. O Fluig Hubble não guarda o texto do ticket, só o caso extraído. O número do ticket aparece apenas para a equipe da plataforma e para workspaces do tipo time.
+
+### Onde aparecem
+
+- **Análises › Logs:** o cartão **Casos resolvidos parecidos** lista os tickets com a **mesma mensagem de erro** do log.
+- **Chat do log e Assistente IA:** os casos entram como fontes do tipo **Caso resolvido**, depois da documentação oficial.
+
+Um caso resolvido **não é documentação oficial**: a resposta o marca como "(Orientação do time de suporte Fluig.)". Quando ele divergir de um artigo oficial, vale o artigo.
+`,
+  },
+  {
     id: "analise",
     group: "Módulos",
     title: "Análises: logs e configurações",

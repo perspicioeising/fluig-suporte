@@ -8,7 +8,9 @@ import type { Source } from "./types";
 import { logEvidenceOf, ruleDocument, withDetectedIssues, type LogEvidence } from "./log-evidence";
 import type { KnownIssue } from "@/modules/support/known-issues";
 import { HTTPS_ACCESS_FAILURE } from "./scenarios";
-import { citationMatches } from "@/modules/support/log-citations";
+import { citationMatches, extractLogLines } from "@/modules/support/log-citations";
+import { caseDocument, matchCasesBySignals, normalizedMessages, searchCasesByText, type CaseHit } from "@/modules/cases/case-search";
+import { supportCasesOrEmpty } from "@/modules/cases/case-index-server";
 import { loadLogCitations } from "@/modules/support/log-citations-server";
 
 export type RetrievedSource = Source & { content: string };
@@ -89,7 +91,7 @@ export async function retrieveSources(
   supabase: SupabaseClient,
   question: string,
   previousQuestion?: string,
-  options: { detectedIssues?: KnownIssue[] } = {},
+  options: { detectedIssues?: KnownIssue[]; caseText?: string } = {},
 ): Promise<RetrievedSource[]> {
   // Perguntas curtas costumam ser continuações ("e o retorno?"): inclui a anterior.
   // Limita a query a 400 chars para não corromper o websearch_to_tsquery com textos longos
@@ -290,7 +292,38 @@ export async function retrieveSources(
       content: doc.content,
     };
   });
-  return [...rules, ...expandedRows.map((row, i) => sourceFrom(row, rules.length + i + 1))];
+  const docs = expandedRows.map((row, i) => sourceFrom(row, rules.length + i + 1));
+  // Casos resolvidos do suporte (tickets anonimizados), depois da documentação oficial: pela mesma
+  // assinatura do erro (log da pergunta ou do contexto do chat do log) e, sem log, por palavras.
+  const cases = await relatedCases(query, evidence, options.caseText);
+  const caseSources: RetrievedSource[] = cases.map((h, i) => ({
+    index: rules.length + docs.length + i + 1,
+    title: `Caso resolvido: ${h.case.title}`.slice(0, 160),
+    url: CASES_HELP_URL,
+    kind: "caso",
+    entryId: null,
+    snippet: (h.case.cause?.value ?? h.case.resolution?.value ?? h.case.answer?.value ?? h.case.problem?.value ?? "").replace(/\s+/g, " ").slice(0, 220),
+    content: caseDocument(h.case),
+  }));
+  return [...rules, ...docs, ...caseSources];
+}
+
+/** Onde o usuário entende o que é um caso resolvido (a fonte não tem URL pública). */
+export const CASES_HELP_URL = "/ajuda#casos-resolvidos";
+const MAX_CASE_SOURCES = 3;
+
+/** Casos resolvidos ligados à pergunta: primeiro pelo log (assinatura igual), depois por palavras. */
+async function relatedCases(query: string, evidence: LogEvidence | null, caseText?: string): Promise<CaseHit[]> {
+  const cases = await supportCasesOrEmpty();
+  if (cases.length === 0) return [];
+  const lines = [
+    ...(evidence?.messages ?? []).map((m) => ({ level: m.level, message: m.message })),
+    ...extractLogLines((caseText ?? "").slice(0, 60_000)).filter((l) => l.level !== "INFO"),
+  ];
+  const byLog = matchCasesBySignals(normalizedMessages(lines), cases, MAX_CASE_SOURCES);
+  if (byLog.length >= MAX_CASE_SOURCES) return byLog;
+  const byText = searchCasesByText(query, cases, MAX_CASE_SOURCES).filter((h) => !byLog.some((x) => x.case.id === h.case.id));
+  return [...byLog, ...byText].slice(0, MAX_CASE_SOURCES);
 }
 
 /** Palavra mais longa da busca (≥ 8 letras), sem acento e em minúsculas; null se só há termos comuns. */

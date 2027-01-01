@@ -12,6 +12,8 @@ import { SLOW_SOLUTION_ID } from "../solutions-types";
 import { formatLogTime } from "../format";
 import { useSolutions } from "./solution-link";
 import { useLogCitations } from "../log-citations-client";
+import { useSimilarCases } from "../similar-cases-client";
+import { SimilarCasesCard } from "./log/similar-cases-card";
 import { documentedMessages } from "../documented-messages";
 import { issueMatches, KNOWN_ISSUES } from "../known-issues";
 import { AvailabilityCard } from "./log/availability-card";
@@ -106,6 +108,7 @@ export function LogResults({
     hasSlow: result.slowOperations.length > 0,
   });
   const citations = useLogCitations();
+  const similarCases = useSimilarCases(summary.errorGroups);
   // Mensagens iguais às citadas em artigos oficiais que nenhuma regra cobre: entram em Problemas conhecidos.
   const documented = useMemo(
     () => documentedMessages(summary.errorGroups, result.citedInfo, citations, (sample) => KNOWN_ISSUES.some((k) => issueMatches(k, sample))),
@@ -201,6 +204,7 @@ export function LogResults({
                 setTab("explorador");
               }}
             />
+            <SimilarCasesCard cases={similarCases} />
             <UnclassifiedCard
               groups={summary.errorGroups}
               exclude={documentedKeys}

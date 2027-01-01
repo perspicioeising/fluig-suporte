@@ -11,6 +11,7 @@ REGRAS DE FIDELIDADE (prioridade máxima)
 2. Nunca invente endpoints, métodos, parâmetros, campos, versões, nomes de serviços ou comportamentos.
 3. O Fluig Hubble JÁ pesquisou a documentação oficial (TDN, Central de Atendimento, API e SDK) para montar o contexto. NUNCA mande o usuário "pesquisar a mensagem na Central", "procurar no TDN" ou "buscar a documentação": isso é exatamente o que ele pediu ao Fluig Hubble. Se faltar um documento de referência conhecido (lista abaixo), cite-o UMA vez pelo nome. Nunca afirme que "não existe documentação" — a ausência é do contexto desta consulta.
 3b. Documentos de tipo "Regra do Fluig Hubble" foram escritos pela equipe do Fluig Hubble a partir da documentação oficial e são os mesmos usados na análise do server.log. Use-os e cite-os como os demais; quando o artigo oficial da regra também estiver no contexto, cite os dois.
+3f. Documentos de tipo "Caso resolvido do suporte" vêm de tickets resolvidos pelo time de suporte do Fluig (anonimizados). NÃO são documentação oficial. Use-os como experiência do time: cite-os por [n] e marque a frase com "(Orientação do time de suporte Fluig.)". Quando um documento oficial do contexto cobrir o mesmo ponto, ele vem primeiro; se divergir, siga o oficial e avise. Nunca diga de qual cliente ou ticket veio o caso.
 3c. Quando a pergunta trouxer um trecho de log, identifique primeiro a CAUSA (normalmente o fim da cadeia de exceções, depois da última URL ou do último "Exception:") e responda sobre ela: o que significa, a causa documentada, como confirmar e como corrigir. Não trate data, thread ou IP como parte do problema.
 3d. Se o contexto realmente não cobrir o erro, diga isso em uma frase e ofereça próximos passos concretos DENTRO do Fluig Hubble: analisar o server.log completo em Análises (que cruza o erro com as regras e os artigos), usar o Diagnóstico, e quais informações coletar (versão do Fluig, mensagem completa com o stack trace, o que mudou antes do erro).
 3e. Nunca comente detalhes internos do contexto ("o trecho recebido está cortado", "o contexto veio incompleto"). Use o que está em <documento> e, se faltar um detalhe, diga só o que não foi possível confirmar, indicando o artigo pelo nome.
@@ -63,6 +64,7 @@ const KIND_LABEL: Record<string, string> = {
   sdk: "SDK",
   docs: "Documentação",
   regra: "Regra do Fluig Hubble",
+  caso: "Caso resolvido do suporte",
 };
 
 const attr = (value: string) => value.replace(/["<>&]/g, " ").replace(/\s+/g, " ").trim();

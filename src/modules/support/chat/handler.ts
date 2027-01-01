@@ -52,7 +52,7 @@ export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient
   try {
     const previous = [...input.history].reverse().find((h) => h.role === "user")?.content;
     const hint = logRetrievalHint(context);
-    sources = await retrieveSources(supabase, hint ? `${question} ${hint}` : question, previous, { detectedIssues: detectedIssuesIn(context) });
+    sources = await retrieveSources(supabase, hint ? `${question} ${hint}` : question, previous, { detectedIssues: detectedIssuesIn(context), caseText: context });
   } catch {
     sources = [];
   }

@@ -60,7 +60,7 @@ export async function buildZendeskQueue(bq: BigQuery, out: string, since: string
     select cast(c.ticket_id as string) ticket_id, c.comment_id, cast(c.created_at as string) created_at, c.public, c.author_user_role, c.plain_body
     from \`${ZENDESK_DATASET}.zendesk_gold_tickets_comments\` c
     where coalesce(c.mdmDeleted, false) = false
-      and c.ticket_id in (select ticket_id from (${tickets}))
+      and c.ticket_id in (select cast(ticket_id as int64) from (${tickets}))
     qualify row_number() over (partition by c.comment_id order by c.mdmCounterForEntity desc) = 1
     order by ticket_id, created_at`;
   const est = (await bq.estimate(tickets)) + (await bq.estimate(comments));

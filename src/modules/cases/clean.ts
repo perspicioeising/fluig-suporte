@@ -91,6 +91,18 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Telefones brasileiros e internacionais comuns: (11) 91234-5678, +55 11 3333-4444. */
 /** Número de ambiente, tenant ou instância (identifica o cliente no Cloud): "ambiente 154254". */
 const ENV_ID = /\b(ambiente|environment|tenant|inst[aâ]ncia|servidor|empresa)([\s:#]+(?:n[ºo°]\.?\s*|id\s*|c[oó]digo\s*)?[:#]?\s*)\d{4,}\b/giu;
+/** E-mail colado em outro texto (sem espaço antes), que escapa da regra com fronteira de palavra. */
+// Começa só no início de uma sequência (lookbehind): sem isso, palavras longas sem "@" (base64 em
+// comentários) custam tempo quadrático.
+const EMAIL_LOOSE = /(?<![\w.+%-])[\w.+%-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+/** Número pontuado em 4+ grupos (inscrição estadual, IP sem validação). Versões do Fluig têm 3 grupos. */
+const DOTTED_NUMBER = /\b\d{1,3}(?:\.\d{2,3}){3,}\b/g;
+const NAME = "[A-ZÀ-Ý][\\p{Ll}]+(?:\\s+(?:d[aeo]s?\\s+)?[A-ZÀ-Ý][\\p{Ll}]+){0,3}";
+/** Nome de pessoa depois de saudação ("Olá, Bárbara", "Bom dia Lucas dos Santos"). */
+const GREETING_NAME = new RegExp(`\\b(Ol[aá]|Oi|Bom dia|Boa tarde|Boa noite|Prezad[oa]s?|Car[oa]|Sr\\.?|Sra\\.?)(,?\\s+)(${NAME})`, "gu");
+/** Nome antes de saudação ("Bárbara, boa tarde") ou depois da despedida ("Att, Maria Souza"). */
+const NAME_GREETING = new RegExp(`(^|[\\n.!?]\\s*)(${NAME})(,\\s*(?:bom dia|boa tarde|boa noite|tudo bem))`, "gu");
+const SIGN_OFF_NAME = new RegExp(`\\b(Att\\.?|Atenciosamente|Abra[cç]os?|Obrigad[oa]|Grat[oa])([,!.]?\\s*\\n?\\s*)(${NAME})`, "gu");
 const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
 
 /**
@@ -99,7 +111,14 @@ const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
  * trocados por marcadores. Nomes com menos de 3 letras não são trocados (falso positivo).
  */
 export function anonymizeTicketText(text: string, knownNames: string[] = []): string {
-  let t = anonymize(text).replace(PHONE, "<telefone>").replace(ENV_ID, "$1$2<id>");
+  let t = anonymize(text)
+    .replace(EMAIL_LOOSE, "<e-mail>")
+    .replace(DOTTED_NUMBER, "<número>")
+    .replace(PHONE, "<telefone>")
+    .replace(ENV_ID, "$1$2<id>")
+    .replace(GREETING_NAME, "$1$2<nome>")
+    .replace(NAME_GREETING, "$1<nome>$3")
+    .replace(SIGN_OFF_NAME, "$1$2<nome>");
   const names = [...new Set(knownNames.map((n) => n.trim()).filter((n) => n.replace(/[^\p{L}]/gu, "").length >= 3))].sort((a, b) => b.length - a.length);
   for (const n of names) t = t.replace(new RegExp(`(?<![\\p{L}\\d])${escape(n)}(?![\\p{L}\\d])`, "giu"), "<nome>");
   return t;

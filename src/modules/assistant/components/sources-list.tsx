@@ -9,6 +9,8 @@ const KIND_LABEL: Record<string, string> = {
   soap: "SOAP",
   sdk: "SDK",
   docs: "Documentação",
+  regra: "Regra do Fluig Hubble",
+  caso: "Caso resolvido",
 };
 
 export function SourcesList({ sources }: { sources: Source[] }) {
