@@ -129,8 +129,20 @@ const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
  * URL de cliente) + telefones + os nomes conhecidos do ticket (organização, solicitante, agentes),
  * trocados por marcadores. Nomes com menos de 3 letras não são trocados (falso positivo).
  */
+/**
+ * Bloco de metadados que a migração do Zendesk grava num comentário interno dos tickets migrados
+ * ("--- Original Ticket Metadata --- Original Requester Name: … Original Agent Name: … Source Group: …
+ * Original Organization: …"). Vem em linhas, com marcador de lista ou numa linha só: sai inteiro.
+ */
+const META_BLOCK = /-{2,}\s*Original Ticket Metadata\s*-{2,}[^\n]*(?:\n[ \t]*(?:[-*•·]\s*)?(?:Original [A-Za-z ]{3,30}|Source Group)\s*:[^\n]*)*/gi;
+const META_FIELD = /(?:^|[ \t]|[-*•·]\s*)(?:Original (?:Requester|Agent|Submitter|Assignee) (?:Name|Email)|Original Organization|Source Group)\s*:[^\n]*/gim;
+
+export function stripTicketMetadata(text: string): string {
+  return text.replace(META_BLOCK, "").replace(META_FIELD, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function anonymizeTicketText(text: string, knownNames: string[] = []): string {
-  let t = anonymize(text)
+  let t = anonymize(stripTicketMetadata(text))
     .replace(EMAIL_LOOSE, "<e-mail>")
     .replace(DOTTED_NUMBER, "<número>")
     .replace(PHONE, "<telefone>")

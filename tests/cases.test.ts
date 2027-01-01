@@ -240,3 +240,13 @@ test("zendeskTicketUrl: só ticket da instância atual (período migrado) vira l
   assert.equal(safeZendeskUrl("https://evil.example.com/agent/tickets/1"), null);
   assert.equal(safeZendeskUrl("https://totvsgestao.zendesk.com/agent/tickets/7929780"), "https://totvsgestao.zendesk.com/agent/tickets/7929780");
 });
+
+test("stripTicketMetadata: bloco da migração sai em linhas, com marcador ou numa linha só", async () => {
+  const { stripTicketMetadata, anonymizeTicketText } = await import("../src/modules/cases/clean");
+  const linhas = "--- Original Ticket Metadata ---\n\n• Original Requester Name: EDIMUNDO AZEVEDO DA SILVA JUNIOR\n• Original Agent Name: Caliane Zschornack\n• Source Group: Fluig Squad Identidade\n• Original Organization: FUNDACAO CARLOS CHAGAS - T29372";
+  assert.equal(stripTicketMetadata(linhas), "");
+  const umaLinha = "--- Original Ticket Metadata --- Original Requester Name: FULANO Original Agent Name: Beltrano Source Group: X Original Organization: ACME";
+  assert.equal(stripTicketMetadata(umaLinha), "");
+  assert.equal(anonymizeTicketText(`O erro continua.\n${linhas}`), "O erro continua.");
+  assert.doesNotMatch(anonymizeTicketText(linhas), /EDIMUNDO|Zschornack|CHAGAS/);
+});
