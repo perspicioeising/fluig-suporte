@@ -286,7 +286,7 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
       notes,
       origin: ticket.system === "jira" ? (ticket.jira?.kind ?? "outro") : "ticket",
       fixedIn: ticket.jira?.kind === "manutencao" ? ticket.jira.fixVersions : [],
-      source: { system: ticket.system, instance: ticket.instance, id: ticket.id, group: ticket.group, solvedAt: ticket.solvedAt, jiraKeys: ticket.jiraKeys, zendeskIds: ticket.jira?.zendeskIds },
+      source: { system: ticket.system, instance: ticket.instance, id: ticket.id, group: ticket.group, solvedAt: ticket.solvedAt, jiraKeys: ticket.jiraKeys, zendeskIds: ticket.jira?.zendeskIds, createdAt: ticket.createdAt },
     },
   };
 }

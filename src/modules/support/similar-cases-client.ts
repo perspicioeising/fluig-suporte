@@ -18,6 +18,8 @@ export type SimilarCase = {
   signal: string | null;
   /** Número do ticket: só para a equipe da plataforma e workspaces do tipo time (RLS). */
   ticket: string | null;
+  /** Link na instância atual do Zendesk; null para ticket anterior à migração. */
+  ticketUrl: string | null;
 };
 
 const MAX_GROUPS = 60;

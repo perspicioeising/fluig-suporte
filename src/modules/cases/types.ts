@@ -127,5 +127,5 @@ export type ResolvedCase = {
   origin: "ticket" | JiraKind;
   /** Manutenção: versões em que a correção saiu (do Jira; não da IA). */
   fixedIn: string[];
-  source: { system: CaseSystem; instance: string | null; id: string; group: string | null; solvedAt: string | null; jiraKeys: string[]; zendeskIds?: string[] };
+  source: { system: CaseSystem; instance: string | null; id: string; group: string | null; solvedAt: string | null; jiraKeys: string[]; zendeskIds?: string[]; /** Criação do ticket (define se ele abre na instância atual do Zendesk). */ createdAt?: string | null };
 };

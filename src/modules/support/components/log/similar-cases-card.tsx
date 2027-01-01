@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { ExternalLink, History } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import type { SimilarCase } from "../../similar-cases-client";
 
@@ -22,10 +22,21 @@ export function SimilarCasesCard({ cases }: { cases: SimilarCase[] }) {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="text-sm font-medium">{c.title}</span>
               <span className="text-[11px] text-muted">
-                {[c.kind === "duvida" ? "dúvida" : "erro", c.fluigVersion && `versão ${c.fluigVersion}`, month(c.solvedAt) && `resolvido em ${month(c.solvedAt)}`, c.ticket && `ticket ${c.ticket}`]
+                {[c.kind === "duvida" ? "dúvida" : "erro", c.fluigVersion && `versão ${c.fluigVersion}`, month(c.solvedAt) && `resolvido em ${month(c.solvedAt)}`]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
+              {c.ticket &&
+                (c.ticketUrl ? (
+                  <a href={c.ticketUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[11px] text-accent hover:underline" title="Abrir o ticket no Zendesk">
+                    ticket {c.ticket}
+                    <ExternalLink className="size-3" aria-hidden />
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-muted" title="Ticket anterior à migração do Zendesk: não abre na instância atual">
+                    ticket {c.ticket}
+                  </span>
+                ))}
             </div>
             {c.cause && (
               <p className="text-xs">

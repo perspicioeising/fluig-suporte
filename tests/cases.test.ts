@@ -231,3 +231,12 @@ test("isGrounded: <nome> na evidência vale pelo nome do comentário", async () 
   assert.equal(isGrounded("<nome>, reinstalamos o serviço ECMDocumentService e a integração voltou.", "c1", cs).ok, true);
   assert.equal(isGrounded("<nome> <nome>", "c1", cs).ok, false, "só marcador não é evidência");
 });
+
+test("zendeskTicketUrl: só ticket da instância atual (período migrado) vira link", async () => {
+  const { zendeskTicketUrl, safeZendeskUrl } = await import("../src/modules/cases/zendesk-link");
+  assert.equal(zendeskTicketUrl("7929780", "2026-11-03T10:00:00"), "https://totvsgestao.zendesk.com/agent/tickets/7929780");
+  assert.equal(zendeskTicketUrl("3486779", "2023-05-10T10:00:00"), null, "anterior à migração: sem link");
+  assert.equal(zendeskTicketUrl("12a", "2026-01-01"), null);
+  assert.equal(safeZendeskUrl("https://evil.example.com/agent/tickets/1"), null);
+  assert.equal(safeZendeskUrl("https://totvsgestao.zendesk.com/agent/tickets/7929780"), "https://totvsgestao.zendesk.com/agent/tickets/7929780");
+});

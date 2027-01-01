@@ -5,6 +5,7 @@ import { getActiveWorkspace } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { supportCasesOrEmpty } from "@/modules/cases/case-index-server";
 import { matchCasesBySignals, normalizedMessages } from "@/modules/cases/case-search";
+import { safeZendeskUrl } from "@/modules/cases/zendesk-link";
 
 export const maxDuration = 30;
 
@@ -35,8 +36,9 @@ export async function POST(request: NextRequest) {
 
   // Número do ticket com a sessão do usuário: a RLS devolve vazio para quem não pode ver.
   const supabase = await createClient();
-  const { data: refs } = await supabase.from("support_case_refs").select("case_id, external_id").in("case_id", hits.map((h) => h.case.id));
+  const { data: refs } = await supabase.from("support_case_refs").select("case_id, external_id, url").in("case_id", hits.map((h) => h.case.id));
   const ticketOf = new Map((refs ?? []).map((r) => [r.case_id as string, r.external_id as string]));
+  const urlOf = new Map((refs ?? []).map((r) => [r.case_id as string, safeZendeskUrl(r.url as string | null)]));
   const out = hits.map(({ case: c, score }) => ({
     id: c.id,
     kind: c.kind,
@@ -51,6 +53,7 @@ export async function POST(request: NextRequest) {
     score,
     signal: c.signals[0]?.norm ?? null,
     ticket: ticketOf.get(c.id) ?? null,
+    ticketUrl: urlOf.get(c.id) ?? null,
   }));
   return NextResponse.json({ cases: out }, { headers: { "Cache-Control": "no-store" } });
 }

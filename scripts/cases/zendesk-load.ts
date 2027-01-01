@@ -24,6 +24,7 @@ import { prepareTicket, type PreparedTicket } from "../../src/modules/cases/prep
 import { relevanceSkip } from "../../src/modules/cases/relevance";
 import { ZENDESK_CASE_GROUPS, type ResolvedCase, type SourceTicket, type TicketComment } from "../../src/modules/cases/types";
 import { getAdminClient } from "../ingest/lib/db";
+import { zendeskTicketUrl } from "../../src/modules/cases/zendesk-link";
 import { ProxyError, proxyChat, readProxyConfig } from "../../src/modules/assistant/lynn-proxy-core";
 import { withBackoff } from "./compare-models";
 import type { BigQuery } from "./bigquery";
@@ -165,7 +166,7 @@ async function saveCase(db: ReturnType<typeof getAdminClient>, c: ResolvedCase) 
     const r = await db.from("support_case_signals").insert(signals);
     if (r.error) throw new Error(`support_case_signals: ${r.error.message}`);
   }
-  const ref = await db.from("support_case_refs").upsert({ case_id: caseId, system: "zendesk", instance: null, external_id: c.source.id, url: null, jira_keys: c.source.jiraKeys }, { onConflict: "case_id" });
+  const ref = await db.from("support_case_refs").upsert({ case_id: caseId, system: "zendesk", instance: null, external_id: c.source.id, url: zendeskTicketUrl(c.source.id, c.source.createdAt), jira_keys: c.source.jiraKeys }, { onConflict: "case_id" });
   if (ref.error) throw new Error(`support_case_refs: ${ref.error.message}`);
 }
 
