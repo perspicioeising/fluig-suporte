@@ -302,6 +302,7 @@ export async function retrieveSources(
     url: CASES_HELP_URL,
     kind: "caso",
     entryId: null,
+    caseId: h.case.id,
     snippet: (h.case.cause?.value ?? h.case.resolution?.value ?? h.case.answer?.value ?? h.case.problem?.value ?? "").replace(/\s+/g, " ").slice(0, 220),
     content: caseDocument(h.case),
   }));

@@ -7,6 +7,7 @@ import { friendlyAiError, generateWithLynn, lynnConfigError } from "@/modules/as
 import { markCitedSources } from "@/modules/assistant/citations";
 import { retrieveSources, type RetrievedSource } from "@/modules/assistant/retrieve";
 import { detectedIssuesIn } from "@/modules/assistant/log-evidence";
+import { withTicketLinks } from "@/modules/cases/case-links-server";
 import type { Source } from "@/modules/assistant/types";
 import { redactSecrets } from "@/modules/diagnostics/redact";
 import { LOG_CHAT_SYSTEM_PROMPT, buildLogChatTurn, logRetrievalHint, normalizeHistory } from "./prompt";
@@ -41,7 +42,11 @@ function json(body: unknown, status: number) {
  * emitindo os eventos (meta, delta, done ou error). Usado pela rota do Fluig Hubble (em streaming) e pela
  * rota do widget do Fluig (eventos juntos numa resposta só).
  */
-export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient, signal: AbortSignal, send: (event: LogChatEvent) => void): Promise<void> {
+/**
+ * `userSession`: o cliente é o da sessão do usuário (tela do Fluig Hubble), então o link do ticket dos
+ * casos resolvidos pode ser posto (a RLS decide). No widget do Fluig o cliente é o de serviço: sem link.
+ */
+export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient, signal: AbortSignal, send: (event: LogChatEvent) => void, opts: { userSession?: boolean } = {}): Promise<void> {
   // Segredos ocultados ANTES de qualquer uso do texto.
   const context = redactSecrets(input.context).text;
   const question = redactSecrets(input.message).text;
@@ -53,6 +58,7 @@ export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient
     const previous = [...input.history].reverse().find((h) => h.role === "user")?.content;
     const hint = logRetrievalHint(context);
     sources = await retrieveSources(supabase, hint ? `${question} ${hint}` : question, previous, { detectedIssues: detectedIssuesIn(context), caseText: context });
+    if (opts.userSession) sources = await withTicketLinks(supabase, sources);
   } catch {
     sources = [];
   }
@@ -97,7 +103,7 @@ export async function handleLogChat(input: LogChatRequest, requestSignal: AbortS
     async start(controller) {
       const send = (event: LogChatEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
-        await runLogChat(input, supabase, abort.signal, send);
+        await runLogChat(input, supabase, abort.signal, send, { userSession: true });
       } finally {
         try {
           controller.close();

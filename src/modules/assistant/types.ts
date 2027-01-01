@@ -14,6 +14,8 @@ export type Source = {
   snippet: string;
   /** Preenchido ao final: o texto da resposta citou esta fonte. */
   cited?: boolean;
+  /** Caso resolvido (support_cases.id): o link do ticket só é posto para quem a RLS libera. */
+  caseId?: string;
 };
 
 export type ChatMessage = {

@@ -5,6 +5,7 @@ import { friendlyAiError, generateWithLynn, lynnConfigError } from "./lynn";
 import { markCitedSources } from "./citations";
 import { NO_SOURCES_MESSAGE, SYSTEM_PROMPT, buildUserTurn } from "./prompt";
 import { retrieveSources, type RetrievedSource } from "./retrieve";
+import { withTicketLinks } from "@/modules/cases/case-links-server";
 import type { ChatRequest, Source, StreamEvent } from "./types";
 import { recordGap } from "@/modules/feedback/auto";
 import { looksLikeGap } from "@/modules/feedback/gaps";
@@ -102,7 +103,8 @@ export async function handleChat(input: ChatRequest, requestSignal: AbortSignal)
   const lastUserQuestion = [...history].reverse().find((t) => t.role === "user")?.content;
   let sources: RetrievedSource[];
   try {
-    sources = await retrieveSources(supabase, input.message, lastUserQuestion);
+    // Casos resolvidos: link do ticket só para quem a RLS libera (sessão do usuário).
+    sources = await withTicketLinks(supabase, await retrieveSources(supabase, input.message, lastUserQuestion));
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Falha na busca." }, 500);
   }
