@@ -32,6 +32,8 @@ export const STRICT_PRODUCT_FRAMES = 4;
 
 function condense(text: string, productFramesPerBlock: number): CondensedStack {
   let productInBlock = 0;
+  /** Frames já mantidos na exceção atual: o mesmo interceptador repetido não acrescenta nada. */
+  const seen = new Set<string>();
   const out: string[] = [];
   let removedLines = 0;
   let causes = 0;
@@ -49,7 +51,9 @@ function condense(text: string, productFramesPerBlock: number): CondensedStack {
       continue;
     }
     if (FRAME.test(line)) {
-      if (afterHeader || (PRODUCT_FRAME.test(line) && productInBlock < productFramesPerBlock)) {
+      const frame = line.trim();
+      if (afterHeader || (PRODUCT_FRAME.test(line) && productInBlock < productFramesPerBlock && !seen.has(frame))) {
+        seen.add(frame);
         if (!afterHeader) productInBlock++;
         flush();
         out.push(line);
@@ -62,6 +66,7 @@ function condense(text: string, productFramesPerBlock: number): CondensedStack {
     }
     flush();
     productInBlock = 0;
+    seen.clear();
     if (/^\s*Caused by:/.test(line)) causes++;
     out.push(line);
     afterHeader = line.trim().length > 0;

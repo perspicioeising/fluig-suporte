@@ -97,6 +97,8 @@ export function AssistantChat({
   const [input, setInput] = useState(initialInput);
   /** Aviso do que foi feito com o último texto colado (stack trace condensado). */
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
+  /** O texto colado era um log grande? Vale mesmo depois de condensado (o condensado já não parece grande). */
+  const [pastedLargeLog, setPastedLargeLog] = useState(false);
   const overLimit = input.length > MAX_CHARS;
   const [filter, setFilter] = useState("");
   const [total, setTotal] = useState(initialTotal);
@@ -204,6 +206,7 @@ export function AssistantChat({
     if (!text.trim() || streaming || text.length > MAX_CHARS) return;
     setInput("");
     setPasteNotice(null);
+    setPastedLargeLog(false);
     await streamSend(text);
   }
 
@@ -439,7 +442,10 @@ export function AssistantChat({
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
-                  if (!e.target.value) setPasteNotice(null);
+                  if (!e.target.value) {
+                    setPasteNotice(null);
+                    setPastedLargeLog(false);
+                  }
                 }}
                 onPaste={(e) => {
                   // Stack trace grande: condensa o trecho colado em vez de deixar passar do limite (e perder a causa).
@@ -447,6 +453,7 @@ export function AssistantChat({
                   const el = e.currentTarget;
                   const before = input.slice(0, el.selectionStart);
                   const after = input.slice(el.selectionEnd);
+                  if (looksLikeLargeLog(pasted)) setPastedLargeLog(true);
                   if (before.length + pasted.length + after.length <= MAX_CHARS || !hasStackFrames(pasted)) return;
                   const c = condenseStackTrace(pasted, MAX_CHARS - before.length - after.length);
                   if (c.removedLines === 0) return;
@@ -499,7 +506,7 @@ export function AssistantChat({
                 <span>{pasteNotice}</span>
               </p>
             )}
-            {looksLikeLargeLog(input) && (
+            {(pastedLargeLog || looksLikeLargeLog(input)) && (
               <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-accent/10 px-3 py-2 text-xs">
                 <FileSearch className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                 <span>

@@ -62,3 +62,10 @@ test("condenseStackTrace: se ainda passar do limite, fica só o começo dos fram
   assert.match(c.text, /Interceptor3\./);
   assert.doesNotMatch(c.text, /Interceptor10\./);
 });
+
+test("condenseStackTrace: o mesmo frame do Fluig repetido na exceção fica uma vez só", () => {
+  const rep = "\tat com.fluig.multitenancy.module.DataSourceInterceptor.intercept(DataSourceInterceptor.java:118)";
+  const trace = ["javax.ejb.EJBException: x", "\tat org.jboss.A.a(A.java:1)", rep, ...jboss(3), rep, ...jboss(3), rep, "Caused by: java.lang.IllegalStateException: y", rep].join("\n");
+  const c = condenseStackTrace(trace);
+  assert.equal(c.text.split(rep).length - 1, 2, c.text); // uma na exceção, uma na Caused by
+});
