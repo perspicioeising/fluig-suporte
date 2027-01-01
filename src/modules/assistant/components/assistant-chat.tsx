@@ -12,6 +12,7 @@ import type { ChatMessage, ConversationSummary } from "../types";
 import { Markdown } from "./markdown";
 import { SourcesList } from "./sources-list";
 import { looksLikeLargeLog } from "../log-paste";
+import { condenseStackTrace, hasStackFrames } from "../stack-condense";
 
 const SUGGESTIONS = [
   { icon: KeyRound, tag: "Autenticação", text: "Como autenticar na API pública do Fluig com OAuth 1.0a?" },
@@ -94,6 +95,9 @@ export function AssistantChat({
 }) {
   const [conversations, setConversations] = useState(initialConversations);
   const [input, setInput] = useState(initialInput);
+  /** Aviso do que foi feito com o último texto colado (stack trace condensado). */
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null);
+  const overLimit = input.length > MAX_CHARS;
   const [filter, setFilter] = useState("");
   const [total, setTotal] = useState(initialTotal);
   // Quantas conversas já vieram do servidor, em ordem: é o offset da próxima página.
@@ -197,8 +201,9 @@ export function AssistantChat({
   }
 
   async function send(text: string) {
-    if (!text.trim() || streaming) return;
+    if (!text.trim() || streaming || text.length > MAX_CHARS) return;
     setInput("");
+    setPasteNotice(null);
     await streamSend(text);
   }
 
@@ -432,7 +437,25 @@ export function AssistantChat({
                 ref={inputRef}
                 id="assistant-input"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  if (!e.target.value) setPasteNotice(null);
+                }}
+                onPaste={(e) => {
+                  // Stack trace grande: condensa o trecho colado em vez de deixar passar do limite (e perder a causa).
+                  const pasted = e.clipboardData.getData("text");
+                  const el = e.currentTarget;
+                  const before = input.slice(0, el.selectionStart);
+                  const after = input.slice(el.selectionEnd);
+                  if (before.length + pasted.length + after.length <= MAX_CHARS || !hasStackFrames(pasted)) return;
+                  const c = condenseStackTrace(pasted, MAX_CHARS - before.length - after.length);
+                  if (c.removedLines === 0) return;
+                  e.preventDefault();
+                  setInput(before + c.text + after);
+                  setPasteNotice(
+                    `Stack trace condensado: ${c.removedLines} linhas do servidor de aplicação (JBoss, Undertow, reflexão) foram omitidas. Ficaram o erro, ${c.causes === 1 ? "a linha Caused by" : `as ${c.causes} linhas Caused by`} e as linhas do Fluig e dos seus scripts.`,
+                  );
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
@@ -440,7 +463,6 @@ export function AssistantChat({
                   }
                 }}
                 rows={1}
-                maxLength={MAX_CHARS}
                 placeholder="Pergunte sobre APIs, métodos, erros ou peça um exemplo de código…"
                 className="max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm field-sizing-content placeholder:text-muted focus:outline-none"
               />
@@ -456,7 +478,7 @@ export function AssistantChat({
               ) : (
                 <button
                   type="submit"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || overLimit}
                   aria-label="Enviar pergunta"
                   className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground transition active:scale-95 hover:opacity-90 disabled:opacity-40"
                 >
@@ -464,6 +486,19 @@ export function AssistantChat({
                 </button>
               )}
             </div>
+            {overLimit && (
+              <p role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+                A pergunta tem {input.length.toLocaleString("pt-BR")} caracteres e o limite é {MAX_CHARS.toLocaleString("pt-BR")}. Nada foi
+                cortado: remova parte do texto antes de enviar. Em stack trace, mantenha a primeira linha do erro e as linhas{" "}
+                <code>Caused by:</code>, que trazem a causa.
+              </p>
+            )}
+            {pasteNotice && !overLimit && (
+              <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
+                <span>{pasteNotice}</span>
+              </p>
+            )}
             {looksLikeLargeLog(input) && (
               <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-accent/10 px-3 py-2 text-xs">
                 <FileSearch className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
@@ -479,7 +514,7 @@ export function AssistantChat({
             )}
             <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 px-1 text-[11px] text-muted">
               <span>Enter envia · Shift+Enter quebra a linha · O assistente pode errar: confira as fontes.</span>
-              {input.length > MAX_CHARS - 500 && <span className="tabular-nums">{input.length}/{MAX_CHARS}</span>}
+              {input.length > MAX_CHARS - 500 && <span className={cn("tabular-nums", overLimit && "font-medium text-danger")}>{input.length}/{MAX_CHARS}</span>}
             </p>
           </div>
         </form>

@@ -336,6 +336,7 @@ Se os documentos não cobrem a pergunta, o assistente diz "**Não encontrei info
 - **Copiar** copia a resposta **sem** as marcas de citação ([1], [1, 3]), pronta para colar no ticket; código e links continuam.
 - 👍/👎 em cada resposta ajudam a equipe a corrigir a base (veja **Avaliações e qualidade das respostas**).
 - Até **4.000 caracteres** por pergunta, **8 perguntas por minuto** e **300 por dia** por usuário.
+- Passou do limite? **Nada é cortado**: o aviso mostra o tamanho e o envio fica bloqueado até você encurtar. **Stack trace grande colado é condensado** na hora: saem as linhas do servidor de aplicação (JBoss, Undertow, reflexão) e ficam o erro, todas as linhas **Caused by:** e as linhas do Fluig e dos seus scripts. Um aviso diz quantas linhas foram omitidas.
 - Todas as chamadas de IA do app dividem a mesma chave do LYNN: no máximo **18 por minuto** somando todos os usuários (o plano de desenvolvimento do LYNN aceita 20). Acima disso aparece "limite de requisições do LYNN"; aguarde um minuto.
 - **Parar** cancela a resposta em andamento.
 
