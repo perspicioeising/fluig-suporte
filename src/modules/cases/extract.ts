@@ -95,15 +95,17 @@ export const ExtractionSchema = z.object({
   // Valor fora da lista (ex.: "indefinido", "pedido") não derruba a extração: vale a regra do ticket.
   tipo: z.enum(["erro", "duvida"]).nullable().catch(null),
   titulo: z.string().min(3).max(200),
-  resolvido: z.boolean(),
-  versao_fluig: z.string().max(40).nullable().optional(),
+  // Tolerância conservadora a respostas malformadas: na dúvida, vale o valor que PERDE confiança
+  // (não resolvido, sem versão, causa não confirmada, campo ausente). Nada é inventado.
+  resolvido: z.boolean().catch(false),
+  versao_fluig: z.string().max(40).nullable().optional().catch(null),
   escopo: z.enum(["fluig", "fora", "indefinido"]).catch("indefinido").optional(),
   escopo_motivo: z.string().max(400).nullable().optional(),
   utilidade: z.enum(["diagnostico", "orientacao", "operacional"]).nullable().optional().catch(null),
-  problema: Field.nullable().optional(),
-  causa: Field.extend({ confirmada: z.boolean() }).nullable().optional(),
-  solucao: Field.nullable().optional(),
-  resposta: Field.nullable().optional(),
+  problema: Field.nullable().optional().catch(null),
+  causa: Field.extend({ confirmada: z.boolean().catch(false) }).nullable().optional().catch(null),
+  solucao: Field.nullable().optional().catch(null),
+  resposta: Field.nullable().optional().catch(null),
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
 

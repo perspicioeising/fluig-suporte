@@ -250,3 +250,22 @@ test("stripTicketMetadata: bloco da migração sai em linhas, com marcador ou nu
   assert.equal(anonymizeTicketText(`O erro continua.\n${linhas}`), "O erro continua.");
   assert.doesNotMatch(anonymizeTicketText(linhas), /EDIMUNDO|Zschornack|CHAGAS/);
 });
+
+test("toResolvedCase: resposta malformada da IA é tolerada pelo lado conservador", () => {
+  const { prepared } = prepareTicket(ticket());
+  assert.ok(prepared);
+  const sol = `"solucao":{"valor":"Inclua a lib de extração.","evidencia":"Ajustamos o solrconfig.xml incluindo a lib de extração e reiniciamos o Solr","comentario":"c2"}`;
+  const r = toResolvedCase(
+    parseModelJson(`{"tipo":"erro","titulo":"Caso","resolvido":null,"versao_fluig":"${"x".repeat(60)}","causa":{"valor":null,"evidencia":null,"comentario":"c2"},${sol}}`),
+    prepared.ticket, prepared.comments, prepared.signals, "erro",
+  );
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.case);
+  assert.equal(r.case.cause, null);
+  assert.ok(r.case.notes.some((n) => /não mostra que foi resolvido/.test(n)), "resolvido nulo vale como não resolvido");
+  const semConf = toResolvedCase(
+    parseModelJson(`{"tipo":"erro","titulo":"Caso","resolvido":true,"causa":{"valor":"Módulo","evidencia":"o módulo de extração do Solr não estava carregado","comentario":"c2"},${sol}}`),
+    prepared.ticket, prepared.comments, prepared.signals, "erro",
+  ).case!;
+  assert.equal(semConf.cause, null, "causa sem 'confirmada' vale como hipótese");
+});

@@ -132,7 +132,11 @@ export async function buildZendeskQueue(bq: BigQuery, out: string, since: string
 /** Id estável do caso (não reversível no banco; o número do ticket só fica em support_case_refs). */
 const sourceHash = (id: string) => createHash("sha256").update(`zendesk:${id}`).digest("hex");
 
-async function saveCase(db: ReturnType<typeof getAdminClient>, c: ResolvedCase) {
+/** O Postgres recusa o caractere NUL (\u0000) em text/jsonb: sai antes de gravar. */
+const withoutNul = <T>(v: T): T => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "string" ? x.replaceAll("\u0000", "") : x));
+
+async function saveCase(db: ReturnType<typeof getAdminClient>, raw: ResolvedCase) {
+  const c = withoutNul(raw);
   const { data, error } = await db
     .from("support_cases")
     .upsert(
@@ -182,13 +186,17 @@ const inFilter = (p: PreparedTicket, filter: QueueFilter) => filter === "todos" 
  * Extração: com `model`, pelo Proxy do LYNN (chave de modelos própria, com teto de gasto, separada
  * do agente usado em produção); sem `model`, pelo agente do LYNN (o mesmo das telas: evite em lote).
  */
-export async function loadZendeskCases(out: string, limit: number, opts: { model?: string; filter?: QueueFilter } = {}) {
+export async function loadZendeskCases(out: string, limit: number, opts: { model?: string; filter?: QueueFilter; retryErrors?: boolean } = {}) {
   const filter = opts.filter ?? "util";
   const queueFile = path.join(out, QUEUE_FILE);
   if (!fs.existsSync(queueFile)) throw new Error(`Fila não encontrada: rode "npm run casos -- fila-zendesk" antes.`);
   const doneFile = path.join(out, DONE_FILE);
   const done = new Set<string>();
-  if (fs.existsSync(doneFile)) for (const l of fs.readFileSync(doneFile, "utf8").split("\n")) if (l.trim()) done.add((JSON.parse(l) as { id: string }).id);
+  // Vale o último registro de cada ticket. Com retryErrors, o que terminou em "erro" (resposta malformada
+  // da IA) volta para a fila.
+  const last = new Map<string, string>();
+  if (fs.existsSync(doneFile)) for (const l of fs.readFileSync(doneFile, "utf8").split("\n")) if (l.trim()) { const r = JSON.parse(l) as { id: string; status: string }; last.set(r.id, r.status); }
+  for (const [id, status] of last) if (!(opts.retryErrors && status === "erro")) done.add(id);
 
   const items: QueueItem[] = [];
   const rl = readline.createInterface({ input: fs.createReadStream(queueFile, "utf8"), crlfDelay: Infinity });
