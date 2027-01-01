@@ -54,3 +54,6 @@ fluig/dist/
 scripts/eval/resultados/
 # carga de casos (Zendesk/Jira/KCS): descoberta e amostras com dados do suporte
 scripts/cases/saida/
+
+# Scripts e saídas temporárias de verificação
+.tl-*
