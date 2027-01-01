@@ -24,10 +24,13 @@ import { prepareTicket, type PreparedTicket } from "../../src/modules/cases/prep
 import { relevanceSkip } from "../../src/modules/cases/relevance";
 import { ZENDESK_CASE_GROUPS, type ResolvedCase, type SourceTicket, type TicketComment } from "../../src/modules/cases/types";
 import { getAdminClient } from "../ingest/lib/db";
+import { ProxyError, proxyChat, readProxyConfig } from "../../src/modules/assistant/lynn-proxy-core";
+import { withBackoff } from "./compare-models";
 import type { BigQuery } from "./bigquery";
 import { ZENDESK_DATASET, zendeskAuthor } from "./zendesk";
 
 const GB = 1024 ** 3;
+/** Pausa entre tickets: o Proxy recusou (429) chamadas seguidas sem espera. */
 const PAUSE_MS = 3500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const quoted = (list: readonly string[]) => list.map((g) => `'${g.replace(/'/g, "\\'")}'`).join(", ");
@@ -166,7 +169,20 @@ async function saveCase(db: ReturnType<typeof getAdminClient>, c: ResolvedCase) 
   if (ref.error) throw new Error(`support_case_refs: ${ref.error.message}`);
 }
 
-export async function loadZendeskCases(out: string, limit: number) {
+/**
+ * Fila "util": só tickets com linha de log/stack trace (ligam o caso ao erro do server.log) ou
+ * classificados como dúvida pela regra (orientação). Erros descritos sem log e indefinidos ficam para
+ * depois. "todos": a fila inteira.
+ */
+export type QueueFilter = "util" | "todos";
+const inFilter = (p: PreparedTicket, filter: QueueFilter) => filter === "todos" || p.signals.length > 0 || p.rule.kind === "duvida";
+
+/**
+ * Extração: com `model`, pelo Proxy do LYNN (chave de modelos própria, com teto de gasto, separada
+ * do agente usado em produção); sem `model`, pelo agente do LYNN (o mesmo das telas: evite em lote).
+ */
+export async function loadZendeskCases(out: string, limit: number, opts: { model?: string; filter?: QueueFilter } = {}) {
+  const filter = opts.filter ?? "util";
   const queueFile = path.join(out, QUEUE_FILE);
   if (!fs.existsSync(queueFile)) throw new Error(`Fila não encontrada: rode "npm run casos -- fila-zendesk" antes.`);
   const doneFile = path.join(out, DONE_FILE);
@@ -186,21 +202,37 @@ export async function loadZendeskCases(out: string, limit: number) {
   }
   // Do mais recente para o mais antigo (o que mais se parece com o Fluig de hoje primeiro).
   items.sort((a, b) => (b.solvedAt ?? "").localeCompare(a.solvedAt ?? ""));
-  const pending = items.filter((i) => !done.has(i.prepared.ticket.id));
-  console.log(`Fila: ${items.length.toLocaleString("pt-BR")} · já processados: ${done.size.toLocaleString("pt-BR")} · nesta rodada: ${Math.min(limit, pending.length)}`);
+  const pending = items.filter((i) => !done.has(i.prepared.ticket.id) && inFilter(i.prepared, filter));
+  console.log(`Fila: ${items.length.toLocaleString("pt-BR")} · já processados: ${done.size.toLocaleString("pt-BR")} · filtro ${filter}: ${pending.length.toLocaleString("pt-BR")} pendentes · nesta rodada: ${Math.min(limit, pending.length)} · extração: ${opts.model ? `Proxy ${opts.model}` : "agente do LYNN"}`);
 
   const cfg = readLynnConfig();
-  if (!cfg.ok) throw new Error(cfg.error);
+  const proxy = readProxyConfig();
+  if (opts.model && !proxy.ok) throw new Error(proxy.error);
+  if (!opts.model && !cfg.ok) throw new Error(cfg.error);
+  const extract = async (content: string): Promise<{ text: string; traceId: string | null }> => {
+    if (opts.model && proxy.ok) {
+      const r = await withBackoff(() =>
+        proxyChat(proxy.config, fetchTransport, {
+          model: opts.model!,
+          messages: [{ role: "system", content: EXTRACTION_SYSTEM }, { role: "user", content }],
+          temperature: 0,
+          json: true,
+          metadata: { app: "fluig-hubble", task: "extracao-casos-zendesk" },
+        }),
+      );
+      return { text: r.text, traceId: null };
+    }
+    if (!cfg.ok) throw new Error(cfg.error);
+    return runWithRetry(() => runLynnAgent(cfg.config, fetchTransport, { content: buildLynnContent({ system: EXTRACTION_SYSTEM, turns: [{ role: "user", content }] }), timeoutMs: 120_000 }));
+  };
   const db = getAdminClient();
   const log = fs.createWriteStream(doneFile, { flags: "a", encoding: "utf8" });
   const tally = { gravados: 0, fora: 0, erros: 0 };
   for (const item of pending.slice(0, limit)) {
     const p = item.prepared;
-    let result: { id: string; at: string; status: "gravado" | "fora" | "erro"; motivo?: string; confianca?: number; trace?: string | null };
+    let result: { id: string; at: string; status: "gravado" | "fora" | "erro"; motivo?: string; confianca?: number; trace?: string | null; modelo?: string };
     try {
-      const { text, traceId } = await runWithRetry(() =>
-        runLynnAgent(cfg.config, fetchTransport, { content: buildLynnContent({ system: EXTRACTION_SYSTEM, turns: [{ role: "user", content: renderTicket(p.ticket, p.comments) }] }), timeoutMs: 120_000 }),
-      );
+      const { text, traceId } = await extract(renderTicket(p.ticket, p.comments));
       const r = toResolvedCase(parseModelJson(text), p.ticket, p.comments, p.signals, p.rule.kind);
       const why = r.case ? relevanceSkip(r.case) : (r.skip ?? r.errors.join("; "));
       if (r.case && !why) {
@@ -212,8 +244,8 @@ export async function loadZendeskCases(out: string, limit: number) {
         result = { id: p.ticket.id, at: new Date().toISOString(), status: r.errors.length && !r.case ? "erro" : "fora", motivo: why ?? "?", trace: traceId };
       }
     } catch (e) {
-      if (e instanceof LynnError && (e.kind === "rate-limit" && /budget/i.test(e.message))) {
-        console.log("Budget do LYNN esgotado: parando (o que já foi feito está salvo).");
+      if ((e instanceof LynnError && e.kind === "rate-limit" && /budget/i.test(e.message)) || (e instanceof ProxyError && !e.retryable && /budget|gasto|exceed/i.test(e.message))) {
+        console.log("Teto de gasto atingido: parando (o que já foi feito está salvo).");
         break;
       }
       tally.erros++;
@@ -222,7 +254,7 @@ export async function loadZendeskCases(out: string, limit: number) {
       await sleep(PAUSE_MS);
       continue;
     }
-    log.write(`${JSON.stringify(result)}\n`);
+    log.write(`${JSON.stringify({ ...result, modelo: opts.model ?? "agente" })}\n`);
     console.log(`  ${result.id} · ${result.status}${result.motivo ? ` · ${result.motivo.slice(0, 120)}` : ""}${result.confianca !== undefined ? ` · ${result.confianca}` : ""}`);
     await sleep(PAUSE_MS);
   }
