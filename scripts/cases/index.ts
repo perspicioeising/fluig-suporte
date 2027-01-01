@@ -13,6 +13,7 @@ import { BigQuery } from "./bigquery";
 import { sample } from "./sample";
 import { sampleZendesk } from "./zendesk";
 import { buildZendeskQueue, loadZendeskCases } from "./zendesk-load";
+import { compareModels } from "./compare-models";
 
 const OUT = path.join("scripts", "cases", "saida");
 const args = process.argv.slice(2);
@@ -105,6 +106,7 @@ async function main() {
     const twoYears = new Date(Date.now() - 730 * 86_400_000).toISOString().slice(0, 10);
     return buildZendeskQueue(BigQuery.fromEnv(), OUT, opt("desde") ?? twoYears, Number(opt("max-gb") ?? 120));
   }
+  if (cmd === "comparar-modelos") return compareModels(OUT, (opt("modelos") ?? "gpt-4.1-mini,gpt-4.1-nano").split(",").map((m) => m.trim()).filter(Boolean), Number(opt("n") ?? 20));
   if (cmd === "carregar-zendesk") return loadZendeskCases(OUT, Number(opt("limite") ?? 200));
   if (cmd === "amostra-zendesk") return sampleZendesk(BigQuery.fromEnv(), OUT, Number(opt("n") ?? 20), Number(opt("max-gb") ?? 120));
   if (cmd === "amostra") return sample(BigQuery.fromEnv(), JIRA, OUT, Number(opt("n") ?? 10));

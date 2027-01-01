@@ -202,3 +202,15 @@ test("anonymizeTicketText: e-mail colado, número pontuado e nome em saudação/
   assert.equal(anonymizeTicketText("Att,\nMaria Souza"), "Att,\n<nome>");
   assert.equal(anonymizeTicketText("Reinicie o Solr e valide."), "Reinicie o Solr e valide.");
 });
+
+test("isGrounded: junta de trechos de comentários diferentes vale só se cada parte for literal", async () => {
+  const { isGrounded } = await import("../src/modules/cases/extract");
+  const cs = [
+    { id: "c1", author: "cliente" as const, public: true, createdAt: "", body: "As solicitações ficaram paradas na etapa de integração." },
+    { id: "c2", author: "agente" as const, public: true, createdAt: "", body: "Preparamos um script que encerra as cópias extras das tarefas." },
+  ];
+  const junta = "As solicitações ficaram paradas na etapa de integração.\n\nPreparamos um script que encerra as cópias extras das tarefas.";
+  assert.deepEqual(isGrounded(junta, "c1 e c2", cs), { ok: true, commentId: "c1" });
+  assert.equal(isGrounded("As solicitações ficaram paradas.\n\nRodamos um script novo que resolveu tudo.", "c1, c2", cs).ok, false, "parte inventada derruba a evidência");
+  assert.deepEqual(isGrounded("Preparamos um script que encerra as cópias extras", "c9", cs), { ok: true, commentId: "c2" }, "id errado: acha no comentário certo");
+});
