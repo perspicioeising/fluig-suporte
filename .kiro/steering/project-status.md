@@ -46,7 +46,13 @@ Todas as telas do `modules.md` existem e compilam. As fontes de IA (Assistente, 
 
 ## Lacunas e pontos de atenção
 
-- **Zendesk na LYNN Data:** view `shd_totvs_monitoriaqa_base_de_dados_do_zendesk` (Zendesk inteiro da TOTVS, ~14 mi de tickets). Escopo aprovado em `ZENDESK_CASE_GROUPS` (`cases/types.ts`), status solved/closed, desde 2020. Amostra: `npm run casos -- amostra-zendesk --n=20` (~80 GB lidos; views sem partição cobram a coluna inteira: `tags` 50 GB, campos personalizados 119 GB, texto dos comentários 69 GB). Carga em `support_cases` ainda não feita. Se a GSA for recusada ("Invalid JWT Signature"), compare o `private_key_id` do arquivo com as chaves ativas em `googleapis.com/service_accounts/v1/metadata/x509/<conta>`.
+- **Casos do Zendesk** (LYNN Data, view `shd_totvs_monitoriaqa_base_de_dados_do_zendesk`, o Zendesk inteiro da TOTVS):
+  - Escopo: `CASE_GROUPS` (`cases/types.ts`: 6 squads do Fluig, Prime Fluig, Consultoria/Fabrica), status solved/closed, sem fundidos, de 2025 em diante (depois ampliar até 2020).
+  - Relevância (`cases/relevance.ts`): só diagnóstico (erro com solução) ou orientação (dúvida com resposta técnica), escopo Fluig, confiança ≥ 0,6; pedido operacional fica fora.
+  - Carga em duas fases: `npm run casos -- fila-zendesk` (uma leitura, ~80 GB; anonimiza antes de gravar a fila em `scripts/cases/saida/`) e `npm run casos -- carregar-zendesk --limite=N` (retomável; grava `support_cases`, `support_case_signals`, `support_case_refs`).
+  - Fila de 01/2027: 26.193 tickets. Views sem partição cobram a coluna inteira (`tags` 50 GB, campos personalizados 119 GB, texto dos comentários 69 GB): não leia essas colunas sem necessidade.
+  - GSA recusada ("Invalid JWT Signature"): compare o `private_key_id` do arquivo com as chaves ativas em `googleapis.com/service_accounts/v1/metadata/x509/<conta>`.
+  - Regex de anonimização rodam sobre textos grandes (base64 em comentários): evite padrões com custo quadrático (ex.: `[\w]*X@`); use lookbehind para começar no início da sequência.
 
 - **Poucos casos de teste:** só 1 avaliação virou caso de teste. O `npm run avaliar` mede pouco até a fila de avaliações ser revisada.
 - **Casos resolvidos e KCS vazios:** o código do módulo `cases` e da ingestão `kcs` existe, mas não há dados. Nada na análise depende deles hoje.

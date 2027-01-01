@@ -27,6 +27,7 @@ Como uma pergunta no chat do log vira resposta, e onde mexer para a resposta mel
 - `withDetectedIssues(logEvidenceOf(pergunta), regras detectadas)`. Cada regra traz o documento "Regra do Hubble" (`ruleDocument`), o artigo de `reference` e a busca `kbQuery`. Mensagens de log coladas na pergunta trazem os artigos que citam a mesma mensagem (índice `log-citations`).
 - Identificadores → entradas do catálogo; glossário pt→en (`glossary.ts`); full-text `search_kb_chunks`; busca semântica no LYNN em paralelo; `REFERENCE_TRIGGERS` (injeta um artigo pelo título quando a pergunta casa um tema).
 - `mergeSources` (vagas para palavra-chave e semântica) → `expandAdjacent` (trechos vizinhos; artigo pequeno vai inteiro).
+- **Casos resolvidos** (`relatedCases`, até 3, DEPOIS da documentação oficial, tipo `caso`): tickets do Zendesk já extraídos em `support_cases`. Primeiro pela assinatura do erro (`matchCasesBySignals`: log colado na pergunta e, no chat do log, o próprio contexto via `caseText`), depois por palavras (`searchCasesByText`). Índice em memória com cache (`cases/case-index-server.ts`, tag `support-cases`). Os prompts mandam citar com "(Orientação do time de suporte Fluig.)" e preferir o oficial quando divergir. Análise do log: `/api/support/cases` + cartão **Casos resolvidos parecidos** (o número do ticket só volta pela RLS de `support_case_refs`).
 
 ## Como estender (do mais genérico ao mais específico)
 
