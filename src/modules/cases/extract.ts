@@ -92,7 +92,8 @@ export function renderTicket(t: SourceTicket, cleaned: TicketComment[]): string 
 
 const Field = z.object({ valor: z.string().min(1), evidencia: z.string().min(1), comentario: z.string().min(1) });
 export const ExtractionSchema = z.object({
-  tipo: z.enum(["erro", "duvida"]),
+  // Valor fora da lista (ex.: "indefinido", "pedido") não derruba a extração: vale a regra do ticket.
+  tipo: z.enum(["erro", "duvida"]).nullable().catch(null),
   titulo: z.string().min(3).max(200),
   resolvido: z.boolean(),
   versao_fluig: z.string().max(40).nullable().optional(),
@@ -241,10 +242,11 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
     cause = null;
   }
   const resolution = ground("solução", x.solucao, true);
-  const answer = x.tipo === "duvida" ? ground("resposta", x.resposta, true) : null;
+  const answer = x.tipo === "duvida" || (x.tipo === null && ruleKind === "duvida") ? ground("resposta", x.resposta, true) : null;
   // Regra e IA discordam com força: fica a regra (stack trace no ticket é evidência objetiva).
-  const kind: CaseKind = ruleKind !== "indefinido" && ruleKind !== x.tipo && signals.length > 0 ? ruleKind : x.tipo;
-  if (kind !== x.tipo) notes.push(`tipo ajustado para ${kind}: há log de erro no ticket`);
+  const kind: CaseKind = x.tipo === null ? ruleKind : ruleKind !== "indefinido" && ruleKind !== x.tipo && signals.length > 0 ? ruleKind : x.tipo;
+  if (x.tipo === null) notes.push(`tipo da IA fora da lista: usado o da regra (${kind})`);
+  else if (kind !== x.tipo) notes.push(`tipo ajustado para ${kind}: há log de erro no ticket`);
 
   // Manutenção com correção publicada: "corrigido na versão X" vale como causa e solução (é o que o
   // suporte usa: atualizar). A versão vem do Jira, não da IA.
