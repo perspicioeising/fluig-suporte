@@ -214,3 +214,20 @@ test("isGrounded: junta de trechos de comentários diferentes vale só se cada p
   assert.equal(isGrounded("As solicitações ficaram paradas.\n\nRodamos um script novo que resolveu tudo.", "c1, c2", cs).ok, false, "parte inventada derruba a evidência");
   assert.deepEqual(isGrounded("Preparamos um script que encerra as cópias extras", "c9", cs), { ok: true, commentId: "c2" }, "id errado: acha no comentário certo");
 });
+
+test("anonimização: prefixo do assunto, metadados de ticket migrado e nomes comuns", async () => {
+  const { anonymizeTicketText, cleanComment, cleanSubject } = await import("../src/modules/cases/clean");
+  assert.equal(cleanSubject("[ONCOCLINICAS - 300-57952 - 5230851] - Erro para integrar"), "Erro para integrar");
+  assert.equal(cleanComment("--- Original Ticket Metadata ---\nOriginal Requester Name: Fulana Tal\nOriginal Organization: ACME\nO erro continua."), "O erro continua.");
+  assert.equal(anonymizeTicketText("Rodrigo conforme informei, o chamado foi finalizado."), "<nome> conforme informei, o chamado foi finalizado.");
+  assert.equal(anonymizeTicketText("Falei com Maria Souza ontem."), "Falei com <nome> ontem.");
+  assert.equal(anonymizeTicketText("Fuso America/Sao_Paulo e servidor em São Paulo."), "Fuso America/Sao_Paulo e servidor em São Paulo.");
+  assert.equal(anonymizeTicketText("Reinicie o Fluig e o Solr."), "Reinicie o Fluig e o Solr.");
+});
+
+test("isGrounded: <nome> na evidência vale pelo nome do comentário", async () => {
+  const { isGrounded } = await import("../src/modules/cases/extract");
+  const cs = [{ id: "c1", author: "agente" as const, public: true, createdAt: "", body: "Rodrigo, reinstalamos o serviço ECMDocumentService e a integração voltou." }];
+  assert.equal(isGrounded("<nome>, reinstalamos o serviço ECMDocumentService e a integração voltou.", "c1", cs).ok, true);
+  assert.equal(isGrounded("<nome> <nome>", "c1", cs).ok, false, "só marcador não é evidência");
+});

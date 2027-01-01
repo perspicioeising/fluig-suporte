@@ -52,6 +52,7 @@ Todas as telas do `modules.md` existem e compilam. As fontes de IA (Assistente, 
   - Carga em duas fases: `npm run casos -- fila-zendesk` (uma leitura, ~80 GB; anonimiza antes de gravar a fila em `scripts/cases/saida/`) e `npm run casos -- carregar-zendesk --limite=N` (retomável; grava `support_cases`, `support_case_signals`, `support_case_refs`).
   - Fila de 01/2027: 26.193 tickets. Views sem partição cobram a coluna inteira (`tags` 50 GB, campos personalizados 119 GB, texto dos comentários 69 GB): não leia essas colunas sem necessidade.
   - GSA recusada ("Invalid JWT Signature"): compare o `private_key_id` do arquivo com as chaves ativas em `googleapis.com/service_accounts/v1/metadata/x509/<conta>`.
+  - Anonimização em camadas (`cases/clean.ts`): nomes conhecidos do ticket, saudação/despedida, lista de nomes comuns (`person-names.ts`), prefixo do assunto (`cleanSubject`), metadados de ticket migrado; a IA troca nomes por `<nome>` na evidência e `isGrounded` aceita o marcador. Depois de reforçar regras: `npm run casos -- reanonimizar`. Comparação de modelos: `comparar-modelos` e `revisar --ids=` (Proxy em `assistant/lynn-proxy-core.ts`, chave `LYNN_PROXY_KEY`).
   - Regex de anonimização rodam sobre textos grandes (base64 em comentários): evite padrões com custo quadrático (ex.: `[\w]*X@`); use lookbehind para começar no início da sequência.
 
 - **Poucos casos de teste:** só 1 avaliação virou caso de teste. O `npm run avaliar` mede pouco até a fila de avaliações ser revisada.

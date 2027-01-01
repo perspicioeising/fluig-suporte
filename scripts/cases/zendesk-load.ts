@@ -18,7 +18,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { createHash } from "node:crypto";
 import { buildLynnContent, fetchTransport, LynnError, readLynnConfig, runLynnAgent } from "../../src/modules/assistant/lynn-core";
-import { anonymizeTicketText } from "../../src/modules/cases/clean";
+import { anonymizeTicketText, cleanSubject } from "../../src/modules/cases/clean";
 import { EXTRACTION_SYSTEM, parseModelJson, renderTicket, toResolvedCase } from "../../src/modules/cases/extract";
 import { prepareTicket, type PreparedTicket } from "../../src/modules/cases/prepare";
 import { relevanceSkip } from "../../src/modules/cases/relevance";
@@ -104,7 +104,7 @@ export async function buildZendeskQueue(bq: BigQuery, out: string, since: string
       return;
     }
     // Nada que identifique o cliente vai para o disco: o assunto é anonimizado e os nomes saem.
-    const ticket = { ...prepared.ticket, subject: anonymizeTicketText(prepared.ticket.subject, t.knownNames), comments: [], knownNames: [] };
+    const ticket = { ...prepared.ticket, subject: anonymizeTicketText(cleanSubject(prepared.ticket.subject), t.knownNames), comments: [], knownNames: [] };
     const item: QueueItem = { solvedAt: row.date_solved, prepared: { ...prepared, ticket } };
     stream.write(`${JSON.stringify(item)}\n`);
     queued++;
@@ -175,7 +175,15 @@ export async function loadZendeskCases(out: string, limit: number) {
 
   const items: QueueItem[] = [];
   const rl = readline.createInterface({ input: fs.createReadStream(queueFile, "utf8"), crlfDelay: Infinity });
-  for await (const line of rl) if (line.trim()) items.push(JSON.parse(line) as QueueItem);
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    const item = JSON.parse(line) as QueueItem;
+    const p = item.prepared;
+    p.ticket.subject = anonymizeTicketText(cleanSubject(p.ticket.subject));
+    p.comments = p.comments.map((c) => ({ ...c, body: anonymizeTicketText(c.body) }));
+    p.signals = p.signals.map((s) => ({ ...s, message: anonymizeTicketText(s.message) }));
+    items.push(item);
+  }
   // Do mais recente para o mais antigo (o que mais se parece com o Fluig de hoje primeiro).
   items.sort((a, b) => (b.solvedAt ?? "").localeCompare(a.solvedAt ?? ""));
   const pending = items.filter((i) => !done.has(i.prepared.ticket.id));

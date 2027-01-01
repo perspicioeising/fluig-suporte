@@ -32,7 +32,7 @@ Regras obrigatórias:
 4. Se o ticket não informar o campo, use null. É melhor null do que um palpite.
 5. "causa" só com confirmada=true quando o ticket mostrar que a correção resolveu (o cliente confirmou, ou o agente informou a causa e o encerramento). Suposições do tipo "pode ser", "talvez", "verifique se" ficam com confirmada=false.
 6. "solucao" descreve o que foi feito para resolver, em passos curtos no imperativo ("Ajuste o parâmetro X para Y no standalone.xml"). Não inclua o que foi tentado e não funcionou.
-7. Não escreva nomes de pessoas, empresas, e-mails, servidores ou dados de cliente; use termos genéricos ("o cliente", "o servidor").
+7. Não escreva nomes de pessoas, empresas, e-mails, servidores ou dados de cliente; use termos genéricos ("o cliente", "o servidor"). Na "evidencia", troque qualquer nome de pessoa ou empresa por <nome>, mantendo o resto do trecho literal.
 8. "tipo": "erro" quando há falha, mensagem de erro ou comportamento incorreto; "duvida" quando é pergunta de uso ou configuração sem falha.
 8a. Issues do Jira: comentários marcados [CHAVE · Tipo] são do time do produto. O Jira registra o pedido e a análise, mas em geral NÃO traz a solução dada ao cliente (ela fica no Zendesk). Só preencha "solucao" ou "resposta" se o texto disser explicitamente o que foi feito e que resolveu; análise, reprodução ou encaminhamento não são solução. Em "Manutenção", não invente versão (as versões corrigidas vêm do Jira, fora do texto).
 10. "escopo": "fluig" quando o problema acontece no uso, instalação, atualização, configuração ou customização do Fluig e dos seus componentes (Solr, Identity, mensageria, requisitos de banco e servidor exigidos pelo Fluig); "fora" quando o problema e a solução estão fora do Fluig (restauração ou backup de banco, ferramentas internas como Bamboo ou Jenkins, outro produto, infraestrutura sem relação com o Fluig); "indefinido" quando o ticket não deixa claro. O grupo do atendimento não decide o escopo. Em "escopo_motivo", diga em uma frase por quê.
@@ -128,13 +128,31 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9<>]+/g, " ")
     .trim();
 
+/**
+ * Marcador da anonimização dentro da evidência (<nome>, <e mail>...): vale por 1 a 4 palavras do
+ * comentário, que pode ter o nome original (anonimizado depois) ou o mesmo marcador.
+ */
+const PLACEHOLDER = /<[a-z ]{2,20}>/g;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function contains(body: string, e: string): boolean {
+  if (body.includes(e)) return true;
+  if (!PLACEHOLDER.test(e)) return false;
+  PLACEHOLDER.lastIndex = 0;
+  const literal = e.split(PLACEHOLDER).map((x) => x.trim()).filter(Boolean);
+  // Sem texto literal suficiente fora dos marcadores, não vale como evidência.
+  if (literal.join(" ").length < 12) return false;
+  const re = new RegExp(e.split(PLACEHOLDER).map((x) => escapeRe(x.trim())).join("\\s*(?:\\S+(?:\\s+\\S+){0,3})?\\s*"));
+  return re.test(body);
+}
+
 /** O trecho existe no comentário indicado (ou, se o id veio errado, em algum comentário)? */
 function groundedOnce(e: string, ids: string[], comments: TicketComment[]): string | null {
   for (const id of ids) {
     const c = comments.find((k) => k.id === id);
-    if (c && norm(c.body).includes(e)) return c.id;
+    if (c && contains(norm(c.body), e)) return c.id;
   }
-  return comments.find((c) => norm(c.body).includes(e))?.id ?? null;
+  return comments.find((c) => contains(norm(c.body), e))?.id ?? null;
 }
 
 /**

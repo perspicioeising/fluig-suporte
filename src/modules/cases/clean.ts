@@ -5,6 +5,7 @@
  * os nomes conhecidos do ticket). O trecho de log é preservado (é a evidência). Código puro.
  */
 import { anonymize } from "@/modules/feedback/anonymize";
+import { COMMON_FIRST_NAMES } from "./person-names";
 
 const ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
 
@@ -38,6 +39,11 @@ const SIGNATURE_START = [
 
 /** Linhas sem conteúdo técnico (cumprimentos, avisos automáticos, rodapés de pesquisa). */
 const NOISE_LINES = [
+  // Ticket migrado: bloco de metadados com nome do solicitante, do agente e da organização.
+  /^\s*-{2,}\s*Original Ticket Metadata\s*-{2,}/i,
+  /^\s*Original (?:Requester|Agent|Submitter|Assignee) (?:Name|Email)\s*:/i,
+  /^\s*Original Organization\s*:/i,
+  /^\s*Source Group\s*:/i,
   /^\s*(?:Olá|Oi|Bom dia|Boa tarde|Boa noite|Prezad[oa]s?|Caro|Hello|Hi)\b[^.\n]{0,60}[,!.]?\s*$/i,
   /^\s*(?:Este é um e-mail automático|Esta mensagem foi enviada automaticamente|Não responda este e-mail)/i,
   /^\s*(?:Avalie (?:o|nosso) atendimento|Como você avalia|Responda a pesquisa)/i,
@@ -86,6 +92,14 @@ export function cleanComment(raw: string): string {
   return t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/**
+ * Assunto do ticket sem o prefixo entre colchetes que as equipes usam para identificar o cliente
+ * ("[ONCOCLINICAS - 300-57952 - 5230851] - Erro..."), que não tem conteúdo técnico.
+ */
+export function cleanSubject(subject: string): string {
+  return subject.replace(/^\s*(?:\[[^\]\n]{0,160}\]\s*[-–:|]?\s*)+/, "").trim();
+}
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Telefones brasileiros e internacionais comuns: (11) 91234-5678, +55 11 3333-4444. */
@@ -103,6 +117,11 @@ const GREETING_NAME = new RegExp(`\\b(Ol[aá]|Oi|Bom dia|Boa tarde|Boa noite|Pre
 /** Nome antes de saudação ("Bárbara, boa tarde") ou depois da despedida ("Att, Maria Souza"). */
 const NAME_GREETING = new RegExp(`(^|[\\n.!?]\\s*)(${NAME})(,\\s*(?:bom dia|boa tarde|boa noite|tudo bem))`, "gu");
 const SIGN_OFF_NAME = new RegExp(`\\b(Att\\.?|Atenciosamente|Abra[cç]os?|Obrigad[oa]|Grat[oa])([,!.]?\\s*\\n?\\s*)(${NAME})`, "gu");
+/**
+ * Nome comum da lista (person-names.ts) no começo de frase, antes de vírgula ou com sobrenome:
+ * "Rodrigo conforme informei", "Bárbara, boa tarde", "falei com Maria Souza".
+ */
+const LISTED_NAME = /(^|[\n.!?:;]\s*|\s)([A-ZÀ-Ý][\p{Ll}]{2,})((?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ý][\p{Ll}]+){0,3})(?=[\s,.!?;:)]|$)/gu;
 const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
 
 /**
@@ -118,7 +137,11 @@ export function anonymizeTicketText(text: string, knownNames: string[] = []): st
     .replace(ENV_ID, "$1$2<id>")
     .replace(GREETING_NAME, "$1$2<nome>")
     .replace(NAME_GREETING, "$1<nome>$3")
-    .replace(SIGN_OFF_NAME, "$1$2<nome>");
+    .replace(SIGN_OFF_NAME, "$1$2<nome>")
+    .replace(LISTED_NAME, (m: string, pre: string, first: string, _rest: string, offset: number, all: string) =>
+      // "São Paulo", "Santa Maria": lugar, não pessoa.
+      COMMON_FIRST_NAMES.has(first) && !/\b(?:S[ãa]o|Santa|Santo|Vila|Rua|Av\.?|Avenida)\s*$/i.test(all.slice(Math.max(0, offset - 12), offset) + pre) ? `${pre}<nome>` : m,
+    );
   const names = [...new Set(knownNames.map((n) => n.trim()).filter((n) => n.replace(/[^\p{L}]/gu, "").length >= 3))].sort((a, b) => b.length - a.length);
   for (const n of names) t = t.replace(new RegExp(`(?<![\\p{L}\\d])${escape(n)}(?![\\p{L}\\d])`, "giu"), "<nome>");
   return t;
