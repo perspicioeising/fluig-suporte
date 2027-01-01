@@ -36,11 +36,15 @@ Regras obrigatórias:
 8. "tipo": "erro" quando há falha, mensagem de erro ou comportamento incorreto; "duvida" quando é pergunta de uso ou configuração sem falha.
 8a. Issues do Jira: comentários marcados [CHAVE · Tipo] são do time do produto. O Jira registra o pedido e a análise, mas em geral NÃO traz a solução dada ao cliente (ela fica no Zendesk). Só preencha "solucao" ou "resposta" se o texto disser explicitamente o que foi feito e que resolveu; análise, reprodução ou encaminhamento não são solução. Em "Manutenção", não invente versão (as versões corrigidas vêm do Jira, fora do texto).
 10. "escopo": "fluig" quando o problema acontece no uso, instalação, atualização, configuração ou customização do Fluig e dos seus componentes (Solr, Identity, mensageria, requisitos de banco e servidor exigidos pelo Fluig); "fora" quando o problema e a solução estão fora do Fluig (restauração ou backup de banco, ferramentas internas como Bamboo ou Jenkins, outro produto, infraestrutura sem relação com o Fluig); "indefinido" quando o ticket não deixa claro. O grupo do atendimento não decide o escopo. Em "escopo_motivo", diga em uma frase por quê.
+11. "utilidade": para que o caso serve a quem diagnostica ou orienta no Fluig.
+   - "diagnostico": falha ou comportamento incorreto com causa e/ou correção reaproveitável (erro, mensagem, log, configuração, customização).
+   - "orientacao": dúvida de uso, configuração, instalação, atualização ou desenvolvimento com uma resposta técnica reaproveitável por outro cliente (como fazer, onde configurar, qual o comportamento esperado, qual artigo segue).
+   - "operacional": pedido de serviço que a equipe apenas executou, sem orientação reaproveitável (renomear ambiente, enviar arquivo ou relatório, informar espaço em disco, aplicar patch ou reiniciar a pedido, liberar ou bloquear acesso, criar usuário, agendar janela, cópia de base).
 9. Responda em português do Brasil e APENAS com o JSON, sem texto antes ou depois.
 
 Formato:
 {"tipo":"erro"|"duvida","titulo":string,"resolvido":boolean,"versao_fluig":string|null,
- "escopo":"fluig"|"fora"|"indefinido","escopo_motivo":string|null,
+ "escopo":"fluig"|"fora"|"indefinido","escopo_motivo":string|null,"utilidade":"diagnostico"|"orientacao"|"operacional",
  "problema":{"valor":string,"evidencia":string,"comentario":string}|null,
  "causa":{"valor":string,"evidencia":string,"comentario":string,"confirmada":boolean}|null,
  "solucao":{"valor":string,"evidencia":string,"comentario":string}|null,
@@ -51,7 +55,7 @@ Formato:
 
 Exemplo de saída:
 {"tipo":"erro","titulo":"Login SAML recusado: usuário sem vínculo no Identity","resolvido":true,"versao_fluig":"1.8.2",
- "escopo":"fluig","escopo_motivo":"Falha no login do Fluig pelo Identity.",
+ "escopo":"fluig","escopo_motivo":"Falha no login do Fluig pelo Identity.","utilidade":"diagnostico",
  "problema":{"valor":"Usuários não conseguem entrar pelo SAML após a migração.","evidencia":"após a migração ninguém consegue logar pelo SAML","comentario":"c1"},
  "causa":{"valor":"Os usuários não estavam vinculados no Identity.","evidencia":"os usuários não estavam vinculados ao Identity, por isso o login era recusado","comentario":"c4","confirmada":true},
  "solucao":{"valor":"Vincule os usuários no Identity e refaça a sincronização.","evidencia":"realizamos o vínculo dos usuários e a sincronização, o login voltou a funcionar","comentario":"c4"},
@@ -94,6 +98,7 @@ export const ExtractionSchema = z.object({
   versao_fluig: z.string().max(40).nullable().optional(),
   escopo: z.enum(["fluig", "fora", "indefinido"]).catch("indefinido").optional(),
   escopo_motivo: z.string().max(400).nullable().optional(),
+  utilidade: z.enum(["diagnostico", "orientacao", "operacional"]).nullable().optional().catch(null),
   problema: Field.nullable().optional(),
   causa: Field.extend({ confirmada: z.boolean() }).nullable().optional(),
   solucao: Field.nullable().optional(),
@@ -230,6 +235,7 @@ export function toResolvedCase(raw: unknown, ticket: SourceTicket, cleaned: Tick
       resolution,
       answer,
       fluigVersion: x.versao_fluig ?? ticket.fluigVersion ?? null,
+      usefulness: x.utilidade ?? null,
       scope,
       signals,
       confidence: Math.max(0, Math.min(1, Math.round(confidence * 100) / 100)),

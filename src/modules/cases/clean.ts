@@ -89,6 +89,8 @@ export function cleanComment(raw: string): string {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Telefones brasileiros e internacionais comuns: (11) 91234-5678, +55 11 3333-4444. */
+/** Número de ambiente, tenant ou instância (identifica o cliente no Cloud): "ambiente 154254". */
+const ENV_ID = /\b(ambiente|environment|tenant|inst[aâ]ncia|servidor|empresa)([\s:#]+(?:n[ºo°]\.?\s*|id\s*|c[oó]digo\s*)?[:#]?\s*)\d{4,}\b/giu;
 const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
 
 /**
@@ -97,7 +99,7 @@ const PHONE = /(?:\+?55[\s.-]?)?\(?\b\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g;
  * trocados por marcadores. Nomes com menos de 3 letras não são trocados (falso positivo).
  */
 export function anonymizeTicketText(text: string, knownNames: string[] = []): string {
-  let t = anonymize(text).replace(PHONE, "<telefone>");
+  let t = anonymize(text).replace(PHONE, "<telefone>").replace(ENV_ID, "$1$2<id>");
   const names = [...new Set(knownNames.map((n) => n.trim()).filter((n) => n.replace(/[^\p{L}]/gu, "").length >= 3))].sort((a, b) => b.length - a.length);
   for (const n of names) t = t.replace(new RegExp(`(?<![\\p{L}\\d])${escape(n)}(?![\\p{L}\\d])`, "giu"), "<nome>");
   return t;

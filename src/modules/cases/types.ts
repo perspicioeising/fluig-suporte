@@ -4,47 +4,32 @@
  * a causa e o que foi feito, cada um com a evidência (trecho) de onde saiu.
  */
 
-/** Grupos do Zendesk cujos tickets alimentam a base (Fluig padrão, Fluig Prime e Identity). */
+/**
+ * Grupos de atendimento do Fluig cujos casos entram na base. É o mesmo escopo nos dois sistemas: o
+ * Zendesk (group_name) e o Jira (campo "Grupo Atendimento Ticket", comparado sem diferenciar caixa).
+ * Escolhidos com o time em 01/2027: squads do Fluig, Prime Fluig e Consultoria/Fábrica. Ficam de fora
+ * os grupos Cloud (AGT, CPT, Suporte e Sustentação: muitos pedidos operacionais) e o Painel Administrativo.
+ */
 export const CASE_GROUPS = [
-  // Fluig padrão
+  "Fluig Squad Portais",
+  "Fluig Squad Integração",
   "Fluig Squad Documentos",
   "Fluig Squad Fundação",
-  "Fluig Squad Integração",
-  "Fluig Squad Portais",
   "Fluig Squad Processos",
-  "TOTVS Collab",
-  // Fluig Prime
-  "AMS Fluig",
-  "Consultoria / Fabrica FLUIG",
+  "Fluig Squad Identidade",
   "Prime Fluig",
-  "Prime Fluig Manutenção",
-  // Identity
-  "Fluig Squad Identity",
+  "Consultoria / Fabrica FLUIG",
 ] as const;
 
-/**
- * Grupos do Zendesk (nome exato em zendesk_gold_tickets.group_name) cujos tickets entram na base,
- * escolhidos com o time em 01/2027: squads do Fluig, Prime Fluig e suporte/sustentação Cloud Fluig.
- * Ficam de fora AGT/CPT Cloud (rotinas de infraestrutura), Painel Administrativo e desativação/migração.
- */
-export const ZENDESK_CASE_GROUPS = [
-  "Fluig Squad Processos",
-  "Fluig Squad Fundação",
-  "Fluig Squad Identidade",
-  "Fluig Squad Portais",
-  "Fluig Squad Integração",
-  "Fluig Squad Documentos",
-  "Prime Fluig",
-  "Suporte Cloud Fluig STD",
-  "Suporte Cloud Fluig Prime",
-  "Sustentação Cloud Fluig STD",
-  "Sustentação Cloud Fluig Prime",
-] as const;
+/** Grupos do Zendesk (nome exato em zendesk_gold_tickets.group_name): os mesmos de CASE_GROUPS. */
+export const ZENDESK_CASE_GROUPS = CASE_GROUPS;
 
 /** Tickets do Zendesk criados a partir desta data entram na base. */
 export const ZENDESK_SINCE = "2020-01-01";
 
 export type CaseKind = "erro" | "duvida" | "indefinido";
+
+export type CaseUsefulness = "diagnostico" | "orientacao" | "operacional";
 
 /**
  * O caso é do Fluig? "fora" = problema e solução fora do produto (restauração de banco, ferramenta
@@ -131,6 +116,8 @@ export type ResolvedCase = {
   fluigVersion: string | null;
   /** Escopo segundo a IA, conferido pelas regras (ver CaseScope). */
   scope: CaseScope;
+  /** Para que o caso serve (IA): diagnóstico, orientação de dúvida ou pedido operacional. Null: não informado. */
+  usefulness?: CaseUsefulness | null;
   signals: LogSignal[];
   /** 0 a 1: quanto o caso é confiável (tem causa e correção sustentadas por trecho). */
   confidence: number;

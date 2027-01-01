@@ -168,3 +168,25 @@ test("prepareTicket (Zendesk): só os grupos escolhidos; Painel Administrativo f
   assert.equal(prepareTicket(ticket({ group: "Fluig Squad Painel Administrativo" })).skip, "grupo fora da lista");
   assert.equal(prepareTicket(ticket({ group: "AGT CLOUD FLUIG STD" })).skip, "grupo fora da lista");
 });
+
+test("relevanceSkip: só entra o que serve ao Fluig Hubble (diagnóstico ou orientação do Fluig)", async () => {
+  const { relevanceSkip } = await import("../src/modules/cases/relevance");
+  const g = (value: string) => ({ value, evidence: value, commentId: "c1" });
+  const base = {
+    kind: "erro" as const, title: "Caso", problem: g("falha"), cause: g("causa"), resolution: g("ajuste"), answer: null,
+    fluigVersion: null, scope: "fluig" as const, usefulness: "diagnostico" as const, signals: [], confidence: 0.85, notes: [],
+    origin: "ticket" as const, fixedIn: [], source: { system: "zendesk" as const, instance: null, id: "1", group: "Prime Fluig", solvedAt: null, jiraKeys: [] },
+  };
+  assert.equal(relevanceSkip(base), null);
+  assert.match(relevanceSkip({ ...base, scope: "indefinido" }) ?? "", /escopo/);
+  assert.match(relevanceSkip({ ...base, usefulness: "operacional" }) ?? "", /operacional/);
+  assert.match(relevanceSkip({ ...base, confidence: 0.5 }) ?? "", /confiança/);
+  assert.equal(relevanceSkip({ ...base, kind: "duvida", resolution: null, answer: g("configure em X"), usefulness: "orientacao" }), null, "dúvida com resposta técnica entra");
+  assert.match(relevanceSkip({ ...base, kind: "duvida", answer: null }) ?? "", /sem resposta/);
+});
+
+test("anonymizeTicketText: número de ambiente do Cloud vira <id>", async () => {
+  const { anonymizeTicketText } = await import("../src/modules/cases/clean");
+  assert.equal(anonymizeTicketText("Renomear ambiente 154254 - De PRODUÇÃO"), "Renomear ambiente <id> - De PRODUÇÃO");
+  assert.equal(anonymizeTicketText("tenant: 98765 e versão 1.8.2"), "tenant: <id> e versão 1.8.2");
+});

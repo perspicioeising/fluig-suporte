@@ -114,6 +114,34 @@ export class BigQuery {
     return Number(r.totalBytesProcessed ?? 0);
   }
 
+  /**
+   * Executa um SELECT e entrega as linhas página por página (o resultado não fica inteiro na memória).
+   * Ler as páginas não cobra de novo: o custo é o da consulta (teto em maxBytes).
+   */
+  async queryEach<T = Record<string, unknown>>(sql: string, opts: { maxBytes: number }, onRows: (rows: T[]) => void | Promise<void>): Promise<number> {
+    assertReadOnly(sql);
+    type Page = { jobReference?: { jobId: string }; jobComplete?: boolean; schema?: { fields: { name: string }[] }; rows?: { f: { v: unknown }[] }[]; pageToken?: string };
+    let page = await this.call<Page>(`/projects/${this.project}/queries`, {
+      method: "POST",
+      body: JSON.stringify({ query: sql, useLegacySql: false, location: this.location, maximumBytesBilled: String(opts.maxBytes), timeoutMs: 60_000, maxResults: 5000 }),
+    });
+    const jobId = page.jobReference?.jobId;
+    let total = 0;
+    for (let i = 0; i < 100_000; i++) {
+      if (page.jobComplete && page.schema) {
+        const names = page.schema.fields.map((f) => f.name);
+        const rows = (page.rows ?? []).map((r) => Object.fromEntries(r.f.map((c, j) => [names[j], c.v])) as T);
+        total += rows.length;
+        if (rows.length) await onRows(rows);
+        if (!page.pageToken) break;
+      }
+      if (!jobId) break;
+      const token = page.pageToken ? `&pageToken=${encodeURIComponent(page.pageToken)}` : "";
+      page = await this.call<Page>(`/projects/${this.project}/queries/${jobId}?location=${this.location}&timeoutMs=60000&maxResults=5000${token}`);
+    }
+    return total;
+  }
+
   /** Executa um SELECT e devolve as linhas como objetos (com paginação). */
   async query<T = Record<string, unknown>>(sql: string, opts: { maxBytes?: number; params?: Record<string, string | number> } = {}): Promise<T[]> {
     assertReadOnly(sql);
