@@ -17,9 +17,9 @@ const STATUS_CLS: Record<FeedbackStatus, string> = {
 
 /** O que cada decisão significa, para quem revisa escolher sem dúvida. */
 const STATUS_HINT: Record<Exclude<FeedbackStatus, "novo">, string> = {
-  revisado: "Causa entendida ou corrigida; não precisa testar de novo.",
-  virou_teste: "Erro importante: entra na exportação para testar a cada mudança.",
-  descartado: "Não procede (clique errado, fora do assunto do Fluig).",
+  revisado: "Lida e resolvida (ou certa). Caso pontual: não precisa ser testada de novo. É o destino da maioria.",
+  virou_teste: "Pergunta de referência, certa ou errada: problema frequente ou crítico que deve continuar certo a cada mudança. Na anotação, a resposta esperada e as URLs que ela deve citar.",
+  descartado: "Não procede: clique errado, fora do assunto do Fluig ou sem como avaliar.",
 };
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -176,7 +176,7 @@ export function ReviewItem({ item }: { item: FeedbackItem }) {
                 onChange={(e) => setNote(e.target.value.slice(0, 2000))}
                 onBlur={() => note !== (item.review_note ?? "") && status !== "novo" && save(status)}
                 rows={4}
-                placeholder="Ex.: faltava o artigo X na base; importado. Deve citar o statistics-enabled."
+                placeholder="Revisado: a causa e o que foi feito. Caso de teste: a resposta esperada e as URLs que ela deve citar (sem URL, o teste não confere a fonte)."
                 className="w-full resize-y rounded-lg bg-surface-2/60 px-3 py-2 text-sm outline-none ring-1 ring-border focus:ring-accent"
               />
             </label>

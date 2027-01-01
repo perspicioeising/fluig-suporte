@@ -662,7 +662,15 @@ Em **/interno/avaliacoes** (atalho no menu para quem é da equipe):
 - Abas **Para revisar**, **Revisadas**, **Casos de teste**, **Descartadas** e **Todas**; busca por texto e filtros por tela, nota (👍/👎), motivo e origem (usuário ou automática).
 - Métricas: total, % de 👎 por superfície e os motivos mais comuns.
 - Cada item mostra a pergunta, a resposta, as fontes citadas e a **versão da configuração** (modelo e regras) que respondeu, para comparar antes e depois de um ajuste.
-- Revisar: **Revisado**, **Virou caso de teste** ou **Descartado**, com anotação. No caso de teste, a anotação guarda a resposta esperada e as URLs que a resposta deveria citar.
+- Revisar, com anotação:
+
+| Status | Quando usar |
+|---|---|
+| **Revisado** | Lida e resolvida (ou a resposta já estava certa). Caso pontual, que não precisa ser testado de novo. É o destino da maioria. |
+| **Virou caso de teste** | Pergunta de **referência**, certa ou errada: um problema frequente ou crítico, ou um tipo de pergunta que ainda não tem representante. Na anotação, a resposta esperada e as URLs que ela deve citar. Resposta certa também entra: ela protege o que funciona contra mudanças que pioram. |
+| **Descartado** | Não procede: clique errado, fora do assunto do Fluig ou sem como avaliar. |
+
+- O conjunto de casos de teste deve ser pequeno e variado (de 30 a 100 perguntas, cobrindo os temas principais). Sem URL na anotação, o teste não confere a fonte, só a resposta.
 - **Exportar casos de teste** baixa um CSV.
 
 ### Avaliação automática
