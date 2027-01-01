@@ -4,12 +4,12 @@ Cole cada arquivo em **Supabase › Authentication › Emails › Templates** (a
 
 | Modelo no Supabase | Arquivo | Assunto |
 |---|---|---|
-| Confirm signup | `confirmation.html` | Confirme seu e-mail no Hubble |
-| Invite user | `invite.html` | Você foi convidado para o Hubble |
-| Magic link | `magic_link.html` | Seu link de acesso ao Hubble |
-| Change email address | `email_change.html` | Confirme a troca de e-mail no Hubble |
-| Reset password | `recovery.html` | Redefina sua senha do Hubble |
-| Reauthentication | `reauthentication.html` | Seu código de confirmação do Hubble |
+| Confirm signup | `confirmation.html` | Confirme seu e-mail no Fluig Hubble |
+| Invite user | `invite.html` | Você foi convidado para o Fluig Hubble |
+| Magic link | `magic_link.html` | Seu link de acesso ao Fluig Hubble |
+| Change email address | `email_change.html` | Confirme a troca de e-mail no Fluig Hubble |
+| Reset password | `recovery.html` | Redefina sua senha do Fluig Hubble |
+| Reauthentication | `reauthentication.html` | Seu código de confirmação do Fluig Hubble |
 
 ## Como os links funcionam
 
@@ -24,5 +24,5 @@ Esse formato funciona mesmo quando o e-mail é aberto em outro navegador ou disp
 
 Em **Authentication › URL Configuration**:
 
-- **Site URL:** `https://fluig-suporte.vercel.app` (é o `{{ .SiteURL }}` dos modelos);
-- **Redirect URLs:** `https://fluig-suporte.vercel.app/**` e, para testes locais, `http://localhost:3000/**`.
+- **Site URL:** `https://www.fluighubble.com.br` (é o `{{ .SiteURL }}` dos modelos);
+- **Redirect URLs:** `https://www.fluighubble.com.br/**` e, para testes locais, `http://localhost:3000/**`.

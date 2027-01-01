@@ -1,7 +1,7 @@
 /**
  * Amostra para revisão: N issues de Apoio e N de Manutenção (concluídas, últimos 2 anos), lidas do
  * BigQuery, processadas com o pipeline completo (limpeza, anonimização, extração pela IA verificada) e
- * salvas SÓ localmente (scripts/cases/saida/, fora do git). Nada é gravado no banco do Hubble.
+ * salvas SÓ localmente (scripts/cases/saida/, fora do git). Nada é gravado no banco do Fluig Hubble.
  */
 import fs from "node:fs";
 import path from "node:path";

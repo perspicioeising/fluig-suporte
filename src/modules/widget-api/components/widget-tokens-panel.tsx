@@ -38,7 +38,7 @@ function CopyValue({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * Integração com o Fluig: gera o token que o Fluig do cliente usa para chamar a API do Hubble pelo
+ * Integração com o Fluig: gera o token que o Fluig do cliente usa para chamar a API do Fluig Hubble pelo
  * Cadastro de Serviços (Custom Authentication). O token aparece uma única vez. Só owner/admin.
  */
 export function WidgetTokensPanel({ environments, tokens }: { environments: Env[]; tokens: WidgetTokenRow[] }) {
@@ -54,14 +54,14 @@ export function WidgetTokensPanel({ environments, tokens }: { environments: Env[
   return (
     // Recolhido por padrão: é configuração pontual; o resumo dos tokens fica visível no título.
     <CollapsiblePanel
-      title="Widget do Hubble no Fluig"
+      title="Widget do Fluig Hubble no Fluig"
       icon={PlugZap}
       aside={<span className="text-xs text-muted">{activeTokens === 1 ? "1 token ativo" : `${activeTokens} tokens ativos`}</span>}
     >
       <div>
         <p className="text-xs text-muted">
           O cliente vê, dentro do próprio Fluig, o Assistente IA, o analisador de logs e o Monitoramento deste ambiente. O Fluig chama o
-          Hubble pelo Cadastro de Serviços com o token abaixo; o token fica no Fluig, nunca no navegador.
+          Fluig Hubble pelo Cadastro de Serviços com o token abaixo; o token fica no Fluig, nunca no navegador.
         </p>
       </div>
 

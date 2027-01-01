@@ -1,5 +1,5 @@
 /*
- * Varredura do TDN: páginas que ainda não estão na base do Hubble.
+ * Varredura do TDN: páginas que ainda não estão na base do Fluig Hubble.
  * Gerado por scripts/tdn-varredura.mjs (não editar as listas de conhecidas à mão).
  * Cole no console do navegador numa aba aberta na página inicial do espaço:
  *   https://tdn.totvs.com/display/public/fluig

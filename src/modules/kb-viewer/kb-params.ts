@@ -7,7 +7,7 @@ export const ORIGINS = {
   central: { label: "Central de Atendimento", short: "Central", pattern: "%centraldeatendimento.totvs.com%" },
   api: { label: "api.fluig.com", short: "API", pattern: "%api.fluig.com%" },
   skills: { label: "Agent Skills", short: "Skills", pattern: "%github.com%" },
-  ajuda: { label: "Ajuda do Hubble", short: "Ajuda", pattern: null },
+  ajuda: { label: "Ajuda do Fluig Hubble", short: "Ajuda", pattern: null },
 } as const;
 export type Origin = keyof typeof ORIGINS;
 export const ORIGIN_KEYS = Object.keys(ORIGINS) as Origin[];

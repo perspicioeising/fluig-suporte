@@ -2,7 +2,7 @@ import type { MonitoringSnapshot } from "@/modules/monitoring/analysis";
 import type { DiskProjection, TrendPoint } from "@/modules/monitoring/trend";
 
 /**
- * Visão do Monitoramento para o widget do Fluig: os mesmos números da tela do Hubble, já
+ * Visão do Monitoramento para o widget do Fluig: os mesmos números da tela do Fluig Hubble, já
  * resumidos (o widget só desenha). Sem artefatos, pools nem dados do banco: o widget mostra o
  * que serve ao cliente acompanhar a saúde do próprio ambiente. Função pura, testada.
  */

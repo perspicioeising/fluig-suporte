@@ -49,7 +49,7 @@ export const DATASET_REFS: Record<DatasetRefKey, string> = {
 
 /**
  * Título de cada artigo, como está na base (para mostrar sem consultar o banco, ex.: no widget do
- * Fluig). No Hubble web o título vem do banco e este é só o reserva.
+ * Fluig). No Fluig Hubble web o título vem do banco e este é só o reserva.
  */
 export const DATASET_REF_TITLES: Record<DatasetRefKey, string> = {
   desenvolvimento: "Desenvolvimento de Datasets",

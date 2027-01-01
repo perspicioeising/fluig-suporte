@@ -1,9 +1,9 @@
 /**
- * Widget "Hubble" do Fluig: as telas do Hubble lado a lado, como na web.
+ * Widget "Fluig Hubble" do Fluig: as telas do Fluig Hubble lado a lado, como na web.
  *  - Logs (explorador com busca no arquivo inteiro e nível INFO), Configurações, Diagnóstico e o
- *    assistente do log: a tela de Análises do Hubble (o log é lido só neste navegador);
+ *    assistente do log: a tela de Análises do Fluig Hubble (o log é lido só neste navegador);
  *  - Datasets: a mesma tela do DevTools (Raio-X, consulta, histórico e IA);
- *  - Monitoramento: o painel do Hubble, com a coleta feita pelo Hubble (somente leitura).
+ *  - Monitoramento: o painel do Fluig Hubble, com a coleta feita pelo Fluig Hubble (somente leitura).
  * Só administradores. Empacotado por scripts/build-fluig-widgets.mjs.
  */
 import { Activity, Database, Sparkles } from "lucide-react";

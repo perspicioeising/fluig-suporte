@@ -212,7 +212,7 @@ function InvitePanel({
                 E-mail
               </label>
               <input id="invite-email" name="email" type="email" required autoFocus placeholder="nome@empresa.com.br" className={cn(field, "w-full")} />
-              <p className="text-[11px] text-muted">A pessoa recebe o convite do Hubble por e-mail. Se já tem conta, entra no workspace na hora.</p>
+              <p className="text-[11px] text-muted">A pessoa recebe o convite do Fluig Hubble por e-mail. Se já tem conta, entra no workspace na hora.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <button type="submit" disabled={pending} className={primary}>

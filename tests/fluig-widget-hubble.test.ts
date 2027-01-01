@@ -29,7 +29,7 @@ test("histórico indisponível passa como está", () => {
   assert.equal(trimTrendForWidget(t), t);
 });
 
-// fetch do widget: rotas do Hubble pelo dsHubble (DatasetFactory falso), o resto segue para o fetch.
+// fetch do widget: rotas do Fluig Hubble pelo dsHubble (DatasetFactory falso), o resto segue para o fetch.
 const g = globalThis as Record<string, unknown>;
 afterEach(() => {
   delete g.DatasetFactory;
@@ -59,13 +59,13 @@ test("chat do log: vira a ação chat-log e devolve os eventos em NDJSON", async
   assert.deepEqual((await res.text()).trim().split("\n").map((l) => JSON.parse(l).type), ["meta", "delta"]);
 });
 
-test("soluções: JSON igual ao da rota do Hubble (sem o ok do widget)", async () => {
+test("soluções: JSON igual ao da rota do Fluig Hubble (sem o ok do widget)", async () => {
   fakeDataset(() => ({ ok: true, solutions: [{ issueId: "a" }] }));
   const res = await hubbleFetch("/api/support/solutions", { method: "POST", body: "{}" });
   assert.deepEqual(await res.json(), { solutions: [{ issueId: "a" }] });
 });
 
-test("erro do Hubble: resposta não ok com a mensagem em JSON", async () => {
+test("erro do Fluig Hubble: resposta não ok com a mensagem em JSON", async () => {
   fakeDataset(() => ({ ok: false, error: "Limite atingido." }));
   const res = await hubbleFetch("/api/support/log-citations", { method: "POST", body: "{}" });
   assert.equal(res.ok, false);

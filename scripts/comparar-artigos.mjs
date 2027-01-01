@@ -1,8 +1,8 @@
 /**
  * Cruza as duas planilhas por ID Ticket e gera uma aba "Comparação de Artigos"
- * na planilha Hubble com:
+ * na planilha Fluig Hubble com:
  *   - Pergunta
- *   - URL do gabarito (Hubble col E)
+ *   - URL do gabarito (Fluig Hubble col E)
  *   - URLs sugeridas pelo assistente (Preenchido v4 col E)
  *   - Resultado: ✅ Acertou | ⚠️ Parcial | ❌ Errou | — Sem gabarito
  *
@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, "..");
 
 const { default: XLSX } = await import("xlsx");
 
-const PATH_HUBBLE  = path.join(ROOT, "teste hubble", "Testes Funcionais - Assistente AI Suporte - Hubble.xlsx");
+const PATH_HUBBLE  = path.join(ROOT, "teste hubble", "Testes Funcionais - Assistente AI Suporte - Fluig Hubble.xlsx");
 const PATH_PREV4   = path.join(ROOT, "teste hubble", "Testes Funcionais - Assistente AI Suporte - Preenchido v4.xlsx");
 
 // ── Leitura ───────────────────────────────────────────────────────────────────
@@ -150,7 +150,7 @@ const HEADERS_CMP = [
 const linhas = [];
 let acertos = 0, parciais = 0, erros = 0, semGabarito = 0, semIA = 0;
 
-// Itera pelos IDs do gabarito (Hubble) — só tickets que existem nos dois
+// Itera pelos IDs do gabarito (Fluig Hubble) — só tickets que existem nos dois
 for (const [id, gab] of gabaritoMap) {
   const ia = iaMap.get(id);
   if (!ia) continue;   // ticket não foi processado pela IA (ex.: Transmite removido)
@@ -255,7 +255,7 @@ newWs["!freeze"]     = { xSplit: 0, ySplit: 2, topLeftCell: "A3" };
 newWs["!autofilter"] = { ref: "A1:G1" };
 newWs["!merges"] = resumo.map((_, i) => ({ s: { r: 0, c: i * 2 }, e: { r: 0, c: i * 2 } })); // sem merge no resumo
 
-// ── Adiciona aba na planilha Hubble e salva ────────────────────────────────────
+// ── Adiciona aba na planilha Fluig Hubble e salva ────────────────────────────────────
 
 const wb = XLSX.readFile(PATH_HUBBLE);
 const ABA = "Comparação de Artigos";

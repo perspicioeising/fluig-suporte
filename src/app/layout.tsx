@@ -16,8 +16,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Hubble",
-    template: "%s | Hubble",
+    default: "Fluig Hubble",
+    template: "%s | Fluig Hubble",
   },
   description:
     "Construa, teste, documente e diagnostique integrações com TOTVS Fluig.",

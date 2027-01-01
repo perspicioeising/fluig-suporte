@@ -1,8 +1,8 @@
-# Hubble
+# Fluig Hubble
 
 Ferramenta web do suporte e do desenvolvimento **TOTVS Fluig**: catálogo da documentação oficial, testes REST e SOAP, análise de server.log e de arquivos de configuração, monitoramento de ambientes e assistente de IA (LYNN) com fonte citada.
 
-Produção: https://fluig-suporte.vercel.app
+Produção: https://www.fluighubble.com.br
 
 ## Documentação
 

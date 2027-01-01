@@ -1,6 +1,6 @@
 /**
- * Conversas do Assistente IA no widget do Fluig. No Hubble elas ficam no banco, por usuário do
- * Hubble; no Fluig não há esse usuário, então ficam neste navegador (localStorage), separadas por
+ * Conversas do Assistente IA no widget do Fluig. No Fluig Hubble elas ficam no banco, por usuário do
+ * Fluig Hubble; no Fluig não há esse usuário, então ficam neste navegador (localStorage), separadas por
  * portal e usuário do Fluig. Nada vai a servidor além da pergunta e do histórico recente.
  */
 import type { ChatMessage, ConversationSummary, Source } from "@/modules/assistant/types";
@@ -10,7 +10,7 @@ type Stored = ConversationSummary & { messages: ChatMessage[] };
 /** Limites para não encher o armazenamento do navegador. */
 const MAX_CONVERSATIONS = 50;
 const MAX_MESSAGES = 60;
-/** Turnos enviados como histórico (o mesmo limite da rota do Hubble). */
+/** Turnos enviados como histórico (o mesmo limite da rota do Fluig Hubble). */
 const HISTORY_TURNS = 10;
 
 let owner = "anon";

@@ -55,7 +55,7 @@ export function ProfileNameForm({ fullName, email }: { fullName: string | null; 
           </span>
           <Lock className="size-3.5 shrink-0 text-muted" aria-label="Somente leitura" />
         </div>
-        <p className="text-xs text-muted">É o seu login no Hubble e não pode ser alterado por aqui.</p>
+        <p className="text-xs text-muted">É o seu login no Fluig Hubble e não pode ser alterado por aqui.</p>
       </div>
 
       {state?.message &&

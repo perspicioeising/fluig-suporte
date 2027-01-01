@@ -1,7 +1,7 @@
 /**
- * Aba Assistente IA do widget: a mesma tela do Hubble (conversas, busca, fontes oficiais citadas).
+ * Aba Assistente IA do widget: a mesma tela do Fluig Hubble (conversas, busca, fontes oficiais citadas).
  * Abrir uma conversa remonta a tela com as mensagens guardadas neste navegador, como a página do
- * Hubble faz ao abrir ?c=<id>.
+ * Fluig Hubble faz ao abrir ?c=<id>.
  */
 import { useState } from "react";
 import { AssistantChat } from "@/modules/assistant/components/assistant-chat";

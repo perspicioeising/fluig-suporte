@@ -2,9 +2,11 @@
 inclusion: always
 ---
 
-# Hubble — visão geral
+# Fluig Hubble — visão geral
 
-Ferramenta web do suporte e do desenvolvimento **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações (REST, SOAP, SDK), **analisa server.log e arquivos de configuração**, **monitora ambientes** e usa IA com fonte citada. Tudo em **português do Brasil**. Produção: `https://www.fluighubble.com.br` (domínio próprio, na Vercel; `https://fluig-suporte.vercel.app` também responde). O nome técnico antigo "Fluig Integration Studio" ainda aparece no `package.json`.
+Ferramenta web do suporte e do desenvolvimento **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações (REST, SOAP, SDK), **analisa server.log e arquivos de configuração**, **monitora ambientes** e usa IA com fonte citada. Tudo em **português do Brasil**. Produção: `https://www.fluighubble.com.br` (Vercel; `fluighubble.com.br` faz 308 para o `www`). O domínio antigo `https://fluig-suporte.vercel.app` redireciona (308) para o novo em `next.config.ts`, **exceto** `/api/widget/*` (o Fluig do cliente chama pelo domínio do Cadastro de Serviços e pode não seguir redirecionamento em POST) e `/api/cron/*` (URL no Vault do pg_cron). O nome técnico antigo "Fluig Integration Studio" ainda aparece no `package.json`.
+
+**Nome do produto: "Fluig Hubble"** (`src/lib/brand.ts`, títulos, e-mails, Ajuda, widgets). Identificadores técnicos continuam com `hubble` e **não** mudam: `hubble_painel`/`hubble_app`/`hubble_monitor`/`hubble_datasets` (widgets instalados nos clientes), `dsHubble`, tokens `hbw_`, variáveis `HUBBLE_*`, prefixo `hubble-` e nome "Hubble – documentação Fluig" da base no LYNN (identidade da base em `lynn-kb-core.ts`).
 
 Documentação detalhada (carregada sob demanda, não sempre):
 - Banco de dados, RLS e ingestão → `.kiro/steering/database.md` (ativa ao abrir migrations/queries/ingestão)
@@ -47,7 +49,7 @@ Documentação detalhada (carregada sob demanda, não sempre):
 | `LYNN_KB_ADMIN_KEY`, `LYNN_KB_SECRET`, `LYNN_KB_NAME`, `LYNN_KB_DOC_PREFIX`, `LYNN_KB_CONFIG_FROM` | **só na máquina de quem ingere** | Criar/sincronizar a base no LYNN (`--source=lynn-kb`). Nunca na Vercel |
 | `CREDENTIALS_ENCRYPTION_KEY` | **servidor** | 32 bytes (64 hex ou base64) para cifrar credenciais dos ambientes |
 | `CRON_SECRET` | **servidor** | Coleta agendada do Monitoramento (`/api/cron/monitoring`, chamada pelo pg_cron) |
-| `GOOGLE_CHAT_WEBHOOK_URL`, `APP_URL` | servidor | Avisos e resumo semanal no Google Chat (opcional) |
+| `GOOGLE_CHAT_WEBHOOK_URL`, `APP_URL` | servidor | Avisos e resumo semanal no Google Chat (opcional). `APP_URL` = `https://www.fluighubble.com.br` |
 | `HUBBLE_EVAL_URL`, `HUBBLE_EVAL_EMAIL`, `HUBBLE_EVAL_PASSWORD` | **só local** | `npm run avaliar` e scripts de verificação (usuário que faz as perguntas) |
 
 ## Organização do código

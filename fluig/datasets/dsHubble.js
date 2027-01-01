@@ -1,11 +1,11 @@
-// Dataset dsHubble: ponte server-side entre o widget hubble_painel e a API do Hubble.
-// O token do Hubble fica no Cadastro de Serviços do Fluig (serviço "hubble", Custom Authentication,
+// Dataset dsHubble: ponte server-side entre o widget hubble_painel e a API do Fluig Hubble.
+// O token do Fluig Hubble fica no Cadastro de Serviços do Fluig (serviço "hubble", Custom Authentication,
 // "Authorization:Bearer <token>") e nunca chega ao navegador. Motor Rhino: sintaxe ES5.
 //
 // Constraints de entrada:
 //   acao    = monitoramento | assistente | log | dataset | chat-log | solucoes | citacoes | monitoramento-completo
 //   payload = JSON (texto) com a pergunta, o histórico e, no "log", o contexto da análise
-// Saída: coluna RESULT (JSON devolvido pelo Hubble) ou ERROR.
+// Saída: coluna RESULT (JSON devolvido pelo Fluig Hubble) ou ERROR.
 //
 // Opcional: restringir o uso a grupos do Fluig (ex.: ["administradores", "ti"]). Vazio = todos os
 // usuários logados que veem a página do widget.
@@ -17,7 +17,7 @@ var ROTAS = {
   assistente: { endpoint: "/api/widget/v1/assistant", method: "post" },
   log: { endpoint: "/api/widget/v1/log-chat", method: "post" },
   dataset: { endpoint: "/api/widget/v1/dataset-explain", method: "post" },
-  // Widget Hubble (Análise de logs e Monitoramento completos, como na tela do Hubble).
+  // Widget Fluig Hubble (Análise de logs e Monitoramento completos, como na tela do Fluig Hubble).
   "chat-log": { endpoint: "/api/widget/v1/support-chat", method: "post" },
   solucoes: { endpoint: "/api/widget/v1/solutions", method: "post" },
   citacoes: { endpoint: "/api/widget/v1/log-citations", method: "post" },
@@ -30,7 +30,7 @@ function createDataset(fields, constraints, sortFields) {
     var acao = obterParametro(constraints, "acao");
     var rota = Object.prototype.hasOwnProperty.call(ROTAS, acao) ? ROTAS[acao] : null;
     if (!rota) throw "Ação inválida: " + acao + ".";
-    if (!usuarioPermitido()) throw "Seu usuário não tem permissão para usar o Hubble.";
+    if (!usuarioPermitido()) throw "Seu usuário não tem permissão para usar o Fluig Hubble.";
 
     var data = {
       serviceCode: SERVICO,
@@ -50,7 +50,7 @@ function createDataset(fields, constraints, sortFields) {
 
     var vo = fluigAPI.getAuthorizeClientService().invoke(JSON.stringify(data));
     var result = vo.getResult();
-    if (result == null || String(result) === "") throw "O Hubble não respondeu. Confira o serviço hubble no Cadastro de Serviços.";
+    if (result == null || String(result) === "") throw "O Fluig Hubble não respondeu. Confira o serviço hubble no Cadastro de Serviços.";
 
     dataset.addColumn("RESULT");
     dataset.addRow(new Array(String(result)));

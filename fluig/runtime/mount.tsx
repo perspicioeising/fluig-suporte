@@ -1,7 +1,7 @@
 /**
- * Monta um componente do Hubble dentro de um widget do Fluig, isolado num Shadow DOM: o CSS do
- * Hubble (Tailwind) não vaza para o portal e o CSS do portal (Bootstrap, Style Guide) não quebra o
- * Hubble. As regras @property do Tailwind só valem no documento, então vão para o <head> (registram
+ * Monta um componente do Fluig Hubble dentro de um widget do Fluig, isolado num Shadow DOM: o CSS do
+ * Fluig Hubble (Tailwind) não vaza para o portal e o CSS do portal (Bootstrap, Style Guide) não quebra o
+ * Fluig Hubble. As regras @property do Tailwind só valem no documento, então vão para o <head> (registram
  * só as variáveis --tw-*, sem efeito no resto da página).
  */
 import { createRoot, type Root } from "react-dom/client";
@@ -24,13 +24,13 @@ export function mountInShadow(host: HTMLElement, node: ReactNode): Root {
   const style = document.createElement("style");
   style.textContent = HUBBLE_CSS;
   shadow.appendChild(style);
-  // Raiz com o mesmo papel do <main> do Hubble: container queries (@container/main) e o tema.
+  // Raiz com o mesmo papel do <main> do Fluig Hubble: container queries (@container/main) e o tema.
   const app = document.createElement("div");
   app.className = "hubble-root @container/main bg-background text-foreground antialiased";
   // No escuro, o widget usa os cinzas do portal (regra no CSS gerado por build-fluig-widgets.mjs).
   app.setAttribute("data-portal", "fluig");
   shadow.appendChild(app);
-  // Tema do Hubble acompanhando o do portal: o Fluig marca o modo escuro com <html class="theme-dark">
+  // Tema do Fluig Hubble acompanhando o do portal: o Fluig marca o modo escuro com <html class="theme-dark">
   // e o botão "Habilitar modo escuro" troca a classe sem recarregar (o observador acompanha).
   const applyTheme = () => {
     const dark = document.documentElement.classList.contains("theme-dark");
@@ -39,7 +39,7 @@ export function mountInShadow(host: HTMLElement, node: ReactNode): Root {
   };
   applyTheme();
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  // Painéis fixos do Hubble (ex.: assistente do log) abrem abaixo da barra fixa do portal: o widget
+  // Painéis fixos do Fluig Hubble (ex.: assistente do log) abrem abaixo da barra fixa do portal: o widget
   // está dentro do conteúdo da página e não fica por cima dela.
   const applyTop = () => app.style.setProperty("--hubble-overlay-top", `${portalTopBarHeight(host)}px`);
   applyTop();

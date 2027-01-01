@@ -6,7 +6,7 @@ import { widgetSupportChat } from "@/modules/widget-api/support";
 export const maxDuration = 120;
 
 /**
- * Assistente do log da Análise de logs no widget do Fluig: o mesmo pedido da rota do Hubble
+ * Assistente do log da Análise de logs no widget do Fluig: o mesmo pedido da rota do Fluig Hubble
  * (/api/support/chat), com o resumo da análise e os eventos ligados à pergunta. O log em si fica no
  * navegador; segredos são ocultados aqui antes da IA.
  */

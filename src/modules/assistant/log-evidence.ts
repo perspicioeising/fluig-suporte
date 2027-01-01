@@ -71,8 +71,8 @@ export function logEvidenceOf(question: string): LogEvidence | null {
 }
 
 /**
- * Regras do Hubble que a análise do log já detectou, lidas do contexto do assistente do log
- * (seção "Problemas conhecidos detectados no log", montada pelo próprio Hubble). O contexto vem do
+ * Regras do Fluig Hubble que a análise do log já detectou, lidas do contexto do assistente do log
+ * (seção "Problemas conhecidos detectados no log", montada pelo próprio Fluig Hubble). O contexto vem do
  * navegador, mas aqui ele só escolhe entre as regras conhecidas: nada do texto é executado.
  */
 export function detectedIssuesIn(context: string, max = 3): KnownIssue[] {
@@ -92,13 +92,13 @@ export function withDetectedIssues(evidence: LogEvidence | null, detected: Known
   return { ...base, issues, queries };
 }
 
-/** Texto da regra do Hubble como documento do contexto (explicação, passos e o artigo oficial). */
+/** Texto da regra do Fluig Hubble como documento do contexto (explicação, passos e o artigo oficial). */
 export function ruleDocument(issue: KnownIssue): { title: string; url: string; content: string } {
   const lines = [
-    `Problema conhecido reconhecido pelas regras do Hubble: ${issue.title}.`,
+    `Problema conhecido reconhecido pelas regras do Fluig Hubble: ${issue.title}.`,
     issue.hint,
     issue.checks?.length ? `Como investigar:\n${issue.checks.map((c, i) => `${i + 1}. ${c}`).join("\n")}` : "",
     issue.reference ? `Procedimento oficial: ${issue.referenceTitle ? `${issue.referenceTitle} — ` : ""}${issue.reference}` : "",
   ];
-  return { title: `Regra do Hubble: ${issue.title}`, url: issue.reference ?? "https://fluig-suporte.vercel.app/ajuda#analise", content: lines.filter(Boolean).join("\n\n") };
+  return { title: `Regra do Fluig Hubble: ${issue.title}`, url: issue.reference ?? "https://www.fluighubble.com.br/ajuda#analise", content: lines.filter(Boolean).join("\n\n") };
 }

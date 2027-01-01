@@ -13,6 +13,10 @@ const supabaseOrigin = (() => {
 })();
 const supabaseWs = supabaseOrigin.replace(/^http/, "ws");
 
+/** Domínio principal (Vercel: fluighubble.com.br → 308 → www) e o domínio antigo da Vercel. */
+const CANONICAL_ORIGIN = "https://www.fluighubble.com.br";
+const LEGACY_HOST = "fluig-suporte.vercel.app";
+
 /**
  * CSP sem nonce: nonces exigem renderização dinâmica e são incompatíveis com o
  * Partial Prerendering usado pelo app (ver node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md).
@@ -46,6 +50,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async redirects() {
     return [
+      // Domínio antigo da Vercel → domínio principal (308, mantém caminho e query). Ficam de fora:
+      // /api/widget (o servidor do Fluig do cliente chama com o domínio do Cadastro de Serviços e
+      // pode não seguir redirecionamento em POST) e /api/cron (pg_cron usa a URL guardada no Vault).
+      {
+        source: "/:path((?!api/widget/|api/cron/).*)",
+        has: [{ type: "host", value: LEGACY_HOST }],
+        destination: `${CANONICAL_ORIGIN}/:path`,
+        permanent: true,
+      },
       { source: "/configuracoes", destination: "/ambientes", permanent: true },
       // O Inspetor virou a aba DevTools de Análises.
       { source: "/inspetor", destination: "/analise?aba=devtools", permanent: true },

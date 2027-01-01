@@ -356,7 +356,7 @@ function DetailPanel({
             title={
               file
                 ? "Lê as linhas antes e depois direto do arquivo, no navegador"
-                : "A análise foi restaurada sem o arquivo: o Hubble pede o arquivo analisado para ler as linhas ao redor"
+                : "A análise foi restaurada sem o arquivo: o Fluig Hubble pede o arquivo analisado para ler as linhas ao redor"
             }
             className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-medium text-foreground transition active:scale-[0.98] hover:bg-border/70 disabled:pointer-events-none disabled:opacity-50"
           >

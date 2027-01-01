@@ -17,6 +17,6 @@ await build({
   legalComments: "none",
   tsconfig: "tsconfig.json",
   outfile: "public/workers/hubble-log-worker.js",
-  banner: { js: "/* Hubble: worker da análise de log (gerado por scripts/build-log-worker.mjs; não editar). */" },
+  banner: { js: "/* Fluig Hubble: worker da análise de log (gerado por scripts/build-log-worker.mjs; não editar). */" },
   logLevel: "warning",
 });

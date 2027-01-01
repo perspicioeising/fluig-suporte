@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Marca do Hubble: planeta com órbita inclinada e um satélite (observação contínua dos ambientes).
+ * Marca do Fluig Hubble: planeta com órbita inclinada e um satélite (observação contínua dos ambientes).
  * Desenho em currentColor; o selo usa as cores da sidebar (chrome) com o ciano TOTVS de destaque,
  * igual nos dois temas. O favicon (src/app/icon.svg) repete o mesmo desenho com cores fixas.
  */

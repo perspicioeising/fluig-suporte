@@ -1,5 +1,5 @@
 /**
- * Motor do analisador de logs do Hubble empacotado para o widget do Fluig (scripts/build-fluig-widget.mjs
+ * Motor do analisador de logs do Fluig Hubble empacotado para o widget do Fluig (scripts/build-fluig-widget.mjs
  * gera resources/js/hubble_log_engine.js, global `HubbleLogEngine`). É o mesmo código da tela de
  * Análises: o server.log é lido no navegador, em streaming, e nunca é enviado a servidor nenhum.
  * Para a IA vai só o resumo da análise e os eventos ligados à pergunta.

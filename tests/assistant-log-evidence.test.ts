@@ -16,7 +16,7 @@ test("causeOf: o fim da cadeia de exceções, sem a URL", () => {
   );
 });
 
-test("logEvidenceOf: reconhece a regra do Hubble e monta a busca pela causa", () => {
+test("logEvidenceOf: reconhece a regra do Fluig Hubble e monta a busca pela causa", () => {
   const ev = logEvidenceOf(PERGUNTA);
   assert.ok(ev);
   assert.ok(ev.issues.some((k) => k.id === "indexer-solr-remote-error"), ev.issues.map((k) => k.id).join(","));

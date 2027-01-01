@@ -12,7 +12,7 @@ const SHORTCUTS = [
 ];
 
 /**
- * Página de situação (404, erro inesperado) no visual do Hubble: o planeta da marca em órbita, o código
+ * Página de situação (404, erro inesperado) no visual do Fluig Hubble: o planeta da marca em órbita, o código
  * em destaque, a explicação e as saídas. `inShell` = dentro da área logada (sidebar e cabeçalho já
  * aparecem), então ocupa só a área do conteúdo, sem a marca no topo.
  */
@@ -42,7 +42,7 @@ export function StatusPage({
       {!inShell && (
         <Link href="/dashboard" className="absolute top-6 left-6 flex items-center gap-2.5 rounded-lg font-semibold focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
           <BrandMark />
-          Hubble
+          Fluig Hubble
         </Link>
       )}
 

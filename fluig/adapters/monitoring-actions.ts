@@ -1,6 +1,6 @@
 /**
  * Versão do widget do Fluig para src/modules/monitoring/actions.ts (mesmos nomes e contratos). A
- * coleta é feita pelo Hubble (acesso ao portal do ambiente do token, somente leitura), via dsHubble.
+ * coleta é feita pelo Fluig Hubble (acesso ao portal do ambiente do token, somente leitura), via dsHubble.
  */
 import type { MonitoringOutcome } from "@/modules/monitoring/fetch";
 import type { TrendResult } from "@/modules/monitoring/history";
@@ -32,8 +32,8 @@ export async function getMonitoringInterval(_environmentId: string): Promise<Int
   // antes do pai): espera um ciclo para aproveitar essa coleta em vez de fazer outra.
   if (!latest) await new Promise((r) => setTimeout(r, 0));
   const res = await (latest ?? refreshMonitoringOnce());
-  if (!res.ok || res.data.intervalMinutes === null) return { available: false, reason: "Coleta automática feita pelo Hubble." };
-  // O intervalo é alterado no cadastro do ambiente, no Hubble.
+  if (!res.ok || res.data.intervalMinutes === null) return { available: false, reason: "Coleta automática feita pelo Fluig Hubble." };
+  // O intervalo é alterado no cadastro do ambiente, no Fluig Hubble.
   return { available: true, minutes: res.data.intervalMinutes, canEdit: false };
 }
 

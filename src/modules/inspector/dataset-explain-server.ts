@@ -12,7 +12,7 @@ import { buildExplainTurn, EXPLAIN_SYSTEM, explainFacts } from "./dataset-explai
 import { DATASET_REFS, refsForDataset, type DatasetRefKey, type ResolvedRef } from "./dataset-docs";
 
 /**
- * Núcleo da explicação de dataset com IA, usado pela tela do Hubble (server action) e pelo widget do
+ * Núcleo da explicação de dataset com IA, usado pela tela do Fluig Hubble (server action) e pelo widget do
  * Fluig (/api/widget/v1/dataset-explain). Recebe o código original: a análise por regra precisa dele
  * (ex.: o alerta de credencial); o que vai para a IA é mascarado e com os segredos ocultados.
  */

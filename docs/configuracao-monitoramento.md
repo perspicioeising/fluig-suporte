@@ -10,7 +10,7 @@ Em **Project Settings > Environment Variables** (Production), crie:
 |---|---|---|
 | `CRON_SECRET` | Texto aleatório com 16 caracteres ou mais. Gere com `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` | Sim |
 | `GOOGLE_CHAT_WEBHOOK_URL` | URL do webhook do espaço do Google Chat (`https://chat.googleapis.com/v1/spaces/...`) | Não. Sem ela, os avisos ficam só no app |
-| `APP_URL` | `https://fluig-suporte.vercel.app` (vai no link da mensagem) | Não |
+| `APP_URL` | `https://www.fluighubble.com.br` (vai no link da mensagem) | Não |
 
 Faça um novo deploy depois de criar as variáveis.
 
@@ -23,7 +23,7 @@ O webhook é um segredo (contém `key` e `token`): quem tiver a URL pode postar 
 3. Grave os segredos no Vault (uma vez):
 
    ```sql
-   select vault.create_secret('https://fluig-suporte.vercel.app/api/cron/monitoring', 'fis_cron_url');
+   select vault.create_secret('https://www.fluighubble.com.br/api/cron/monitoring', 'fis_cron_url');
    select vault.create_secret('<o mesmo valor de CRON_SECRET>', 'fis_cron_secret');
    ```
 

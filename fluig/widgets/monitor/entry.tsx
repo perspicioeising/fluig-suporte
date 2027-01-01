@@ -1,5 +1,5 @@
 /**
- * Widget "Hubble · Monitoramento" do Fluig: só o painel do Monitoramento do Hubble (o mesmo da aba
+ * Widget "Fluig Hubble · Monitoramento" do Fluig: só o painel do Monitoramento do Fluig Hubble (o mesmo da aba
  * do widget hubble_app), para páginas como a home. Na home todos os usuários passam: quem não é
  * administrador não vê nada (o widget não aparece), em vez do aviso de acesso restrito.
  */
@@ -19,7 +19,7 @@ export function mount(host: HTMLElement) {
   const here = location.host;
   return mountInShadow(
     host,
-    <WidgetFrame title="Monitoramento" subtitle="Saúde deste Fluig, coletada pelo Hubble (somente leitura)">
+    <WidgetFrame title="Monitoramento" subtitle="Saúde deste Fluig, coletada pelo Fluig Hubble (somente leitura)">
       <MonitoringDashboard environments={[{ id: WIDGET_ENVIRONMENT_ID, name: here }]} initialEnvId={WIDGET_ENVIRONMENT_ID} initialTab="geral" urlSync={false} />
     </WidgetFrame>,
   );

@@ -307,13 +307,13 @@ export function StaffPeople({ directory }: { directory: StaffDirectory }) {
         <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Equipe da plataforma</p>
         <h1 className="text-2xl font-semibold tracking-tight">Pessoas</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Todas as contas do Hubble e em quais workspaces estão. Use Transferir para colocar cada pessoa no workspace do time ou do cliente; mover leva os dados
+          Todas as contas do Fluig Hubble e em quais workspaces estão. Use Transferir para colocar cada pessoa no workspace do time ou do cliente; mover leva os dados
           dela junto.
         </p>
       </div>
 
       <div className="grid gap-3 @md/main:grid-cols-2 @4xl/main:grid-cols-4">
-        <Kpi label="Contas" value={total} hint="Cadastradas no Hubble" />
+        <Kpi label="Contas" value={total} hint="Cadastradas no Fluig Hubble" />
         <Kpi label="Em time TOTVS" value={total - outside} hint="Participam de um workspace de time" />
         <Kpi label="Fora de time" value={outside} hint="Sem workspace de time TOTVS" tone="warning" />
         <Kpi label="Sem workspace" value={none} hint="Não veem nenhum ambiente" tone="warning" />

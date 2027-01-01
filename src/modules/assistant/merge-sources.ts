@@ -33,7 +33,7 @@ export function mergeSources<T extends MergeRow>(input: { boosted: T[]; keyword:
   return out;
 }
 
-/** Tira o cabeçalho que o Hubble põe no arquivo enviado ao LYNN ("# título" e "Fonte: url"). */
+/** Tira o cabeçalho que o Fluig Hubble põe no arquivo enviado ao LYNN ("# título" e "Fonte: url"). */
 export function stripKbHeader(text: string): string {
   return text.replace(/^#[^\n]*\n+(?:Fonte: \S+\n+)?/, "").trim();
 }

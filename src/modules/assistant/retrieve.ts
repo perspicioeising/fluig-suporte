@@ -99,7 +99,7 @@ export async function retrieveSources(
     ? `${prevSnippet} ${question}`.slice(0, 400)
     : question.slice(0, 400);
 
-  // Log colado na pergunta: causa, regras do Hubble e buscas focadas (ver log-evidence.ts).
+  // Log colado na pergunta: causa, regras do Fluig Hubble e buscas focadas (ver log-evidence.ts).
   // No assistente do log, entram também as regras que a análise já detectou no arquivo.
   const evidence = withDetectedIssues(logEvidenceOf(question), options.detectedIssues ?? []);
   // Busca semântica no LYNN em paralelo (vazia se não estiver configurada ou falhar). Com log, vai a
@@ -277,7 +277,7 @@ export async function retrieveSources(
   // vizinhas (ex.: tabela na seção seguinte ao texto recuperado) cheguem juntas à IA.
   const expandedRows = await expandAdjacent(supabase, ordered, rows);
 
-  // Regras do Hubble reconhecidas no log vêm primeiro (curadas a partir da documentação oficial).
+  // Regras do Fluig Hubble reconhecidas no log vêm primeiro (curadas a partir da documentação oficial).
   const rules: RetrievedSource[] = (evidence?.issues ?? []).map((issue, i) => {
     const doc = ruleDocument(issue);
     return {

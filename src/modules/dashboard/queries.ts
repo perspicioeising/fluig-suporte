@@ -39,7 +39,7 @@ export type Activity = {
   assistant: { total: number; perDay: DailyPoint[] } | null;
 };
 
-/** Atividade do workspace ativo nos últimos dias: chamadas de API pelo Hubble e respostas do assistente. */
+/** Atividade do workspace ativo nos últimos dias: chamadas de API pelo Fluig Hubble e respostas do assistente. */
 export async function loadActivity(now: number): Promise<Activity> {
   const days = lastDays(now, ACTIVITY_DAYS);
   const workspace = await getActiveWorkspace();

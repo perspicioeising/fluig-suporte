@@ -1,14 +1,14 @@
 /**
- * fetch dos componentes do Hubble dentro do widget (injetado pelo esbuild no lugar do fetch global,
- * só no pacote do widget). As rotas /api/* do Hubble não existem no Fluig: estas vão pelo dsHubble
+ * fetch dos componentes do Fluig Hubble dentro do widget (injetado pelo esbuild no lugar do fetch global,
+ * só no pacote do widget). As rotas /api/* do Fluig Hubble não existem no Fluig: estas vão pelo dsHubble
  * (servidor do Fluig → Cadastro de Serviços → /api/widget/v1/*) e voltam no mesmo formato da rota do
- * Hubble. Qualquer outro endereço (APIs do próprio Fluig) segue para o fetch do navegador.
+ * Fluig Hubble. Qualquer outro endereço (APIs do próprio Fluig) segue para o fetch do navegador.
  */
 import type { Source } from "@/modules/assistant/types";
 import { historyOf, newId, recordExchange } from "./assistant-store";
 import { callHubble } from "./fluig";
 
-/** Rota do Hubble → ação do dsHubble. `stream`: a rota do Hubble responde NDJSON (eventos). */
+/** Rota do Fluig Hubble → ação do dsHubble. `stream`: a rota do Fluig Hubble responde NDJSON (eventos). */
 const ROUTES: Record<string, { acao: string; stream?: boolean }> = {
   "/api/support/chat": { acao: "chat-log", stream: true },
   "/api/support/solutions": { acao: "solucoes" },
@@ -25,8 +25,8 @@ const ndjson = (events: unknown[]) =>
   new Response(`${events.map((e) => JSON.stringify(e)).join("\n")}\n`, { status: 200, headers: { "Content-Type": "application/x-ndjson; charset=utf-8" } });
 
 /**
- * Assistente IA: no Hubble a rota guarda a conversa no banco; aqui o histórico fica neste navegador
- * e vai junto com a pergunta (ação "assistente"). Devolve os mesmos eventos da rota do Hubble.
+ * Assistente IA: no Fluig Hubble a rota guarda a conversa no banco; aqui o histórico fica neste navegador
+ * e vai junto com a pergunta (ação "assistente"). Devolve os mesmos eventos da rota do Fluig Hubble.
  */
 async function assistantChat(init?: RequestInit): Promise<Response> {
   let body: { conversationId?: string; message?: string };

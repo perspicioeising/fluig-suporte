@@ -26,9 +26,9 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: "visao-geral",
     group: "Começando",
     title: "Visão geral",
-    summary: "O que é o Hubble e como as partes se encaixam.",
+    summary: "O que é o Fluig Hubble e como as partes se encaixam.",
     body: md`
-O **Hubble** é a ferramenta do suporte TOTVS para acompanhar e investigar ambientes **TOTVS Fluig**. Ele se apoia em três frentes:
+O **Fluig Hubble** é a ferramenta do suporte TOTVS para acompanhar e investigar ambientes **TOTVS Fluig**. Ele se apoia em três frentes:
 
 - **Monitoramento:** coleta a saúde de cada ambiente a cada 15 minutos, mesmo sem ninguém com a tela aberta (memória da JVM, disco, diretório de logs, serviços de apoio, banco, pools e licenças) e avisa no sino e no Google Chat quando algo passa do limite.
 - **Análise de logs e configurações:** lê o server.log no próprio navegador e aponta reinícios, problemas conhecidos com o artigo oficial, erros sem regra e operações lentas; valida e compara standalone.xml, domain.xml, host.xml e standalone.conf.
@@ -315,7 +315,7 @@ O assistente responde perguntas sobre APIs REST, SOAP, SDK, autenticação e tam
 ### Como ele funciona
 
 1. Você faz uma pergunta.
-2. O app busca na base de conhecimento os trechos mais relevantes (até 8), de duas formas ao mesmo tempo: por **palavras-chave** e por **significado** (busca semântica na base do Hubble no LYNN). A busca por significado acha a resposta mesmo quando a pergunta usa outras palavras ("como pego o usuário logado?" encontra ‵/users/getCurrent‵). Se você citar um nome exato de método ou serviço, a entrada correspondente do catálogo entra com prioridade. Se a busca semântica falhar ou demorar, a resposta segue só com as palavras-chave.
+2. O app busca na base de conhecimento os trechos mais relevantes (até 8), de duas formas ao mesmo tempo: por **palavras-chave** e por **significado** (busca semântica na base do Fluig Hubble no LYNN). A busca por significado acha a resposta mesmo quando a pergunta usa outras palavras ("como pego o usuário logado?" encontra ‵/users/getCurrent‵). Se você citar um nome exato de método ou serviço, a entrada correspondente do catálogo entra com prioridade. Se a busca semântica falhar ou demorar, a resposta segue só com as palavras-chave.
 3. O agente de IA do **LYNN** (TOTVS) responde **apenas com esses trechos** e cita as fontes como **[1]**, **[2]** (os números são links para a página oficial). A resposta chega inteira de uma vez, depois de alguns segundos.
 4. Abaixo da resposta, **Fontes consultadas** lista os trechos usados, com as citadas destacadas e o link **ver no catálogo**.
 
@@ -396,7 +396,7 @@ A tela **Análises** reúne, em quatro abas, a investigação de um atendimento:
 
 ### Aba Logs: enviar o arquivo
 
-Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Hubble pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo, em zip), repassa sem gravar e o navegador descompacta e analisa. Exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos. Logs com linhas só com a hora (rotação diária do WildFly) usam a data do nome do arquivo, e a tela avisa "data deduzida".
+Arraste o **server.log** ou selecione o arquivo. Se o ambiente do cabeçalho tem acesso ao portal, use **Baixar do ambiente**: o Fluig Hubble pede ao Fluig o mesmo arquivo do *Painel de controle › Segurança e acesso › Controle de log* (log completo, em zip), repassa sem gravar e o navegador descompacta e analisa. Exige usuário administrador no portal, fica na auditoria e tem limite de 6 a cada 10 minutos. Logs com linhas só com a hora (rotação diária do WildFly) usam a data do nome do arquivo, e a tela avisa "data deduzida".
 
 No topo ficam o arquivo, o total de eventos, o período e quatro **KPIs clicáveis**: Erros e Avisos (abrem o Explorador filtrado, com mini gráfico), Reinícios e Problemas conhecidos (abrem a Visão geral expandida).
 
@@ -884,10 +884,10 @@ Esta seção é para quem mantém a instalação do app.
 
 ### Configurar a IA (LYNN)
 
-1. No LYNN Builder da sua organização, crie um **agente próprio** (por exemplo, Start → LLM Chat → End). O app manda tudo num texto só: as instruções do Hubble, o histórico e a pergunta com os trechos da documentação. O agente deve passar esse texto ao LLM Chat e devolver a resposta dele no End, sem acrescentar regras que conflitem.
+1. No LYNN Builder da sua organização, crie um **agente próprio** (por exemplo, Start → LLM Chat → End). O app manda tudo num texto só: as instruções do Fluig Hubble, o histórico e a pergunta com os trechos da documentação. O agente deve passar esse texto ao LLM Chat e devolver a resposta dele no End, sem acrescentar regras que conflitem.
 2. Crie uma **chave de API** só com o escopo ‵agent:run‵ e, em "Agentes selecionados", escolha esse agente. Nenhum outro escopo é necessário.
 3. Preencha ‵LYNN_API_KEY‵, ‵LYNN_PROJECT‵, ‵LYNN_AGENT_ID‵ e, se a organização não for a padrão, ‵LYNN_BASE_URL‵, no ‵.env‵ e na Vercel.
-4. **Busca semântica (opcional):** rode ‵npm run ingest -- --source=lynn-kb‵ na máquina do administrador. O script copia a base de conhecimento do Hubble para uma base própria no LYNN ("Hubble – documentação Fluig"), treina, publica e mostra o ‵LYNN_KB_ID‵. Coloque esse id no ‵.env‵ e na Vercel. Rode de novo depois de cada importação: só o que mudou é reenviado. A chave do app precisa do escopo ‵kb:run‵.
+4. **Busca semântica (opcional):** rode ‵npm run ingest -- --source=lynn-kb‵ na máquina do administrador. O script copia a base de conhecimento do Fluig Hubble para uma base própria no LYNN ("Hubble – documentação Fluig"), treina, publica e mostra o ‵LYNN_KB_ID‵. Coloque esse id no ‵.env‵ e na Vercel. Rode de novo depois de cada importação: só o que mudou é reenviado. A chave do app precisa do escopo ‵kb:run‵.
 5. Faça uma pergunta no Assistente. Se algo estiver errado, a mensagem indica o motivo: chave recusada (401), sem permissão para o agente (403), projeto ou agente inexistente (404) ou limite de requisições (429).
 
 Na Vercel, cadastre as mesmas variáveis. No Supabase, em **Authentication > URL Configuration**, defina o **Site URL** do app e inclua ‵/auth/callback**‵ nas **Redirect URLs** (com os asteriscos: o cadastro por link de convite volta com ‵?next=/convite/...‵).

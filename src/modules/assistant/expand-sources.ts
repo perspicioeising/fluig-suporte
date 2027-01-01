@@ -10,7 +10,7 @@
  *   em ordem, até esse limite; senão, o trecho com os vizinhos (±ADJACENT_WINDOW) que couberem.
  *   Teto do contexto: ~24 mil + 9 × 4 mil caracteres (~15 mil tokens).
  * Resultado semântico (LYNN) vem sem posição no documento: o trecho é localizado entre os trechos
- * locais pelo começo do texto (o LYNN recorta o mesmo texto que o Hubble enviou) e passa a ser
+ * locais pelo começo do texto (o LYNN recorta o mesmo texto que o Fluig Hubble enviou) e passa a ser
  * expandido como os demais. Não localizado, fica como veio. Entradas do catálogo ficam como vieram.
  */
 

@@ -80,7 +80,7 @@ export async function FeedbackReview({ searchParams }: { searchParams: Promise<R
               <Link
                 href={reviewHref(filters, { status: "novo", origem: "automatico", nota: undefined, motivo: undefined })}
                 className={cn("inline-flex items-center gap-1 text-xs", data.gaps > 0 ? "font-medium text-warning" : "text-muted")}
-                title="Respostas em que o Hubble disse que a documentação importada não tem a informação (30 dias)"
+                title="Respostas em que o Fluig Hubble disse que a documentação importada não tem a informação (30 dias)"
               >
                 <Bot className="size-3.5" aria-hidden />
                 {data.gaps} lacuna(s)

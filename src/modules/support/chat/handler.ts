@@ -38,7 +38,7 @@ function json(body: unknown, status: number) {
  */
 /**
  * Núcleo do assistente do log, sem sessão: oculta segredos, busca a documentação e gera a resposta,
- * emitindo os eventos (meta, delta, done ou error). Usado pela rota do Hubble (em streaming) e pela
+ * emitindo os eventos (meta, delta, done ou error). Usado pela rota do Fluig Hubble (em streaming) e pela
  * rota do widget do Fluig (eventos juntos numa resposta só).
  */
 export async function runLogChat(input: LogChatRequest, supabase: SupabaseClient, signal: AbortSignal, send: (event: LogChatEvent) => void): Promise<void> {

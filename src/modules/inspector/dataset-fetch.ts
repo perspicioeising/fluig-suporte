@@ -1,5 +1,5 @@
 /**
- * Leitura dos datasets do Fluig, independente de quem faz o GET: no Hubble, a sessão do portal no
+ * Leitura dos datasets do Fluig, independente de quem faz o GET: no Fluig Hubble, a sessão do portal no
  * servidor (portalGetMany); no widget do Fluig, o fetch do navegador com a sessão do usuário. Código
  * puro (o transporte é injetado), para os dois lados terem exatamente o mesmo comportamento.
  */
@@ -10,7 +10,7 @@ export type FluigGetResult = { status: number; json: unknown };
 /** Faz vários GETs (em paralelo) e devolve na mesma ordem; `null` = falha de rede/transporte. */
 export type FluigGet = (paths: string[]) => Promise<FluigGetResult[] | { error: string }>;
 
-/** Datasets por página na varredura com o código (a resposta do Fluig tem teto de 2 MB no Hubble). */
+/** Datasets por página na varredura com o código (a resposta do Fluig tem teto de 2 MB no Fluig Hubble). */
 const PAGE_SIZE = 20;
 /** Páginas lidas em paralelo por rodada. */
 const PARALLEL = 3;

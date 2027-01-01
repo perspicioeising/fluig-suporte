@@ -1,5 +1,5 @@
 /*
- * Baixa páginas específicas do TDN (e as páginas filhas delas) num .zip, para importar no Hubble.
+ * Baixa páginas específicas do TDN (e as páginas filhas delas) num .zip, para importar no Fluig Hubble.
  * Serve para espaços fora do "fluig" (ex.: TF), que a varredura do espaço não cobre.
  *
  * Uso: abra no navegador uma das páginas de INICIO (ex.: https://tdn.totvs.com/display/TF/HotFix),

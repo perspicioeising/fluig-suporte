@@ -53,3 +53,11 @@ Regras do prompt que valem para qualquer cenário (não trocar sem motivo):
 - Testes puros: `tests/support-chat.test.ts`, `tests/request-trace.test.ts`, `tests/log-chat-request.test.ts`.
 - Busca real, sem chamar o LYNN para responder: script `.tl-*.mts` com `createClient(URL, SERVICE_ROLE)` e `retrieveSources(...)`, rodado com `node.exe --use-system-ca --env-file=.env --conditions=react-server --import tsx`. Confira se o artigo esperado vem entre as fontes. Apague o script depois.
 - Fim a fim: `npm run avaliar` refaz as perguntas dos casos de teste (avaliações marcadas "Virou caso de teste").
+
+## LYNN: o que a documentação oferece e o Fluig Hubble ainda não usa
+
+Resumo priorizado em `docs/analise-lynn-carol-zendesk.md`. Fatos que afetam o código:
+- Erro do LYNN vem em JSON com `code` de 8 dígitos (`CC-D-S-EUI`) e `message`; `61410221` = timeout de 780 s da execução síncrona.
+- A resposta do `run` traz `data.trace_id`, `data.session_id` e `data.version`; avaliação vai ao Monitor por `POST /api/agents/projects/{p}/agents/trace/{trace_id}/score`.
+- Proxy (`https://proxy.lynn.totvs.ai`, compatível com OpenAI, `Authorization: Bearer <chave de modelos>`) dá chat com streaming, embeddings (`/v1/embeddings`) e lista de modelos (`/v2/model/info`). A chave do Proxy é outra, não a do agente.
+- Jobs assíncronos: `POST …/agents/{id}/jobs` (trace em UUIDv7) e `GET /api/flows/jobs/{trace_id}`; timeout de 10 min.

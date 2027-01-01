@@ -1,6 +1,6 @@
 /**
  * Versão do widget do Fluig para src/modules/inspector/actions.ts (mesmos nomes e contratos): no
- * Hubble as consultas passam pelo servidor com a sessão do portal; aqui, pelo navegador com a sessão
+ * Fluig Hubble as consultas passam pelo servidor com a sessão do portal; aqui, pelo navegador com a sessão
  * do usuário logado no próprio Fluig. O empacotador (scripts/build-fluig-widgets.mjs) troca o import.
  */
 import { datasetSearchPath, DatasetQuerySchema, parseDatasetResult, type DatasetResult } from "@/modules/inspector/dataset";
@@ -14,7 +14,7 @@ export type { DatasetInfo };
 export type DatasetOutcome = { ok: true; result: DatasetResult; durationMs: number; path: string } | Failure;
 
 /**
- * Mesma validação da consulta do Hubble, sem o ambiente: no widget o ambiente é o próprio Fluig (a
+ * Mesma validação da consulta do Fluig Hubble, sem o ambiente: no widget o ambiente é o próprio Fluig (a
  * tela passa um identificador fixo, que não é UUID).
  */
 const WidgetDatasetQuerySchema = DatasetQuerySchema.omit({ environmentId: true });

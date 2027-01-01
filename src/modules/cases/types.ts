@@ -1,5 +1,5 @@
 /**
- * Casos resolvidos (Zendesk e Jira) usados para deixar as análises do Hubble mais precisas.
+ * Casos resolvidos (Zendesk e Jira) usados para deixar as análises do Fluig Hubble mais precisas.
  * Um "caso" é um ticket resolvido já limpo, anonimizado e estruturado: o problema, o trecho de log,
  * a causa e o que foi feito, cada um com a evidência (trecho) de onde saiu.
  */

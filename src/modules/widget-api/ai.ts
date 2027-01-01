@@ -14,7 +14,7 @@ import { widgetJson, type WidgetContext } from "./auth";
 
 /**
  * IA para o widget do Fluig: o mesmo Assistente (documentação oficial com fontes) e o mesmo chat do
- * log do Hubble, sem gravar conversas (o widget guarda o histórico na tela). Resposta em JSON único
+ * log do Fluig Hubble, sem gravar conversas (o widget guarda o histórico na tela). Resposta em JSON único
  * (o Cadastro de Serviços do Fluig não repassa streaming).
  */
 const History = z
@@ -51,7 +51,7 @@ const publicSources = (list: RetrievedSource[]): Source[] =>
 /** Limite diário por token (o por minuto já foi aplicado na autenticação) e IA configurada. */
 async function guard(ctx: WidgetContext): Promise<Response | null> {
   const notConfigured = lynnConfigError();
-  if (notConfigured) return widgetJson({ error: `A IA do Hubble não está configurada. ${notConfigured}` }, 503);
+  if (notConfigured) return widgetJson({ error: `A IA do Fluig Hubble não está configurada. ${notConfigured}` }, 503);
   const day = await hitRateLimit("widgetAiDay", ctx.tokenId);
   if (!day.allowed) return widgetJson({ error: rateLimitMessage(day.retryAfterSeconds) }, 429);
   return null;
@@ -69,7 +69,7 @@ function alternate(turns: { role: "user" | "assistant"; content: string }[]) {
   return out;
 }
 
-/** Raio-X de datasets no widget: a mesma explicação da tela do Hubble (código sem segredos + artigos oficiais). */
+/** Raio-X de datasets no widget: a mesma explicação da tela do Fluig Hubble (código sem segredos + artigos oficiais). */
 export async function answerDatasetExplain(ctx: WidgetContext, input: z.infer<typeof WidgetDatasetSchema>): Promise<Response> {
   const blocked = await guard(ctx);
   if (blocked) return blocked;
@@ -82,7 +82,7 @@ export async function answerDatasetExplain(ctx: WidgetContext, input: z.infer<ty
     label: "widget-raio-x",
   });
   if (!res.ok) return widgetJson({ error: res.error }, 502);
-  // Fontes completas (o componente do Hubble usa os mesmos campos da tela web).
+  // Fontes completas (o componente do Fluig Hubble usa os mesmos campos da tela web).
   return widgetJson({ text: res.text, sources: res.sources });
 }
 
@@ -98,7 +98,7 @@ export async function answerAssistant(ctx: WidgetContext, input: z.infer<typeof 
   try {
     sources = await retrieveSources(createAdminClient(), question, previous);
   } catch {
-    return widgetJson({ error: "Falha ao consultar a base de conhecimento do Hubble." }, 500);
+    return widgetJson({ error: "Falha ao consultar a base de conhecimento do Fluig Hubble." }, 500);
   }
   // Sem fonte: não chama o modelo (evita resposta inventada).
   if (sources.length === 0) return widgetJson({ answer: NO_SOURCES_MESSAGE, sources: [] });
@@ -110,7 +110,7 @@ export async function answerAssistant(ctx: WidgetContext, input: z.infer<typeof 
       signal,
       label: "widget-assistente",
     });
-    // Fontes completas (tipo e trecho, como na tela do Hubble); o painel antigo lê só título e URL.
+    // Fontes completas (tipo e trecho, como na tela do Fluig Hubble); o painel antigo lê só título e URL.
     return widgetJson({ answer: text, sources: markCitedSources(text, publicSources(sources)) });
   } catch (error) {
     return widgetJson({ error: friendlyAiError(error) }, 502);

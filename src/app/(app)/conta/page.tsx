@@ -73,7 +73,7 @@ async function ProfileContent() {
                 </Chip>
               )}
               {profile.lastSignInAt && (
-                <Chip icon={Clock} title="Último login no Hubble">
+                <Chip icon={Clock} title="Último login no Fluig Hubble">
                   Último acesso {formatDateTime(profile.lastSignInAt)}
                 </Chip>
               )}
@@ -83,7 +83,7 @@ async function ProfileContent() {
       </div>
 
       <div className="grid gap-5 @4xl/main:grid-cols-2">
-        <Card icon={UserRound} title="Dados pessoais" description="Como você aparece no Hubble.">
+        <Card icon={UserRound} title="Dados pessoais" description="Como você aparece no Fluig Hubble.">
           <ProfileNameForm fullName={profile.fullName} email={profile.email} />
         </Card>
         <Card

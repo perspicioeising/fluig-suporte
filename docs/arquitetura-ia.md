@@ -1,4 +1,4 @@
-# Como a IA funciona no Hubble
+# Como a IA funciona no Fluig Hubble
 
 Documento técnico: onde a IA entra, quais técnicas cada parte usa e o que acontece antes e depois de cada chamada ao modelo. Princípio que guia tudo: **o modelo explica, não adivinha**. Sempre que um fato pode ser obtido por código (regra, contagem, leitura do arquivo, análise estática), ele é obtido por código e entregue pronto ao modelo, com a fonte; o modelo organiza, explica e cita.
 
@@ -56,8 +56,8 @@ flowchart TB
 
 ## 1. Camada de modelo: LYNN
 
-- **Onde:** `src/modules/assistant/lynn-core.ts` e `lynn.ts`. O Hubble chama um **agente próprio da tenant** pela Agents API do LYNN (foundation de IA da TOTVS): `POST /api/agents/projects/{projeto}/agents/{agente}/run`.
-- **Formato:** o agente recebe um texto só. `buildLynnContent` monta blocos marcados com as instruções da tela, o histórico e a mensagem atual, então o Hubble não depende de memória de sessão no LYNN e cada resposta é reproduzível com a mesma entrada.
+- **Onde:** `src/modules/assistant/lynn-core.ts` e `lynn.ts`. O Fluig Hubble chama um **agente próprio da tenant** pela Agents API do LYNN (foundation de IA da TOTVS): `POST /api/agents/projects/{projeto}/agents/{agente}/run`.
+- **Formato:** o agente recebe um texto só. `buildLynnContent` monta blocos marcados com as instruções da tela, o histórico e a mensagem atual, então o Fluig Hubble não depende de memória de sessão no LYNN e cada resposta é reproduzível com a mesma entrada.
 - **Robustez:** uma nova tentativa em falha temporária (502/503/504), prazo por chamada (até 120 s), cancelamento quando o usuário fecha, mensagens de erro sem detalhe interno, `trace_id` para rastrear no LYNN. No log do servidor só entram metadados (tempo e trace), nunca pergunta, resposta ou chave.
 - **Segurança de rede:** a chamada passa pela mesma proteção contra SSRF das chamadas ao Fluig. A chave (`LYNN_API_KEY`) só existe no servidor.
 - **Escala:** um limite global de 18 chamadas por minuto (a tenant inteira, `aiTenant`) e limites por usuário e por tela (assistente, diagnóstico, chat do log, raio-X de datasets, widget). Esse é hoje o principal teto de escala.
@@ -146,5 +146,5 @@ Esses resultados aparecem na tela mesmo sem IA ("Ver análise local") e são a e
 - **Assertividade ainda não medida em escala:** a ferramenta de avaliação existe, mas o conjunto de casos de teste é pequeno. Próximo passo: 50 a 100 perguntas reais com resposta e fonte esperadas.
 - **Semântica dependente do LYNN:** a coluna de embeddings no Postgres está reservada e vazia; sem a base do LYNN a busca é só textual. Próximo passo possível: pgvector com reordenação.
 - **Citações conferidas só nos casos:** no assistente e no chat do log a citação é marcada, mas não verificada contra o texto da fonte.
-- **MCP e fine-tuning:** não usados. MCP serviria para expor as ferramentas do Hubble a outros agentes; fine-tuning não compensa enquanto o conhecimento muda a cada versão e a resposta precisa citar a fonte.
+- **MCP e fine-tuning:** não usados. MCP serviria para expor as ferramentas do Fluig Hubble a outros agentes; fine-tuning não compensa enquanto o conhecimento muda a cada versão e a resposta precisa citar a fonte.
 - **Teto de chamadas** do LYNN (18/min para a tenant) antes de abrir para muitos usuários.

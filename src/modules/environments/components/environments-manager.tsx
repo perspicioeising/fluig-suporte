@@ -240,7 +240,7 @@ function AccessStatus({ write }: { write: boolean }) {
   // Discreto na linha (costuma valer para quase todos); o total fica no resumo do topo.
   return write ? (
     <span
-      title="O Hubble pode enviar POST, PUT, PATCH e DELETE a este ambiente"
+      title="O Fluig Hubble pode enviar POST, PUT, PATCH e DELETE a este ambiente"
       className="inline-flex items-center gap-1.5 text-xs text-foreground/80"
     >
       <PencilLine className="size-3.5 text-warning" aria-hidden />

@@ -424,7 +424,7 @@ export function datasetMarkdown(
     out.push("", "## Documentação oficial relacionada");
     for (const r of docs) out.push(`- [${r.title}](${r.url})`);
   }
-  out.push("", `_Gerado pelo Hubble a partir do código do dataset (${a.lines} linhas)._`);
+  out.push("", `_Gerado pelo Fluig Hubble a partir do código do dataset (${a.lines} linhas)._`);
   return out.join("\n");
 }
 

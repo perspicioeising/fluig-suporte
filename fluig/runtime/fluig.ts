@@ -1,6 +1,6 @@
 /**
  * Acesso ao Fluig de dentro do widget: GETs com a sessão do usuário logado (mesma origem, sem
- * guardar senha em lugar nenhum) e a ponte com o Hubble pelo dataset dsHubble (o token do Hubble fica
+ * guardar senha em lugar nenhum) e a ponte com o Fluig Hubble pelo dataset dsHubble (o token do Fluig Hubble fica
  * no Cadastro de Serviços do Fluig, no servidor; nunca chega ao navegador).
  */
 import type { FluigGet } from "@/modules/inspector/dataset-fetch";
@@ -58,7 +58,7 @@ async function getJson(path: string): Promise<{ status: number; json: unknown }>
   return { status: res.status, json };
 }
 
-/** O mesmo contrato do transporte do servidor do Hubble (dataset-fetch.ts), com a sessão do navegador. */
+/** O mesmo contrato do transporte do servidor do Fluig Hubble (dataset-fetch.ts), com a sessão do navegador. */
 export const fluigGet: FluigGet = async (paths) => {
   try {
     return await Promise.all(paths.map(getJson));
@@ -68,8 +68,8 @@ export const fluigGet: FluigGet = async (paths) => {
 };
 
 /**
- * Chama o Hubble pelo dataset dsHubble (ação + payload JSON). A resposta vem na coluna RESULT (JSON
- * do Hubble) ou ERROR (mensagem).
+ * Chama o Fluig Hubble pelo dataset dsHubble (ação + payload JSON). A resposta vem na coluna RESULT (JSON
+ * do Fluig Hubble) ou ERROR (mensagem).
  */
 export function callHubble<T = Record<string, unknown>>(acao: string, payload?: unknown): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
   return new Promise((resolve) => {
@@ -91,10 +91,10 @@ export function callHubble<T = Record<string, unknown>>(acao: string, payload?: 
         }
         try {
           const body = JSON.parse(String(row.RESULT ?? "")) as { ok?: boolean; error?: string } & T;
-          if (body.ok === false) resolve({ ok: false, error: body.error ?? "O Hubble recusou o pedido." });
+          if (body.ok === false) resolve({ ok: false, error: body.error ?? "O Fluig Hubble recusou o pedido." });
           else resolve({ ok: true, data: body });
         } catch {
-          resolve({ ok: false, error: "Resposta inesperada do Hubble. Confira o dataset dsHubble e o serviço hubble." });
+          resolve({ ok: false, error: "Resposta inesperada do Fluig Hubble. Confira o dataset dsHubble e o serviço hubble." });
         }
       },
       error: () => resolve({ ok: false, error: "Falha ao chamar o dataset dsHubble. Confira se ele existe neste Fluig." }),

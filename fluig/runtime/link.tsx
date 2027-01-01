@@ -1,6 +1,6 @@
 /**
- * Substitui next/link dentro dos widgets do Fluig: link comum. Endereço interno do Hubble ("/catalogo/…")
- * vira o endereço completo do Hubble, aberto em outra aba (no Fluig essa rota não existe).
+ * Substitui next/link dentro dos widgets do Fluig: link comum. Endereço interno do Fluig Hubble ("/catalogo/…")
+ * vira o endereço completo do Fluig Hubble, aberto em outra aba (no Fluig essa rota não existe).
  */
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 

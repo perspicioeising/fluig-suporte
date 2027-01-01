@@ -9,9 +9,9 @@ import { trimTrendForWidget } from "@/modules/widget-api/monitoring-view";
 export const maxDuration = 60;
 
 /**
- * Monitoramento completo para o widget do Fluig: a mesma coleta da tela do Hubble (somente leitura,
+ * Monitoramento completo para o widget do Fluig: a mesma coleta da tela do Fluig Hubble (somente leitura,
  * com o acesso ao portal do ambiente do token), gravada no histórico, e o histórico recente para a
- * linha do tempo. Mesmo formato do refreshMonitoring do Hubble.
+ * linha do tempo. Mesmo formato do refreshMonitoring do Fluig Hubble.
  */
 export async function GET(request: Request) {
   const auth = await authenticateWidget(request, "widgetMonitoring");

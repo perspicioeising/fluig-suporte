@@ -23,7 +23,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
         </>
       }
     >
-      <p>Pode ter sido uma instabilidade passageira. Tente de novo; se continuar, mande o código abaixo para a equipe do Hubble.</p>
+      <p>Pode ter sido uma instabilidade passageira. Tente de novo; se continuar, mande o código abaixo para a equipe do Fluig Hubble.</p>
       {digest && <ErrorDigest digest={digest} />}
     </StatusPage>
   );

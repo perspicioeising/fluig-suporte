@@ -63,7 +63,7 @@ export function ReviewItem({ item }: { item: FeedbackItem }) {
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-medium text-foreground">{SURFACE_LABEL[item.surface]}</span>
             {item.origin === "automatico" && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 font-medium text-warning" title="O Hubble respondeu que a documentação importada não tem a informação">
+              <span className="inline-flex items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 font-medium text-warning" title="O Fluig Hubble respondeu que a documentação importada não tem a informação">
                 <Bot className="size-3" aria-hidden /> Lacuna detectada
               </span>
             )}
@@ -191,7 +191,7 @@ export function ReviewItem({ item }: { item: FeedbackItem }) {
               {error && <span role="alert" className="text-danger">{error}</span>}
             </div>
             {(item.meta.build || item.meta.prompt || item.meta.kb) && (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-border/60 pt-2.5 text-[11px] text-muted" title="Configuração do Hubble quando a resposta foi avaliada">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-border/60 pt-2.5 text-[11px] text-muted" title="Configuração do Fluig Hubble quando a resposta foi avaliada">
                 {item.meta.build && (<><dt>Versão do app</dt><dd className="truncate font-mono text-foreground/80">{item.meta.build}</dd></>)}
                 {item.meta.prompt && (<><dt>Prompt</dt><dd className="truncate font-mono text-foreground/80">{item.meta.prompt}</dd></>)}
                 {item.meta.kb && (<><dt>Base (LYNN)</dt><dd className="truncate font-mono text-foreground/80" title={item.meta.kb}>{item.meta.kb.slice(0, 8)}</dd></>)}

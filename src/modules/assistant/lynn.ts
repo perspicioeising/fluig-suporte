@@ -58,7 +58,7 @@ export async function generateWithLynn(input: {
 }
 
 /**
- * Busca semântica na base do Hubble no LYNN (LYNN_KB_ID). É só reforço: sem configuração, sem
+ * Busca semântica na base do Fluig Hubble no LYNN (LYNN_KB_ID). É só reforço: sem configuração, sem
  * limite disponível, com erro ou lenta (8 s), devolve lista vazia e a busca por palavras segue sozinha.
  */
 export async function semanticSearch(query: string, topK = 10): Promise<KbHit[]> {

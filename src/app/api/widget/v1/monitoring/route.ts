@@ -10,7 +10,7 @@ export const maxDuration = 60;
 
 /**
  * Monitoramento para o widget do Fluig: coleta ao vivo do ambiente do token (mesma coleta da tela do
- * Hubble, somente leitura), grava no histórico e devolve o resumo com as últimas 24 h.
+ * Fluig Hubble, somente leitura), grava no histórico e devolve o resumo com as últimas 24 h.
  */
 export async function GET(request: Request) {
   const auth = await authenticateWidget(request, "widgetMonitoring");

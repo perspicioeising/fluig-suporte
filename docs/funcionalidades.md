@@ -1,8 +1,8 @@
-# Hubble: manual de funcionalidades
+# Fluig Hubble: manual de funcionalidades
 
 Ferramenta web para suporte e desenvolvimento no **TOTVS Fluig**: consulta a documentação oficial, monta e testa integrações REST e SOAP, analisa o server.log e os arquivos de configuração, monitora ambientes e usa IA (LYNN, da TOTVS) com fonte citada.
 
-Produção: `https://fluig-suporte.vercel.app` · Guia detalhado de Análise de logs, Monitoramento e Avaliações: PDF `docs/hubble-guia-analise-monitoramento-avaliacoes.pdf`.
+Produção: `https://www.fluighubble.com.br` · Guia detalhado de Análise de logs, Monitoramento e Avaliações: PDF `docs/hubble-guia-analise-monitoramento-avaliacoes.pdf`.
 
 ## Princípios
 

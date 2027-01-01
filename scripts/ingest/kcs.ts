@@ -5,7 +5,7 @@
  * Aqui entram só os que FALTAM, de qualquer help center da base KCS:
  *  - do Fluig, pelo início do título (padrão KCS: "Fluig - ...", "TOTVS Fluig", "Identity", "ECM", "ESB");
  *  - PÚBLICOS (user_segment_id nulo) e publicados (não rascunho);
- *  - que não estão na base do Hubble (mesmo número de artigo ou mesmo título) e não repetem um
+ *  - que não estão na base do Fluig Hubble (mesmo número de artigo ou mesmo título) e não repetem um
  *    artigo da Central atual (a Central antiga duplica o que migrou).
  * Artigos restritos (internos) ficam de fora até existir visibilidade "interno" na base.
  * Só leitura no BigQuery (scripts/cases/bigquery.ts). Requer CASES_GSA_KEY_FILE.
@@ -75,7 +75,7 @@ export async function ingestKcs(limit?: number): Promise<ParseResult> {
   console.log(`  KCS: lê ${(est / 1024 ** 2).toFixed(0)} MB no BigQuery.`);
   const rows = await bq.query<KcsRow>(sql, { maxBytes: Math.ceil(est * 1.3) + 50 * 1024 ** 2 });
 
-  // O que a base do Hubble já tem (qualquer fonte): leitura com o cliente de serviço.
+  // O que a base do Fluig Hubble já tem (qualquer fonte): leitura com o cliente de serviço.
   const db = getAdminClient();
   const urls: string[] = [];
   const titles: string[] = [];

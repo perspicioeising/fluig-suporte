@@ -1,7 +1,7 @@
 application.type=widget
 application.code=hubble_painel
-application.title=Hubble
-application.description=Assistente IA, analisador de logs e monitoramento do Hubble dentro do Fluig.
+application.title=Fluig Hubble
+application.description=Assistente IA, analisador de logs e monitoramento do Fluig Hubble dentro do Fluig.
 application.category=APPLICATION
 application.renderer=freemarker
 application.mobileapp=false
@@ -15,5 +15,5 @@ application.resource.js.1=/resources/js/hubble_log_engine.js
 application.resource.js.2=/resources/js/hubble_painel.js
 locale.file.base.name=hubble_painel
 developer.code=hubble
-developer.name=Hubble
-developer.url=https://fluig-suporte.vercel.app
+developer.name=Fluig Hubble
+developer.url=https://www.fluighubble.com.br

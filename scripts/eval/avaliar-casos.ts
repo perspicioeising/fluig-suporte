@@ -1,5 +1,5 @@
 /**
- * Avaliação automática dos casos de teste do Hubble.
+ * Avaliação automática dos casos de teste do Fluig Hubble.
  *
  * Lê as avaliações marcadas como "virou caso de teste" (/interno/avaliacoes), faz cada pergunta ao
  * assistente publicado e confere:
@@ -10,7 +10,7 @@
  * Uso:   npm run avaliar [-- --sem-juiz] [-- --limite=N] [-- --url=https://...]
  * .env:  NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
  *        HUBBLE_EVAL_EMAIL, HUBBLE_EVAL_PASSWORD (usuário que faz as perguntas),
- *        HUBBLE_EVAL_URL (padrão: https://fluig-suporte.vercel.app) e, para o juiz, as LYNN_*.
+ *        HUBBLE_EVAL_URL (padrão: https://www.fluighubble.com.br) e, para o juiz, as LYNN_*.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
 const value = (name: string) => flag(name)?.split("=").slice(1).join("=") || undefined;
 
-const APP_URL = (value("url") ?? process.env.HUBBLE_EVAL_URL ?? "https://fluig-suporte.vercel.app").replace(/\/+$/, "");
+const APP_URL = (value("url") ?? process.env.HUBBLE_EVAL_URL ?? "https://www.fluighubble.com.br").replace(/\/+$/, "");
 const LIMIT = Number(value("limite") ?? 0) || 0;
 const USE_JUDGE = !flag("sem-juiz");
 const DELAY_MS = 5_000;

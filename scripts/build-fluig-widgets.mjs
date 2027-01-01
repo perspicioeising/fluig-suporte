@@ -1,9 +1,9 @@
 /**
- * Gera os widgets React do Hubble para o Fluig (um .war por widget em fluig/dist):
+ * Gera os widgets React do Fluig Hubble para o Fluig (um .war por widget em fluig/dist):
  *  - empacota fluig/widgets/<nome>/entry.tsx com os mesmos componentes da web; as server actions do
- *    Hubble são trocadas pelos adaptadores de fluig/adapters (mesmos nomes e contratos), next/link
+ *    Fluig Hubble são trocadas pelos adaptadores de fluig/adapters (mesmos nomes e contratos), next/link
  *    por um link comum e server-only por um módulo vazio;
- *  - compila o Tailwind do Hubble (src/app/globals.css) para dentro do Shadow DOM do widget:
+ *  - compila o Tailwind do Fluig Hubble (src/app/globals.css) para dentro do Shadow DOM do widget:
  *    rem vira px (o Bootstrap do Fluig muda o font-size do <html>), :root vira :host e as regras
  *    @property vão à parte (só valem no documento);
  *  - gera application.info, view.ftl, edit.ftl, traduções, a cola SuperWidget e o WEB-INF.
@@ -22,24 +22,24 @@ import { dirname, join, resolve } from "node:path";
 
 const ROOT = process.cwd();
 const DIST = join(ROOT, "fluig/dist");
-const HUBBLE_URL = (process.env.HUBBLE_URL ?? "https://fluig-suporte.vercel.app").replace(/\/$/, "");
+const HUBBLE_URL = (process.env.HUBBLE_URL ?? "https://www.fluighubble.com.br").replace(/\/$/, "");
 
 const WIDGETS = [
   {
     name: "datasets",
     code: "hubble_datasets",
     object: "HubbleDatasets",
-    title: "Hubble · Datasets",
+    title: "Fluig Hubble · Datasets",
     description: "Inventário, Raio-X (alertas e documentação oficial), código, histórico, explicação com IA e consulta dos datasets. Só administradores.",
-    edit: "Hubble · Datasets: inventário, Raio-X e consulta dos datasets. Só administradores; a explicação com IA usa o serviço hubble e o dataset dsHubble.",
+    edit: "Fluig Hubble · Datasets: inventário, Raio-X e consulta dos datasets. Só administradores; a explicação com IA usa o serviço hubble e o dataset dsHubble.",
   },
   {
     name: "hubble",
     code: "hubble_app",
     object: "HubbleApp",
-    title: "Hubble · Análises",
-    description: "Análise de logs (explorador, busca no arquivo inteiro, configurações, diagnóstico e assistente), datasets e monitoramento do Hubble. Só administradores.",
-    edit: "Hubble · Análises: logs, configurações, diagnóstico, datasets e monitoramento. Só administradores; a IA e o monitoramento usam o serviço hubble e o dataset dsHubble.",
+    title: "Fluig Hubble · Análises",
+    description: "Análise de logs (explorador, busca no arquivo inteiro, configurações, diagnóstico e assistente), datasets e monitoramento do Fluig Hubble. Só administradores.",
+    edit: "Fluig Hubble · Análises: logs, configurações, diagnóstico, datasets e monitoramento. Só administradores; a IA e o monitoramento usam o serviço hubble e o dataset dsHubble.",
     // A análise do log roda em Web Workers (mesma origem do portal: o worker vai no .war).
     worker: true,
   },
@@ -47,9 +47,9 @@ const WIDGETS = [
     name: "monitor",
     code: "hubble_monitor",
     object: "HubbleMonitor",
-    title: "Hubble · Monitoramento",
-    description: "Painel do Monitoramento do Hubble (saúde, recursos, banco, licenças, artefatos e linha do tempo). Só administradores veem.",
-    edit: "Hubble · Monitoramento: o painel do Monitoramento do Hubble. Usuários que não são administradores não veem o widget. Usa o serviço hubble e o dataset dsHubble.",
+    title: "Fluig Hubble · Monitoramento",
+    description: "Painel do Monitoramento do Fluig Hubble (saúde, recursos, banco, licenças, artefatos e linha do tempo). Só administradores veem.",
+    edit: "Fluig Hubble · Monitoramento: o painel do Monitoramento do Fluig Hubble. Usuários que não são administradores não veem o widget. Usa o serviço hubble e o dataset dsHubble.",
   },
 ];
 
@@ -106,11 +106,11 @@ async function buildCss() {
   css = remToPx(css)
     .replace(/:root\[data-theme=(["']?)light\1\]/g, '[data-theme="light"]')
     .replace(/:root/g, ":host");
-  // O <body> do Hubble dá fundo, cor e fonte; no widget, a raiz montada no Shadow DOM.
+  // O <body> do Fluig Hubble dá fundo, cor e fonte; no widget, a raiz montada no Shadow DOM.
   css += ".hubble-root{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.5;text-align:left}";
   // Fluig no modo escuro: fundos, cartões, bordas e textos com os cinzas do Style Guide do portal
   // (variáveis --fs-color-*, herdadas da página pelo Shadow DOM) e os botões principais no roxo do
-  // portal. Destaques, gravidades e gráficos continuam os do Hubble. Valores de reserva: os do 2.0.
+  // portal. Destaques, gravidades e gráficos continuam os do Fluig Hubble. Valores de reserva: os do 2.0.
   css +=
     ".hubble-root[data-theme=dark][data-portal=fluig]{" +
     "--background:transparent;" +
@@ -121,7 +121,7 @@ async function buildCss() {
     "--muted:var(--fs-color-neutral-dark-70,#c1c1c1);" +
     "--primary:var(--fs-color-brand-01-dark,#9a4fc9);" +
     "--primary-foreground:#ffffff;" +
-    // Destaque (links, abas, foco, gráficos) no roxo claro do Hubble no lugar do ciano; o ciano passa
+    // Destaque (links, abas, foco, gráficos) no roxo claro do Fluig Hubble no lugar do ciano; o ciano passa
     // a ser a 2ª série dos gráficos (nós do cluster continuam com cores distintas).
     "--accent:#b98cff;" +
     "--accent-foreground:#1a1424;" +
@@ -132,7 +132,7 @@ async function buildCss() {
 
 // ---------- JS ----------
 
-/** Módulo do Hubble (sem extensão) → adaptador do widget, com os mesmos nomes e contratos. */
+/** Módulo do Fluig Hubble (sem extensão) → adaptador do widget, com os mesmos nomes e contratos. */
 const SWAP = new Map(
   [
     ["src/modules/inspector/actions", "fluig/adapters/inspector-actions.ts"],
@@ -191,7 +191,7 @@ async function buildApp(widget, css) {
       HUBBLE_CSS_PROPERTIES: JSON.stringify(css.properties),
     },
     // Restos de process.env em dependências (ex.: checagens de ambiente).
-    banner: { js: `/* Hubble: widget ${widget.code} (gerado por scripts/build-fluig-widgets.mjs; não editar). */var process={env:{NODE_ENV:"production"}};` },
+    banner: { js: `/* Fluig Hubble: widget ${widget.code} (gerado por scripts/build-fluig-widgets.mjs; não editar). */var process={env:{NODE_ENV:"production"}};` },
     footer: { js: `(window.HubbleWidgets=window.HubbleWidgets||{})[${JSON.stringify(widget.name)}]=__hubbleWidget;` },
   });
   return result.outputFiles[0].text;
@@ -203,7 +203,7 @@ const FREEMARKER = ["${", "[=", "[#", "[@", "<#", "<@", "#{"];
 
 function glue(widget, appFile, workerFile) {
   // ES5 puro: vai na lista de recursos do application.info (passa pelo FreeMarker).
-  const js = `/* Hubble: cola SuperWidget do ${widget.code} (gerado; não editar). */
+  const js = `/* Fluig Hubble: cola SuperWidget do ${widget.code} (gerado; não editar). */
 var ${widget.object} = SuperWidget.extend({
   init: function () {
     var host = this.DOM && this.DOM[0];
@@ -212,7 +212,7 @@ var ${widget.object} = SuperWidget.extend({
       try {
         window.HubbleWidgets[${JSON.stringify(widget.name)}].mount(host);
       } catch (err) {
-        host.textContent = "N\\u00e3o foi poss\\u00edvel abrir o Hubble: " + err;
+        host.textContent = "N\\u00e3o foi poss\\u00edvel abrir o Fluig Hubble: " + err;
       }
     };
     if (window.HubbleWidgets && window.HubbleWidgets[${JSON.stringify(widget.name)}]) return mount();
@@ -221,7 +221,7 @@ ${workerFile ? `    window.HUBBLE_LOG_WORKER_URL = base + "/${widget.code}/resou
     tag.src = base + "/${widget.code}/resources/js/${appFile}";
     tag.async = true;
     tag.onload = mount;
-    tag.onerror = function () { host.textContent = "N\\u00e3o foi poss\\u00edvel carregar o Hubble (${appFile})."; };
+    tag.onerror = function () { host.textContent = "N\\u00e3o foi poss\\u00edvel carregar o Fluig Hubble (${appFile})."; };
     document.head.appendChild(tag);
   }
 });
@@ -249,7 +249,7 @@ edit.file=edit.ftl
 application.resource.js.1=/resources/js/${glueFile}
 locale.file.base.name=${widget.code}
 developer.code=hubble
-developer.name=Hubble
+developer.name=Fluig Hubble
 developer.url=${HUBBLE_URL}
 `;
   const div = (inner) =>
@@ -282,7 +282,7 @@ developer.url=${HUBBLE_URL}
 // ---------- principal ----------
 
 const only = process.argv.slice(2);
-// Worker da análise de logs (o mesmo do Hubble), gerado a partir do código atual.
+// Worker da análise de logs (o mesmo do Fluig Hubble), gerado a partir do código atual.
 const LOG_WORKER = join(ROOT, "public/workers/hubble-log-worker.js");
 execFileSync(process.execPath, [join(ROOT, "scripts/build-log-worker.mjs")], { stdio: "inherit" });
 const css = await buildCss();

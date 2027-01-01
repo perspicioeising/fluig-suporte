@@ -1,4 +1,4 @@
-# Roteiro da apresentação: Hubble
+# Roteiro da apresentação: Fluig Hubble
 
 Público: time de suporte, produto e gestão (reunião sobre monitoramento unificado e demonstrações internas de IA).
 Duração sugerida: 20 minutos, 12 slides, mais 8 minutos de demonstração.
@@ -10,7 +10,7 @@ Uma única ferramenta para o analista de suporte investigar um atendimento do co
 ## Slides
 
 **1. Título**
-Hubble. Suporte mais rápido, com fonte oficial.
+Fluig Hubble. Suporte mais rápido, com fonte oficial.
 
 **2. O problema** (da reunião)
 - Lentidões recorrentes e disco cheio sem aviso: falta visibilidade proativa.
@@ -80,4 +80,4 @@ Antes de demonstrar a IA, confirmar que o agente do LYNN responde (abrir o Assis
 | O app pode alterar o ambiente do cliente? | Só se a escrita estiver liberada no ambiente. O padrão é somente leitura. |
 | Funciona com qualquer ambiente? | O Monitoramento e o DevTools exigem acesso ao portal com usuário administrador (cadastrado no ambiente, mesmo que a API use OAuth). Catálogo, testes, logs e configurações funcionam com todos os tipos. |
 | A IA inventa? | Ela só usa o contexto do log e a documentação oficial, cita a fonte e marca hipóteses. Pode errar; a evidência clicável existe para conferir. |
-| Dá para virar módulo do Fluig? | Já existe o widget hubble_painel para o portal Fluig (npm run build:fluig-widget), que usa a API do Hubble com token. |
+| Dá para virar módulo do Fluig? | Já existe o widget hubble_painel para o portal Fluig (npm run build:fluig-widget), que usa a API do Fluig Hubble com token. |

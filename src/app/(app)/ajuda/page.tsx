@@ -6,7 +6,7 @@ import { HelpMarkdown } from "@/modules/help/components/help-markdown";
 
 export const metadata: Metadata = {
   title: "Ajuda",
-  description: "Guia de uso do Hubble.",
+  description: "Guia de uso do Fluig Hubble.",
 };
 
 const QUICK_LINKS = [

@@ -1,4 +1,4 @@
-/** Moldura comum dos widgets do Hubble no Fluig (título e aviso de acesso). */
+/** Moldura comum dos widgets do Fluig Hubble no Fluig (título e aviso de acesso). */
 import type { ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 
@@ -9,11 +9,11 @@ export function WidgetFrame({ title, subtitle, children }: { title: string; subt
     <div className="space-y-4 p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Hubble · {title}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Fluig Hubble · {title}</h2>
           <p className="text-sm text-muted">{subtitle}</p>
         </div>
         <a href={HUBBLE_URL} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
-          Abrir o Hubble
+          Abrir o Fluig Hubble
         </a>
       </header>
       {children}

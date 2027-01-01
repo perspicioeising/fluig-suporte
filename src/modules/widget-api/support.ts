@@ -10,14 +10,14 @@ import type { SolutionsRequest } from "@/modules/support/schemas";
 import { widgetJson, type WidgetContext } from "./auth";
 
 /**
- * Análise de logs no widget do Fluig: os mesmos serviços da tela de Análises do Hubble (assistente
+ * Análise de logs no widget do Fluig: os mesmos serviços da tela de Análises do Fluig Hubble (assistente
  * do log, soluções oficiais e citações do log na documentação), sem sessão (quem chama é o servidor
  * do Fluig com o token do widget). O Cadastro de Serviços não repassa streaming: o chat devolve os
- * mesmos eventos da rota do Hubble, juntos, e o widget os reproduz.
+ * mesmos eventos da rota do Fluig Hubble, juntos, e o widget os reproduz.
  */
 export async function widgetSupportChat(ctx: WidgetContext, input: LogChatRequest, signal: AbortSignal): Promise<Response> {
   const notConfigured = lynnConfigError();
-  if (notConfigured) return widgetJson({ error: `A IA do Hubble não está configurada. ${notConfigured}` }, 503);
+  if (notConfigured) return widgetJson({ error: `A IA do Fluig Hubble não está configurada. ${notConfigured}` }, 503);
   const day = await hitRateLimit("widgetAiDay", ctx.tokenId);
   if (!day.allowed) return widgetJson({ error: rateLimitMessage(day.retryAfterSeconds) }, 429);
   const events: LogChatEvent[] = [];
@@ -31,7 +31,7 @@ export async function widgetSolutions(input: SolutionsRequest): Promise<Response
   try {
     return widgetJson({ solutions: await findSolutions(issueIds, hasSlow, queries, createAdminClient()) });
   } catch {
-    // Falha na base não quebra a análise (mesmo critério da rota do Hubble).
+    // Falha na base não quebra a análise (mesmo critério da rota do Fluig Hubble).
     return widgetJson({ solutions: [] });
   }
 }

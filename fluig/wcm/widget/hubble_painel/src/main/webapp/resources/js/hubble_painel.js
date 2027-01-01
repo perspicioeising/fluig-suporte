@@ -416,7 +416,7 @@ const SERVICE = {
   "nao-monitorado": { label: "[=i18n.getTranslation('hubble.service.notMonitored')]", tone: "text-muted" },
 };
 
-/** Chama a API do Hubble pelo dataset dsHubble (server-side; o token fica no Cadastro de Serviços). */
+/** Chama a API do Fluig Hubble pelo dataset dsHubble (server-side; o token fica no Cadastro de Serviços). */
 function callHubble(acao, payload) {
   return new Promise((resolve, reject) => {
     const constraints = [DatasetFactory.createConstraint("acao", acao, acao, ConstraintType.MUST)];

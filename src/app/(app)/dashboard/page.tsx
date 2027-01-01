@@ -85,7 +85,7 @@ async function Greeting() {
           <h2 className="truncate text-2xl font-semibold tracking-tight">
             {greeting(now)}, {firstName}
           </h2>
-          <p className="text-sm text-muted">Visão geral dos seus ambientes Fluig e da atividade no Hubble.</p>
+          <p className="text-sm text-muted">Visão geral dos seus ambientes Fluig e da atividade no Fluig Hubble.</p>
         </div>
         <nav aria-label="Atalhos" className="flex flex-wrap gap-2">
           {ACTIONS.map(({ href, icon: Icon, label }) => (

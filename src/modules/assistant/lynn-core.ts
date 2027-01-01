@@ -59,7 +59,7 @@ export type Turn = { role: "user" | "assistant"; content: string };
 
 /**
  * O agente recebe um texto só (`content`). As instruções do app, o histórico e a mensagem atual vão
- * em blocos marcados, para o agente (um LLM Chat no LYNN Builder) seguir as regras do Hubble sem
+ * em blocos marcados, para o agente (um LLM Chat no LYNN Builder) seguir as regras do Fluig Hubble sem
  * depender de memória de sessão do lado do LYNN.
  */
 export function buildLynnContent(input: { system: string; turns: Turn[] }): string {
@@ -159,7 +159,7 @@ export function friendlyAiError(error: unknown): string {
       case "auth":
         return "A chave do LYNN configurada no servidor foi recusada. Confira LYNN_API_KEY.";
       case "forbidden":
-        return "A chave do LYNN não pode executar este agente. Ela precisa do escopo agent:run e, se tiver agentes selecionados, incluir o agente do Hubble.";
+        return "A chave do LYNN não pode executar este agente. Ela precisa do escopo agent:run e, se tiver agentes selecionados, incluir o agente do Fluig Hubble.";
       case "not-found":
         return "Projeto ou agente não encontrado no LYNN. Confira LYNN_PROJECT e LYNN_AGENT_ID (precisa ser um agente próprio da tenant; agentes instalados não funcionam por chave).";
       case "rate-limit": {

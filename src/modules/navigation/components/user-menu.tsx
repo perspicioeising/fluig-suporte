@@ -25,7 +25,7 @@ const LINKS: MenuLink[] = [
   { href: "/ambientes", label: "Ambientes", hint: "Conexões e credenciais do Fluig", icon: Server },
   { href: "/clientes", label: "Workspaces", hint: "Membros, papéis e links de convite", icon: Users },
   { href: "/conta", label: "Perfil", hint: "Nome, e-mail e senha", icon: UserRound },
-  { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Hubble", icon: LifeBuoy },
+  { href: "/ajuda", label: "Ajuda", hint: "Guia de uso do Fluig Hubble", icon: LifeBuoy },
 ];
 
 /** Só para a equipe da plataforma (private.platform_staff). As páginas também conferem o papel. */

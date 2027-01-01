@@ -36,10 +36,10 @@ export type DownloadProgress = { downloaded: number; extracted: number };
 
 /** Como o download funciona (texto da tela do analisador). */
 export const SERVER_LOG_NOTE =
-  "Busca o log completo pelo Controle de log do Fluig. O zip passa pelo Hubble só em trânsito e é descompactado e analisado aqui no navegador.";
+  "Busca o log completo pelo Controle de log do Fluig. O zip passa pelo Fluig Hubble só em trânsito e é descompactado e analisado aqui no navegador.";
 
 /**
- * Baixa o log do servidor do ambiente pelo Hubble e descompacta no navegador enquanto chega
+ * Baixa o log do servidor do ambiente pelo Fluig Hubble e descompacta no navegador enquanto chega
  * (fflate em streaming). Devolve um File pronto para o analisador, que continua rodando só aqui.
  */
 export async function downloadServerLog(environmentId: string, onProgress: (p: DownloadProgress) => void, signal: AbortSignal): Promise<File> {
@@ -54,7 +54,7 @@ export async function downloadServerLog(environmentId: string, onProgress: (p: D
 
 /**
  * Lê a resposta do download do log (zip ou texto) e devolve o arquivo de log, descompactando em
- * streaming. Usado pelo Hubble e pelo widget do Fluig (que baixa do próprio Fluig, na mesma origem).
+ * streaming. Usado pelo Fluig Hubble e pelo widget do Fluig (que baixa do próprio Fluig, na mesma origem).
  */
 export async function fileFromLogResponse(res: Response, zipName: string, onProgress: (p: DownloadProgress) => void): Promise<File> {
   if (!res.body) throw new Error("O servidor não devolveu o arquivo do log.");

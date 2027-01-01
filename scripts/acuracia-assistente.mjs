@@ -1,6 +1,6 @@
 /**
  * Teste de acurácia do Assistente IA — preenche a coluna "Resposta do Assistente IA"
- * na planilha de homologação, fazendo uma pergunta por vez à API do Hubble.
+ * na planilha de homologação, fazendo uma pergunta por vez à API do Fluig Hubble.
  *
  * Uso:
  *   node --use-system-ca scripts/acuracia-assistente.mjs
@@ -21,7 +21,7 @@ const ROOT = path.resolve(__dirname, "..");
 // ── Configuração ──────────────────────────────────────────────────────────────
 
 const XLSX_PATH  = path.join(ROOT, "teste hubble", "Testes Funcionais - Assistente AI Suporte - Preenchido v4.xlsx");
-const APP_URL    = "https://fluig-suporte.vercel.app";
+const APP_URL    = "https://www.fluighubble.com.br";
 const SB_URL     = "https://xswwgdsoubwhgzbdgxab.supabase.co";
 
 /** Intervalo entre chamadas (ms). 5 s → ~12 req/min, bem abaixo do limite do LYNN. */

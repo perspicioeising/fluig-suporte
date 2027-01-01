@@ -1,8 +1,8 @@
 /**
  * Versão do widget do Fluig para src/modules/inspector/dataset-scan-actions.ts (mesmos nomes e
  * contratos). A varredura, o código e o histórico vêm do Fluig com a sessão do usuário (só
- * administradores: a própria API do Fluig exige); a explicação com IA vai ao Hubble pelo dsHubble,
- * que oculta segredos antes do modelo e usa a documentação oficial da base do Hubble.
+ * administradores: a própria API do Fluig exige); a explicação com IA vai ao Fluig Hubble pelo dsHubble,
+ * que oculta segredos antes do modelo e usa a documentação oficial da base do Fluig Hubble.
  */
 import type { Source } from "@/modules/assistant/types";
 import { datasetItemFrom, type DatasetItem } from "@/modules/inspector/dataset-scan";
@@ -40,7 +40,7 @@ export function datasetHistory(_environmentId: string, datasetId: string) {
 
 export type ExplainOutcome = { ok: true; text: string; sources: Source[] } | Failure;
 
-/** Código lido aqui (sessão do administrador) e enviado ao Hubble; lá os segredos são ocultados antes da IA. */
+/** Código lido aqui (sessão do administrador) e enviado ao Fluig Hubble; lá os segredos são ocultados antes da IA. */
 export async function explainDataset(_environmentId: string, datasetId: string): Promise<ExplainOutcome> {
   void _environmentId;
   const one = await fetchDatasetRaw(fluigGet, datasetId);

@@ -1,7 +1,7 @@
 /**
  * Versão do widget do Fluig para src/modules/support/server-log-client.ts: o log vem direto do
  * próprio Fluig (mesma origem, sessão do administrador logado), pelo mesmo endpoint do Controle de
- * log. Não passa pelo Hubble. O resto (descompactar em streaming) é o mesmo módulo.
+ * log. Não passa pelo Fluig Hubble. O resto (descompactar em streaming) é o mesmo módulo.
  */
 import { fileFromLogResponse, isLogEntry, type DownloadProgress } from "@/modules/support/server-log-client";
 import { serverUrl } from "../runtime/fluig";
@@ -9,7 +9,7 @@ import { serverUrl } from "../runtime/fluig";
 export { fileFromLogResponse, isLogEntry, type DownloadProgress };
 
 export const SERVER_LOG_NOTE =
-  "Busca o log completo pelo Controle de log do Fluig, com a sua sessão. O zip é descompactado e analisado aqui no navegador, sem passar pelo Hubble.";
+  "Busca o log completo pelo Controle de log do Fluig, com a sua sessão. O zip é descompactado e analisado aqui no navegador, sem passar pelo Fluig Hubble.";
 
 const DOWNLOAD_PATH = "/portal/api/rest/wcm/service/userlog/downloadServerLog";
 

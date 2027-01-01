@@ -1,6 +1,6 @@
 /**
  * Gera o pacote do widget hubble_painel para o Fluig:
- *  1. empacota o analisador de logs do Hubble (fluig/engine) em resources/js/hubble_log_engine.js;
+ *  1. empacota o analisador de logs do Fluig Hubble (fluig/engine) em resources/js/hubble_log_engine.js;
  *  2. monta fluig/dist/hubble_painel.war (resources -> WEB-INF/classes, webapp -> raiz) e copia o
  *     dataset dsHubble.js para fluig/dist.
  * Uso: npm run build:fluig-widget
@@ -27,7 +27,7 @@ await build({
   legalComments: "none",
   tsconfig: "tsconfig.json",
   outfile: ENGINE_OUT,
-  banner: { js: "/* Hubble: analisador de logs (gerado por scripts/build-fluig-widget.mjs; não editar). */" },
+  banner: { js: "/* Fluig Hubble: analisador de logs (gerado por scripts/build-fluig-widget.mjs; não editar). */" },
 });
 
 // Sequências que o FreeMarker interpretaria (interpolação e diretivas nas duas sintaxes).

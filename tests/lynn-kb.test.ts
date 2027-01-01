@@ -28,10 +28,10 @@ test("KB LYNN: base própria usa prefixo próprio sem confundir com a original",
 test("KB LYNN: identidade da base (padrão = original; nova exige nome e prefixo)", () => {
   const original = readKbIdentity({});
   assert.ok(original.ok && original.identity.prefix === "hubble" && original.identity.name === "Hubble – documentação Fluig");
-  const v2 = readKbIdentity({ LYNN_KB_NAME: "Hubble v2 – documentação Fluig", LYNN_KB_DOC_PREFIX: "HubbleV2" });
-  assert.ok(v2.ok && v2.identity.prefix === "hubblev2" && v2.identity.name === "Hubble v2 – documentação Fluig");
+  const v2 = readKbIdentity({ LYNN_KB_NAME: "Fluig Hubble v2 – documentação Fluig", LYNN_KB_DOC_PREFIX: "HubbleV2" });
+  assert.ok(v2.ok && v2.identity.prefix === "hubblev2" && v2.identity.name === "Fluig Hubble v2 – documentação Fluig");
   // Nome novo com os arquivos da original (ou o contrário) mexeria na base dos outros projetos.
-  assert.equal(readKbIdentity({ LYNN_KB_NAME: "Hubble v2" }).ok, false);
+  assert.equal(readKbIdentity({ LYNN_KB_NAME: "Fluig Hubble v2" }).ok, false);
   assert.equal(readKbIdentity({ LYNN_KB_DOC_PREFIX: "hubblev2" }).ok, false);
   assert.equal(readKbIdentity({ LYNN_KB_NAME: "X", LYNN_KB_DOC_PREFIX: "base" }).ok, false);
 });

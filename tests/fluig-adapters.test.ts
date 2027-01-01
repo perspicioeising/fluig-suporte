@@ -2,7 +2,7 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { runDataset } from "../fluig/adapters/inspector-actions";
 
-// Adaptadores do widget do Fluig: mesmo pedido que a tela do Hubble envia, com o fetch do navegador.
+// Adaptadores do widget do Fluig: mesmo pedido que a tela do Fluig Hubble envia, com o fetch do navegador.
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
