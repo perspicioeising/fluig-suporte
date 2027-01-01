@@ -17,6 +17,7 @@ import { compareModels } from "./compare-models";
 import { reviewDivergent } from "./review-divergent";
 import { rescrubCases } from "./rescrub";
 import { backfillZendeskLinks } from "./backfill-links";
+import { sampleBySquad } from "./sample-by-squad";
 
 const OUT = path.join("scripts", "cases", "saida");
 const args = process.argv.slice(2);
@@ -110,13 +111,14 @@ async function main() {
     return buildZendeskQueue(BigQuery.fromEnv(), OUT, opt("desde") ?? twoYears, Number(opt("max-gb") ?? 120));
   }
   if (cmd === "links-zendesk") return backfillZendeskLinks(OUT);
+  if (cmd === "amostra-squads") return sampleBySquad(OUT, Number(opt("por") ?? 5));
   if (cmd === "reanonimizar") return rescrubCases();
   if (cmd === "revisar") return reviewDivergent(OUT, (opt("ids") ?? "").split(",").map((x) => x.trim()).filter(Boolean), opt("modelo") ?? "gpt-4.1-mini");
   if (cmd === "comparar-modelos") return compareModels(OUT, (opt("modelos") ?? "gpt-4.1-mini,gpt-4.1-nano").split(",").map((m) => m.trim()).filter(Boolean), Number(opt("n") ?? 20));
   if (cmd === "carregar-zendesk") return loadZendeskCases(OUT, Number(opt("limite") ?? 200), { model: opt("modelo"), filter: opt("filtro") === "todos" ? "todos" : "util" });
   if (cmd === "amostra-zendesk") return sampleZendesk(BigQuery.fromEnv(), OUT, Number(opt("n") ?? 20), Number(opt("max-gb") ?? 120));
   if (cmd === "amostra") return sample(BigQuery.fromEnv(), JIRA, OUT, Number(opt("n") ?? 10));
-  console.log("Uso: npm run casos -- descobrir [--dataset=NOME] | perfil | amostra [--n=10] | amostra-zendesk [--n=20] [--max-gb=120] | fila-zendesk [--desde=AAAA-MM-DD] [--max-gb=120] | carregar-zendesk [--limite=200] [--modelo=gpt-4.1-mini] [--filtro=util|todos]");
+  console.log("Uso: npm run casos -- descobrir [--dataset=NOME] | perfil | amostra [--n=10] | amostra-zendesk [--n=20] [--max-gb=120] | fila-zendesk [--desde=AAAA-MM-DD] [--max-gb=120] | carregar-zendesk [--limite=200] [--modelo=gpt-4.1-mini] [--filtro=util|todos] | links-zendesk | amostra-squads [--por=5]");
   process.exitCode = 1;
 }
 
