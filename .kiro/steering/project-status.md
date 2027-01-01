@@ -46,7 +46,7 @@ Todas as telas do `modules.md` existem e compilam. As fontes de IA (Assistente, 
 
 ## Lacunas e pontos de atenção
 
-- **GSA da LYNN Data recusada** ("Invalid JWT Signature", 23/12): `npm run casos` e `--source=kcs` não funcionam até gerar uma chave nova (`CASES_GSA_KEY_FILE`). O acesso ao Zendesk (`shd_totvs_monitoriaqa_base_de_dados_do_zendesk`) já aparece na tenant. Plano em `docs/analise-lynn-carol-zendesk.md`.
+- **Zendesk na LYNN Data:** view `shd_totvs_monitoriaqa_base_de_dados_do_zendesk` (Zendesk inteiro da TOTVS, ~14 mi de tickets). Escopo aprovado em `ZENDESK_CASE_GROUPS` (`cases/types.ts`), status solved/closed, desde 2020. Amostra: `npm run casos -- amostra-zendesk --n=20` (~80 GB lidos; views sem partição cobram a coluna inteira: `tags` 50 GB, campos personalizados 119 GB, texto dos comentários 69 GB). Carga em `support_cases` ainda não feita. Se a GSA for recusada ("Invalid JWT Signature"), compare o `private_key_id` do arquivo com as chaves ativas em `googleapis.com/service_accounts/v1/metadata/x509/<conta>`.
 
 - **Poucos casos de teste:** só 1 avaliação virou caso de teste. O `npm run avaliar` mede pouco até a fila de avaliações ser revisada.
 - **Casos resolvidos e KCS vazios:** o código do módulo `cases` e da ingestão `kcs` existe, mas não há dados. Nada na análise depende deles hoje.

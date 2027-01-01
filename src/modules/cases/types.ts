@@ -22,6 +22,28 @@ export const CASE_GROUPS = [
   "Fluig Squad Identity",
 ] as const;
 
+/**
+ * Grupos do Zendesk (nome exato em zendesk_gold_tickets.group_name) cujos tickets entram na base,
+ * escolhidos com o time em 01/2027: squads do Fluig, Prime Fluig e suporte/sustentação Cloud Fluig.
+ * Ficam de fora AGT/CPT Cloud (rotinas de infraestrutura), Painel Administrativo e desativação/migração.
+ */
+export const ZENDESK_CASE_GROUPS = [
+  "Fluig Squad Processos",
+  "Fluig Squad Fundação",
+  "Fluig Squad Identidade",
+  "Fluig Squad Portais",
+  "Fluig Squad Integração",
+  "Fluig Squad Documentos",
+  "Prime Fluig",
+  "Suporte Cloud Fluig STD",
+  "Suporte Cloud Fluig Prime",
+  "Sustentação Cloud Fluig STD",
+  "Sustentação Cloud Fluig Prime",
+] as const;
+
+/** Tickets do Zendesk criados a partir desta data entram na base. */
+export const ZENDESK_SINCE = "2020-01-01";
+
 export type CaseKind = "erro" | "duvida" | "indefinido";
 
 /**

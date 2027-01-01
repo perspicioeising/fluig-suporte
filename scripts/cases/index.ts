@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BigQuery } from "./bigquery";
 import { sample } from "./sample";
+import { sampleZendesk } from "./zendesk";
 
 const OUT = path.join("scripts", "cases", "saida");
 const args = process.argv.slice(2);
@@ -99,8 +100,9 @@ async function profile() {
 async function main() {
   if (cmd === "descobrir") return discover();
   if (cmd === "perfil") return profile();
+  if (cmd === "amostra-zendesk") return sampleZendesk(BigQuery.fromEnv(), OUT, Number(opt("n") ?? 20), Number(opt("max-gb") ?? 120));
   if (cmd === "amostra") return sample(BigQuery.fromEnv(), JIRA, OUT, Number(opt("n") ?? 10));
-  console.log("Uso: npm run casos -- descobrir [--dataset=NOME] | perfil");
+  console.log("Uso: npm run casos -- descobrir [--dataset=NOME] | perfil | amostra [--n=10] | amostra-zendesk [--n=20] [--max-gb=120]");
   process.exitCode = 1;
 }
 

@@ -152,3 +152,19 @@ test("groupBySignature: o mesmo erro em vários tickets vira um grupo, causa mai
   assert.equal(groups[0].cases.length, 2);
   assert.equal(groups[0].causes[0].count, 2);
 });
+
+test("zendeskAuthor: agente e admin respondem pela equipe; end-user é o cliente", async () => {
+  const { zendeskAuthor } = await import("../scripts/cases/zendesk");
+  assert.equal(zendeskAuthor("agent"), "agente");
+  assert.equal(zendeskAuthor("admin"), "agente");
+  assert.equal(zendeskAuthor("end-user"), "cliente");
+  assert.equal(zendeskAuthor(null), "desconhecido");
+});
+
+test("prepareTicket (Zendesk): só os grupos escolhidos; Painel Administrativo fica de fora", async () => {
+  const { ZENDESK_CASE_GROUPS } = await import("../src/modules/cases/types");
+  assert.ok(ZENDESK_CASE_GROUPS.includes("Fluig Squad Identidade"));
+  assert.ok(!(ZENDESK_CASE_GROUPS as readonly string[]).includes("Fluig Squad Painel Administrativo"));
+  assert.equal(prepareTicket(ticket({ group: "Fluig Squad Painel Administrativo" })).skip, "grupo fora da lista");
+  assert.equal(prepareTicket(ticket({ group: "AGT CLOUD FLUIG STD" })).skip, "grupo fora da lista");
+});

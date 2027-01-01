@@ -7,10 +7,10 @@ import { anonymizeTicketText, cleanComment } from "./clean";
 import { classifyTicket } from "./classify";
 import { orderJiraComments } from "./jira";
 import { logSignalsOf } from "./signals";
-import { CASE_GROUPS, type CaseKind, type LogSignal, type SourceTicket, type TicketComment } from "./types";
+import { ZENDESK_CASE_GROUPS, type CaseKind, type LogSignal, type SourceTicket, type TicketComment } from "./types";
 
 const SOLVED = new Set(["solved", "closed", "resolvido", "fechado", "encerrado", "concluído", "concluido", "done", "resolved"]);
-const GROUPS = new Set<string>(CASE_GROUPS.map((g) => g.toLowerCase()));
+const GROUPS = new Set<string>(ZENDESK_CASE_GROUPS.map((g) => g.toLowerCase()));
 
 export type PreparedTicket = {
   ticket: SourceTicket;
