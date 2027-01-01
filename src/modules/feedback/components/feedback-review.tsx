@@ -45,7 +45,7 @@ export async function FeedbackReview({ searchParams }: { searchParams: Promise<R
           <h1 className="text-2xl font-semibold tracking-tight">Avaliações das respostas</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             O 👍/👎 dos usuários de todos os clientes. Revise os 👎 e corrija a causa (base, busca ou prompt). Marque como caso de teste só as
-            perguntas de referência (certas ou erradas) que devem continuar certas a cada mudança: o "npm run avaliar" refaz essas perguntas e
+            perguntas de referência (certas ou erradas) que devem continuar certas a cada mudança: o <code>npm run avaliar</code> refaz essas perguntas e
             aponta o que piorou. Conteúdo anonimizado e guardado por 90 dias.
           </p>
         </div>
