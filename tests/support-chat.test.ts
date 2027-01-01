@@ -99,3 +99,22 @@ test("crashSignalTexts: procura OutOfMemoryError sozinho em reinício, queda ou 
   assert.deepEqual(crashSignalTexts("quantos erros de login?", { restarts: 2, hasMemoryFinding: false }), ["OutOfMemoryError"]);
   assert.deepEqual(crashSignalTexts("quantos erros de login?", none), []);
 });
+
+test("cenário HTTPS: falha de acesso depois de configurar o certificado", async () => {
+  const { HTTPS_ACCESS_FAILURE } = await import("../src/modules/assistant/scenarios");
+  const f = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  assert.match(f("Após a configuração do HTTPS com certificado .pfx o Fluig não é iniciado após reinicialização"), HTTPS_ACCESS_FAILURE);
+  assert.match(f("Não consigo acessar o Fluig depois de trocar o certificado SSL"), HTTPS_ACCESS_FAILURE);
+  assert.doesNotMatch(f("Como configurar HTTPS na plataforma?"), HTTPS_ACCESS_FAILURE);
+});
+
+test("detectedIssuesIn: regras detectadas pela análise entram na busca da documentação", async () => {
+  const { detectedIssuesIn, withDetectedIssues } = await import("../src/modules/assistant/log-evidence");
+  const ctx = "## Log analisado\n### Problemas conhecidos detectados no log\n- [alta] Falta de memória (OutOfMemory / Metaspace) (3×, a partir da linha 199): ...\n### Principais erros/avisos (agrupados)\n- [alta] Outra coisa (1×)";
+  const found = detectedIssuesIn(ctx);
+  assert.deepEqual(found.map((k) => k.id), ["out-of-memory"]);
+  const ev = withDetectedIssues(null, found);
+  assert.equal(ev?.issues[0].id, "out-of-memory");
+  assert.ok(ev?.queries.includes("consumo de memória"));
+  assert.deepEqual(detectedIssuesIn("sem seção"), []);
+});

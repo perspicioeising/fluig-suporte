@@ -5,7 +5,9 @@ import { semanticSearch, type KbHit } from "./lynn";
 import { expandRows, MAX_CONTENT_CHARS, type SiblingChunk } from "./expand-sources";
 import { mergeSources, stripKbHeader } from "./merge-sources";
 import type { Source } from "./types";
-import { logEvidenceOf, ruleDocument, type LogEvidence } from "./log-evidence";
+import { logEvidenceOf, ruleDocument, withDetectedIssues, type LogEvidence } from "./log-evidence";
+import type { KnownIssue } from "@/modules/support/known-issues";
+import { HTTPS_ACCESS_FAILURE } from "./scenarios";
 import { citationMatches } from "@/modules/support/log-citations";
 import { loadLogCitations } from "@/modules/support/log-citations-server";
 
@@ -59,6 +61,7 @@ function sourceFrom(row: Row, index: number): RetrievedSource {
   };
 }
 
+
 /**
  * Artigos de referência que devem ser incluídos quando a pergunta menciona certos temas.
  * Mapeamento: regex da pergunta (normalizada, sem acentos) → título do documento no banco.
@@ -70,6 +73,8 @@ const REFERENCE_TRIGGERS: [RegExp, string][] = [
   [/porta\b|firewall|endere[cç]|tcp|udp|ftp.*porta|porta.*ftp/, "Portas e endereços"],
   [/checklist.*instal|instal.*checklist|pr[eé]-requisito.*instal/, "Checklist de instalação da plataforma"],
   [/alta disponibilidade|load.?balance|balanceamento/, "Alta disponibilidade e balanceamento de carga"],
+  // Depois de configurar HTTPS o Fluig "não sobe" ou não abre: quase sempre ele subiu e o acesso é que falha.
+  [HTTPS_ACCESS_FAILURE, "Falha de acesso no Fluig após configurar HTTPS"],
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -84,6 +89,7 @@ export async function retrieveSources(
   supabase: SupabaseClient,
   question: string,
   previousQuestion?: string,
+  options: { detectedIssues?: KnownIssue[] } = {},
 ): Promise<RetrievedSource[]> {
   // Perguntas curtas costumam ser continuações ("e o retorno?"): inclui a anterior.
   // Limita a query a 400 chars para não corromper o websearch_to_tsquery com textos longos
@@ -94,7 +100,8 @@ export async function retrieveSources(
     : question.slice(0, 400);
 
   // Log colado na pergunta: causa, regras do Hubble e buscas focadas (ver log-evidence.ts).
-  const evidence = logEvidenceOf(question);
+  // No assistente do log, entram também as regras que a análise já detectou no arquivo.
+  const evidence = withDetectedIssues(logEvidenceOf(question), options.detectedIssues ?? []);
   // Busca semântica no LYNN em paralelo (vazia se não estiver configurada ou falhar). Com log, vai a
   // causa do erro (a linha inteira tem data, thread e IP, que só atrapalham).
   const semanticPromise = semanticSearch(

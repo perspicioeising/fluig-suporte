@@ -70,6 +70,28 @@ export function logEvidenceOf(question: string): LogEvidence | null {
   return { messages, causes, issues, queries: queries.slice(0, 4) };
 }
 
+/**
+ * Regras do Hubble que a análise do log já detectou, lidas do contexto do assistente do log
+ * (seção "Problemas conhecidos detectados no log", montada pelo próprio Hubble). O contexto vem do
+ * navegador, mas aqui ele só escolhe entre as regras conhecidas: nada do texto é executado.
+ */
+export function detectedIssuesIn(context: string, max = 3): KnownIssue[] {
+  const start = context.indexOf("### Problemas conhecidos detectados no log");
+  if (start < 0) return [];
+  const end = context.indexOf("\n#", start + 10);
+  const block = context.slice(start, end < 0 ? undefined : end);
+  return KNOWN_ISSUES.filter((k) => block.includes(`] ${k.title} (`)).slice(0, max);
+}
+
+/** Junta as regras detectadas pela análise à evidência da pergunta (sem repetir). */
+export function withDetectedIssues(evidence: LogEvidence | null, detected: KnownIssue[]): LogEvidence | null {
+  if (detected.length === 0) return evidence;
+  const base = evidence ?? { messages: [], causes: [], issues: [], queries: [] };
+  const issues = [...base.issues, ...detected.filter((d) => !base.issues.some((k) => k.id === d.id))].slice(0, 4);
+  const queries = [...base.queries, ...detected.map((k) => k.kbQuery ?? "").filter((q) => q && !base.queries.includes(q))].slice(0, 5);
+  return { ...base, issues, queries };
+}
+
 /** Texto da regra do Hubble como documento do contexto (explicação, passos e o artigo oficial). */
 export function ruleDocument(issue: KnownIssue): { title: string; url: string; content: string } {
   const lines = [

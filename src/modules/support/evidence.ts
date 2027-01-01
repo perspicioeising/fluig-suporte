@@ -59,7 +59,8 @@ export function buildEvidenceText(pkg: EvidencePackage, maxErrorGroups = 8): str
               : r.precededByShutdown
                 ? ", com parada registrada antes (possível manutenção)"
                 : ", sem parada limpa antes (possível queda abrupta)";
-        return `- ${when} (linha ${r.line})${downtime}${cause}`;
+        const up = r.via === "fluig-bootstrap" ? ", o Fluig concluiu a subida (\"up and running\")" : "";
+        return `- ${when} (linha ${r.line})${downtime}${cause}${up}`;
       });
       if (av.crashLoop) lines.unshift("- ATENÇÃO: vários reinícios em janela curta (possível crash loop / instabilidade grave).");
       parts.push(lines.join("\n"));
