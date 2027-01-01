@@ -6,7 +6,7 @@ import type { EvidencePackage } from "../evidence";
 import { numberTerm, textTerm, type SearchTerm } from "../full-search";
 import { runFullSearch } from "../full-search-parallel";
 import { createWorkerRunner } from "../worker-runner";
-import { buildLogChatContext, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
+import { buildLogChatContext, crashSignalTexts, requestIdsIn, searchPhrasesIn, searchRetained, type LogSearchSection } from "./context";
 import { pickRuns, renderRun, renderTraceSection, runRange, traceRuns, traceTitle } from "./request-trace";
 import { readLineRange } from "../context-reader";
 import type { TermResult } from "../full-search";
@@ -42,7 +42,13 @@ async function findInLog(
 ): Promise<LogSearchSection[]> {
   const analysis = pkg.logAnalysis;
   if (!analysis) return [];
-  const terms: SearchTerm[] = [...requestIdsIn(question).map(numberTerm), ...searchPhrasesIn(question).map(textTerm)];
+  const ids = requestIdsIn(question);
+  const phrases = searchPhrasesIn(question);
+  const signals = crashSignalTexts(question, {
+    restarts: analysis.summary.availability.restarts.length,
+    hasMemoryFinding: analysis.findings.some((f) => f.issue.id === "out-of-memory"),
+  }).filter((t) => !phrases.some((p) => p.toLowerCase().includes(t.toLowerCase())));
+  const terms: SearchTerm[] = [...ids.map(numberTerm), ...signals.map(textTerm), ...phrases.map(textTerm)];
   if (terms.length === 0) return [];
   // Arquivo diferente do analisado (outro tamanho): a numeração das linhas não bate.
   const usable = file && file.size === analysis.fileSize ? file : null;

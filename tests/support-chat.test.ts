@@ -90,3 +90,12 @@ describe("assistente do log: histórico para a API", () => {
     assert.deepEqual(normalizeHistory([]), []);
   });
 });
+
+test("crashSignalTexts: procura OutOfMemoryError sozinho em reinício, queda ou memória", async () => {
+  const { crashSignalTexts } = await import("../src/modules/support/chat/context");
+  const none = { restarts: 0, hasMemoryFinding: false };
+  assert.deepEqual(crashSignalTexts("Estou com problema para iniciar o Fluig", none), ["OutOfMemoryError"]);
+  assert.deepEqual(crashSignalTexts("o servidor reiniciou", none), ["OutOfMemoryError"]);
+  assert.deepEqual(crashSignalTexts("quantos erros de login?", { restarts: 2, hasMemoryFinding: false }), ["OutOfMemoryError"]);
+  assert.deepEqual(crashSignalTexts("quantos erros de login?", none), []);
+});

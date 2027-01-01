@@ -183,6 +183,18 @@ export function identifiersIn(question: string): string[] {
   return out.slice(0, 3);
 }
 
+/**
+ * Sinais de queda que o assistente procura sozinho no arquivo, sem o analista pedir: quando a
+ * pergunta trata de reinício, falha ao subir, queda, lentidão ou memória, ou quando a análise já
+ * achou reinícios ou falta de memória. Assim o "Próximo passo" nunca é "procure o OOM no log".
+ */
+export function crashSignalTexts(question: string, opts: { restarts: number; hasMemoryFinding: boolean }): string[] {
+  const q = normalize(question);
+  const asked = /inici|reinici|subir|sobe\b|subindo|caiu|queda|cai\b|travou|trava|parou|crash|memoria|heap|outofmemory|\boom\b|lent|demora/.test(q);
+  if (!asked && opts.restarts === 0 && !opts.hasMemoryFinding) return [];
+  return ["OutOfMemoryError"];
+}
+
 /** Resultado de um termo buscado, pronto para o contexto (o que foi lido e o que foi achado). */
 export type LogSearchSection = {
   result: TermResult;

@@ -181,7 +181,7 @@ export function friendlyAiError(error: unknown): string {
       case "network":
         return "Não foi possível conectar ao LYNN. Confira LYNN_BASE_URL e a rede do servidor.";
       case "empty":
-        return "O agente do LYNN respondeu sem conteúdo. Confira se o fluxo do agente termina devolvendo a resposta do LLM.";
+        return "O agente do LYNN não devolveu resposta. Isso costuma ocorrer quando o filtro de segurança do LYNN bloqueia o conteúdo (por exemplo, código que executa comandos do sistema operacional). Tente de novo; se persistir, reformule a pergunta ou descreva o trecho em vez de colar o código completo.";
       case "format":
         return "A resposta do LYNN veio num formato inesperado.";
       case "rejected":

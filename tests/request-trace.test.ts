@@ -67,10 +67,10 @@ test("rastro: só a thread da solicitação, causa raiz, linha do script e fatos
   assert.equal(r.text.split("\n").filter((l) => /^\s+at com\.datasul/.test(l)).length, 2, "só as 2 primeiras linhas 'at' que não são do script");
   assert.doesNotMatch(r.text, /\.\.\. 120 more/);
   assert.equal(r.facts.event, "beforeStateEntry");
-  const section = renderTraceSection("5243583", [{ run, ...r }], 3);
+  const section = renderTraceSection("da solicitação 5243583", [{ run, ...r }], 3);
   assert.match(section, /^## Rastro da solicitação 5243583/);
   assert.match(section, /Fatos gravados pelo Fluig: processo cadastroMedico versão 55 · estado atual 4 · estado destino 430 · evento beforeStateEntry\./);
-  assert.match(section, /Execuções da solicitação no log: 3/);
+  assert.match(section, /Execuções com o termo no log: 3/);
   assert.equal(logRetrievalHint(section), "evento beforeStateEntry TypeError EcmaError eventos de processo customização script");
 });
 
