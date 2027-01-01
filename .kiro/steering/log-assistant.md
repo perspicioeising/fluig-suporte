@@ -1,0 +1,55 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ['src/modules/support/chat/**', 'src/modules/assistant/**', 'src/modules/support/known-issues.ts', 'src/modules/support/log-citations*.ts', 'src/modules/support/evidence.ts']
+---
+
+# Assistente do log e busca na documentação
+
+Como uma pergunta no chat do log vira resposta, e onde mexer para a resposta melhorar **sem mapear cenário por cenário**.
+
+## Caminho da pergunta
+
+**No navegador** (`support/chat/use-log-chat.ts`, o arquivo nunca sai daqui):
+1. Termos procurados no arquivo inteiro, numa leitura só:
+   - `requestIdsIn`: números de solicitação, documento, ficha.
+   - `crashSignalTexts`: sinais de queda que o assistente procura sem o analista pedir. Hoje só `OutOfMemoryError`, quando a pergunta fala de subir, reiniciar, queda, lentidão ou memória, ou quando a análise achou reinícios ou falta de memória.
+   - `searchPhrasesIn` / `identifiersIn`: trechos entre aspas, pedaços que parecem texto de log, nomes de classe, dataset, e-mail e login.
+2. Busca: `runFullSearch` (Web Workers, teto de 30 s) quando o arquivo analisado está aberto. Sem o arquivo, `searchRetained` olha só os erros e avisos guardados.
+3. Rastro (`request-trace.ts`): para até 2 termos achados, lê do arquivo a execução inteira na thread (todos os níveis), com a última `Caused by` e as linhas `← script`.
+4. `buildLogChatContext` (`context.ts`): resumo da análise (`evidence.ts`, 15 mil caracteres, ou 11 mil com rastro) + rastros (16 mil) + seções "Busca no log por" (16 mil, ou 8 mil com rastro) + eventos relacionados (9 mil, ou 5 mil). Teto total: 43,5 mil caracteres; o schema aceita 44 mil.
+
+**No servidor** (`support/chat/handler.ts` → `runLogChat`, usado também pelo widget):
+1. `redactSecrets` na pergunta, no contexto e no histórico, antes de qualquer uso.
+2. `retrieveSources(pergunta + logRetrievalHint(contexto), pergunta anterior, { detectedIssues: detectedIssuesIn(contexto) })`.
+3. LYNN com `LOG_CHAT_SYSTEM_PROMPT` (`prompt.ts`) → `markCitedSources`.
+
+**Busca na documentação** (`assistant/retrieve.ts`, a mesma do Assistente IA):
+- `withDetectedIssues(logEvidenceOf(pergunta), regras detectadas)`. Cada regra traz o documento "Regra do Hubble" (`ruleDocument`), o artigo de `reference` e a busca `kbQuery`. Mensagens de log coladas na pergunta trazem os artigos que citam a mesma mensagem (índice `log-citations`).
+- Identificadores → entradas do catálogo; glossário pt→en (`glossary.ts`); full-text `search_kb_chunks`; busca semântica no LYNN em paralelo; `REFERENCE_TRIGGERS` (injeta um artigo pelo título quando a pergunta casa um tema).
+- `mergeSources` (vagas para palavra-chave e semântica) → `expandAdjacent` (trechos vizinhos; artigo pequeno vai inteiro).
+
+## Como estender (do mais genérico ao mais específico)
+
+Cenário novo **não** pede código novo na maioria das vezes. Use, nesta ordem:
+
+1. **Regra em `known-issues.ts`** com `pattern`, `hint`, `checks`, `reference` (artigo oficial) e `kbQuery`. Uma regra só já aparece no cartão de problemas conhecidos, no relatório, na busca do chat do log (pelas regras detectadas) e no Assistente IA (quando o log é colado). É o caminho padrão para qualquer erro com assinatura no log.
+2. **Índice de citações** (`log-citations*.ts`): artigo da base que cita a mensagem de log literal já é ligado sozinho, sem regra. Se um artigo não aparece, confira se o trecho dele tem a linha de log com o prefixo (`ERROR [categoria]`, `Caused by:`).
+3. **Sinal de queda no navegador** (`crashSignalTexts`): só para sinais que o assistente deve procurar sem o analista pedir. Cada termo custa uma passada na busca (mesma leitura, mais comparação).
+4. **`REFERENCE_TRIGGERS` / `scenarios.ts`**: só para situações **descritas pelo usuário** que não deixam assinatura no log. Exemplo: "configurei HTTPS e não sobe", quando o log mostra "up and running". É o último recurso, porque depende de texto da pergunta.
+
+Regras do prompt que valem para qualquer cenário (não trocar sem motivo):
+- Procurar no log é trabalho do assistente. Ele nunca manda o analista "abrir o server.log e procurar"; se algo não foi buscado, convida a pedir o termo.
+- Nunca comenta detalhes internos do contexto ("trecho cortado", "contexto incompleto"). Diz só o que não foi possível confirmar.
+- "Não sobe" com "up and running" no último reinício → problema de acesso (HTTPS, porta, proxy, firewall).
+
+## Limites conhecidos
+
+- O resumo da análise lista as regras detectadas, mas não traz as linhas delas. A linha só entra no contexto se a busca no arquivo a achar.
+- A busca no arquivo depende do arquivo analisado estar aberto na aba (mesmo tamanho em bytes). Análise reaberta do IndexedDB, sem o arquivo, cai nos eventos guardados.
+- Resposta vazia do LYNN (`LynnError "empty"`) costuma ser o filtro de conteúdo do provedor (ex.: código com `Runtime.exec`, `cmd.exe`). O Hubble não tem como contornar; a mensagem ao usuário sugere reformular.
+
+## Como validar uma mudança aqui
+
+- Testes puros: `tests/support-chat.test.ts`, `tests/request-trace.test.ts`, `tests/log-chat-request.test.ts`.
+- Busca real, sem chamar o LYNN para responder: script `.tl-*.mts` com `createClient(URL, SERVICE_ROLE)` e `retrieveSources(...)`, rodado com `node.exe --use-system-ca --env-file=.env --conditions=react-server --import tsx`. Confira se o artigo esperado vem entre as fontes. Apague o script depois.
+- Fim a fim: `npm run avaliar` refaz as perguntas dos casos de teste (avaliações marcadas "Virou caso de teste").

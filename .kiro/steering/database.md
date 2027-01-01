@@ -41,7 +41,9 @@ Supabase Postgres. SQL em `supabase/migrations/`, **idempotente** e **aplicado m
 30. `support_cases_jira` — `support_cases.origin` (`ticket|apoio|manutencao|melhoria|outro`) e `fixed_in` (versões corrigidas, do Jira); `support_case_refs.system` aceita `jira` e guarda `zendesk_ids`. Leitura do BigQuery da LYNN Data: `npm run casos -- descobrir` (`scripts/cases/`, só SELECT, teto de bytes; GSA em `CASES_GSA_KEY_FILE`).
 31. `kb_lexeme_stats_where` — corrige `refresh_kb_lexeme_stats` (`DELETE ... where true`): chamada pela API, a versão da 0020 falhava por causa do pg_safeupdate e a estatística de palavras não acompanhava as importações.
 
-Aplicadas pelo usuário até a 30.
+Aplicadas pelo usuário até a 30 (a 0031 só troca uma função; não dá para confirmar pela API REST). Para conferir se uma migration de tabela/coluna foi aplicada, consulte pela REST com a service role: `PGRST205` = tabela não existe, `42703` = coluna não existe.
+
+Nomes que confundem: a tradução do catálogo **não** tem tabela própria (colunas `translation_hash` e textos traduzidos em `catalog_entries`/`catalog_parameters`); a revisão de `ai_feedback` usa a coluna `status` (`novo|revisado|virou_teste|descartado`); `platform_staff` fica no schema `private` (não aparece na REST).
 
 ## Regras de RLS e gravação
 
