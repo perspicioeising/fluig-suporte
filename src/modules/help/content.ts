@@ -481,7 +481,7 @@ Placar com o log (problemas conhecidos, gravidade alta, reinícios, operações 
 
 ### A análise fica guardada
 
-O resultado é salvo **neste navegador** (IndexedDB), completo: ao navegar, recarregar ou fechar a aba, a análise continua lá, visível só para a conta que a fez. O log em si não é guardado: para ver o contexto depois, use **Reabrir** (Chrome/Edge) ou selecione o mesmo arquivo, que é só anexado. **Limpar análise** apaga.
+O resultado é salvo **neste navegador** (IndexedDB), completo: ao navegar, recarregar ou fechar a aba, a análise continua lá, visível só para a conta que a fez. O log em si não é guardado: para ver o contexto depois, use **Reabrir** (Chrome/Edge) ou selecione o mesmo arquivo, que é só anexado. **Limpar análise** apaga tudo o que ficou neste navegador: a análise, a cópia do log baixado do ambiente e as consultas do DevTools (solicitação, dataset e raio-x, de todos os ambientes). Ao **Sair**, as consultas do DevTools também são apagadas.
 
 ### Paleta de comandos
 

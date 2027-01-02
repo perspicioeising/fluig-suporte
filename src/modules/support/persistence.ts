@@ -5,6 +5,7 @@ import type { ParsedConfig } from "./config-parser";
 import type { ConfigIssue } from "./config-validation";
 import type { ErrorGroup } from "./log-analysis";
 import { removeStoredLogs } from "./log-file-store";
+import { clearDevtools } from "@/modules/inspector/persistence";
 
 /**
  * Persistência da análise de suporte no navegador. O log BRUTO nunca é enviado. Aqui fica o
@@ -136,4 +137,7 @@ export async function clearAnalysis(): Promise<void> {
   }
   // Cópia local do log baixado do ambiente (log-file-store.ts) sai junto com a análise.
   await removeStoredLogs();
+  // Consultas do DevTools (solicitação, dataset, raio-x) de todos os ambientes: também são dados do
+  // cliente guardados neste navegador.
+  clearDevtools();
 }

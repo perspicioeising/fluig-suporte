@@ -212,7 +212,7 @@ export function SupportTabs({
                 type="button"
                 onClick={clearAll}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-danger"
-                title="Apaga a análise salva neste navegador"
+                title="Apaga deste navegador a análise, o log baixado do ambiente e as consultas do DevTools"
               >
                 <Trash2 className="size-3.5" aria-hidden />
                 Limpar análise

@@ -65,7 +65,7 @@ Quatro abas: **Logs**, **Configurações**, **Diagnóstico** e **DevTools**. O d
 - **Explorador:** histograma com reinícios, agrupamento por padrão (URLs e números normalizados), filtros, detalhe fixo ao rolar, mensagem longa recolhida, Ver contexto, Copiar para ticket, atalhos de teclado.
 - **Ambiente:** versão do Fluig em destaque e blocos (plataforma, Java, sistema, servidor), com **Copiar ambiente**.
 - **Perguntar à IA:** chat sobre o log com evidências `[L123]` clicáveis e blocos por problema (confiança, próximo passo).
-- A análise fica salva neste navegador (IndexedDB), por usuário, até **Limpar análise**.
+- A análise fica salva neste navegador (IndexedDB), por usuário, até **Limpar análise**, que também apaga a cópia do log baixado do ambiente e as consultas do DevTools (todos os ambientes). Ao **Sair**, as consultas do DevTools são apagadas.
 
 **Configurações**
 - Valida `standalone.xml` (2.0+), `domain.xml` e `host.xml` (até 1.8.2), `standalone.conf` e `standalone.conf.bat`, no navegador, com senhas mascaradas e valores `${env.X:padrão}` resolvidos.

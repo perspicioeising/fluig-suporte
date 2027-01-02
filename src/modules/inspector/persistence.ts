@@ -6,7 +6,8 @@
  */
 type Part = "solicitacao" | "dataset" | "raio-x";
 
-const key = (part: Part, environmentId: string) => `fis:devtools:${part}:${environmentId}`;
+const PREFIX = "fis:devtools:";
+const key = (part: Part, environmentId: string) => `${PREFIX}${part}:${environmentId}`;
 
 export function loadDevtools<T>(part: Part, environmentId: string): T | null {
   try {
@@ -14,6 +15,24 @@ export function loadDevtools<T>(part: Part, environmentId: string): T | null {
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Apaga as consultas do DevTools guardadas neste navegador, de todos os ambientes (usado pelo
+ * "Limpar análise"). Devolve quantas foram apagadas.
+ */
+export function clearDevtools(): number {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    for (const k of keys) sessionStorage.removeItem(k);
+    return keys.length;
+  } catch {
+    return 0;
   }
 }
 

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BookOpenCheck, Check, ChevronRight, LifeBuoy, LoaderCircle, LogOut, Moon, Server, Sun, ThumbsUp, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/modules/auth/actions";
+import { clearDevtools } from "@/modules/inspector/persistence";
 import { displayName, initialsOf } from "@/modules/profile/display";
 import { applyThemeAttribute, toggleTheme, useTheme } from "../theme-store";
 import { selectWorkspace } from "@/modules/workspaces/actions";
@@ -245,7 +246,8 @@ export function UserMenu({
           </div>
 
           <div className="border-t border-border/60 p-1.5">
-            <form action={logout}>
+            {/* Antes de sair, apaga as consultas do DevTools guardadas nesta aba (dados do cliente). */}
+            <form action={logout} onSubmit={() => clearDevtools()}>
               <button role="menuitem" type="submit" className={cn(item, "text-muted hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 focus-visible:text-danger")}>
                 <span className="grid size-8 shrink-0 place-items-center">
                   <LogOut className="size-4" aria-hidden />
