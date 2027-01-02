@@ -37,6 +37,18 @@ const SAMPLES: [string, string][] = [
   ["(Thread-62923 (ActiveMQ-client-global-threads)) Erro ao atualizar propriedades de cópia controlada: Documento não possui campos para serem atualizados", "controlled-copy-no-fields"],
   ["RESTEASY003210: Could not find resource for full path: https://exemplo/ecm/api/rest/ecm/cardindex/getCustomizationEvents?documentId=383: javax.ws.rs.NotFoundException", "rest-resource-not-found"],
   ["Can't find the object 7 0 (origin offset 1411344)", "pdf-invalid-structure"],
+  // Quarto lote (app1-server.log).
+  ["[Solicitação: 17739] - Erro ao salvar a decisão do usuário (SaveTask): Error executing process event, Erro ao movimentar a solicitação: ", "workflow-move-failed"],
+  ["Error executing process event, Erro ao movimentar a solicitação: A solicitação solicitação não pode se movimenta, pois esta sobre responsabilidade de outro usuário", "task-no-longer-assigned"],
+  ["(Thread-113402 (ActiveMQ-client-global-threads)) Error generating Thumbnail: image == null!: java.lang.IllegalArgumentException: image == null!", "thumbnail-generation-failed"],
+  ["(Thread-113387 (ActiveMQ-client-global-threads)) Error generating Thumbnail: Bogus input colorspace: javax.imageio.IIOException: Bogus input colorspace", "thumbnail-generation-failed"],
+  ["(Thread-113402 (ActiveMQ-client-global-threads)) Error reading image: I/O error reading PNG header!: javax.imageio.IIOException: I/O error reading PNG header!", "thumbnail-generation-failed"],
+  ["com.openhtmltopdf.exception WARNING:: IO problem for https://exemplo.fluig.cloudtotvs.com.br:2000/volume/stream/abc", "pdf-resource-fetch-failed"],
+  ["Erro ao salvar os anexos: WFLYEJB0228: EJB 3.1 FR 4.3.14.1 concurrent access timeout on wdk/Folder - could not obtain lock within 15000 MILLISECONDS", "ejb-concurrent-lock-timeout"],
+  ["[Solicitação: 17924] - Erro na execução da atividade de serviço. - Erro ocorrido: sun.org.mozilla.javascript.internal.EcmaError: TypeError: Cannot read property \"x\" from undefined", "script-runtime-error"],
+  ["Expected 'xref' at start of table: com.sun.pdfview.PDFParseException: Expected 'xref' at start of table", "pdf-invalid-structure"],
+  ["com.openhtmltopdf.load WARNING:: Unrecognized image format for: https://exemplo/rest/proxyDownload/1/abc", "pdf-resource-fetch-failed"],
+  ["Unable to run the dataset script.", "dataset-script-error"],
   // Terceiro lote.
   ['java.lang.NumberFormatException: For input string: "undefined"', "script-runtime-error"],
   ["RealTime is down!", "realtime-down"],

@@ -249,7 +249,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     id: "dataset-script-error",
     title: "Erro na execução do script de um dataset",
     severity: "media",
-    pattern: /N[ãa]o foi poss[íi]vel executar script do dataset|CustomizedDatasetBuilder.*(?:Exception|Erro)/i,
+    pattern: /N[ãa]o foi poss[íi]vel executar script do dataset|Unable to run the dataset script|CustomizedDatasetBuilder.*(?:Exception|Erro)/i,
     hint: "Um dataset customizado lançou erro ao executar. A causa costuma estar na exceção logo abaixo (método inexistente, valor nulo, tipo Java incorreto).",
     kbQuery: "construção do dataset avançado",
     checks: [
@@ -336,7 +336,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     severity: "media",
     // Motor JavaScript do servidor (Rhino): valor indefinido/nulo, função inexistente, conversão de
     // texto para número. Eventos já reconhecidos como evento de processo ou dataset ficam nas regras deles.
-    pattern: /(?:TypeError|ReferenceError|InternalError): (?:Cannot (?:call method|read property|set property|convert)|"?[\w$.]+"? is not (?:defined|a function)|[\w$."]+ (?:is|has) (?:undefined|null|no )|Java class)|org\.mozilla\.javascript\.EcmaError|JavaException: java\.lang\.NumberFormatException|NumberFormatException: For input string: "(?:undefined|null|NaN)"/i,
+    pattern: /(?:TypeError|ReferenceError|InternalError): (?:Cannot (?:call method|read property|set property|convert)|"?[\w$.]+"? is not (?:defined|a function)|[\w$."]+ (?:is|has) (?:undefined|null|no )|Java class)|org\.mozilla\.javascript\.(?:internal\.)?EcmaError|JavaException: java\.lang\.NumberFormatException|NumberFormatException: For input string: "(?:undefined|null|NaN)"/i,
     exclude: /ERRO AO EXECUTAR SCRIPT|Executando evento :.*(?:NOK|Exception)|N[ãa]o foi poss[íi]vel executar script do dataset|has no public instance field or method named/i,
     hint: "Um script do cliente (evento de processo ou de formulário, condição de gateway, dataset ou evento global) falhou enquanto rodava. A mensagem do motor JavaScript diz o que aconteceu: \"Cannot call method \\\"trim\\\" of undefined\" é um valor indefinido usado como texto; \"For input string: \\\"undefined\\\"\" é o texto \"undefined\" convertido para número.",
     reference: "https://tdn.totvs.com/display/fluig/Desenvolvimento+de+Eventos",
@@ -407,7 +407,7 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     id: "task-no-longer-assigned",
     title: "Tarefa não estava mais com o usuário ao movimentar",
     severity: "baixa",
-    pattern: /Esta tarefa n[ãa]o est[áa] mais sob sua responsabilidade/i,
+    pattern: /Esta tarefa n[ãa]o est[áa] mais sob sua responsabilidade|n[ãa]o pode se moviment\w*, pois est[áa] sob(?:re)? responsabilidade de/i,
     hint: "O usuário tentou movimentar uma tarefa que já não estava atribuída a ele: outro usuário assumiu, transferiu ou movimentou antes. É o aviso do próprio Fluig; em volume, vale conferir integrações que movimentam tarefas automaticamente.",
     kbQuery: "gestão de lista de tarefas",
     checks: [
@@ -627,7 +627,8 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     title: "Movimentação de solicitação falhou (mensagem genérica)",
     severity: "media",
     // Só a mensagem genérica, sozinha na linha: quando vem com a causa, as regras específicas valem.
-    pattern: /^Erro ao movimentar atividade(?: inicial)?\.?\s*$/im,
+    // Também a forma do SaveTask/WorkflowEngineService, quando o texto depois de "solicitação:" vem vazio.
+    pattern: /^Erro ao movimentar atividade(?: inicial)?\.?\s*$|Erro ao movimentar a solicita[çc][ãa]o:\s*$/im,
     hint: "Mensagem genérica do Fluig quando a movimentação de uma solicitação falha. Ela não traz a causa: a causa vem nas linhas seguintes da mesma thread (evento customizado, integração, validação do formulário).",
     kbQuery: "movimentar solicitação erro",
     checks: [
@@ -670,10 +671,43 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     checks: ["Leia o endereço na mensagem e confira na documentação da API da versão instalada se ele existe."],
   },
   {
+    id: "thumbnail-generation-failed",
+    title: "Miniatura de imagem não gerada",
+    severity: "baixa",
+    pattern: /Error generating Thumbnail|Error reading image: I\/O error reading PNG header|Bogus input colorspace|Error reading PNG image data/i,
+    hint: "O Fluig não conseguiu ler uma imagem para gerar a miniatura (ou a foto do usuário): o arquivo está corrompido, incompleto ou usa um formato de cor que o leitor de imagens do Java não aceita (\"Bogus input colorspace\", comum em JPEG CMYK). O documento continua lá; só a miniatura fica sem imagem.",
+    kbQuery: "miniatura imagem documento",
+    checks: ["Identifique a imagem (Ver contexto) e abra-a num editor; salvá-la de novo em RGB (JPEG ou PNG) costuma resolver."],
+  },
+  {
+    id: "pdf-resource-fetch-failed",
+    title: "Gerador de PDF não conseguiu baixar um recurso",
+    severity: "baixa",
+    pattern: /com\.openhtmltopdf\.(?:exception|load) WARNING:: (?:IO problem for|Unrecognized image format|Can't read image file)/i,
+    hint: "Ao converter uma página em PDF, a biblioteca openhtmltopdf não conseguiu baixar um recurso (imagem ou folha de estilo) do endereço citado, e o PDF sai sem ele. O endereço é chamado pelo próprio servidor do Fluig.",
+    kbQuery: "impressão pdf",
+    checks: [
+      "Leia o endereço na mensagem e teste do próprio servidor do Fluig se ele responde (porta, certificado, proxy).",
+      "Se o endereço usa a URL pública do Fluig, confira se o servidor consegue acessar a própria URL.",
+    ],
+  },
+  {
+    id: "ejb-concurrent-lock-timeout",
+    title: "Operação esperou demais por um bloqueio interno (concurrent access timeout)",
+    severity: "media",
+    pattern: /WFLYEJB0228:[^\n]*concurrent access timeout on [\w/]+ - could not obtain lock/i,
+    hint: "Várias operações ao mesmo tempo disputaram o mesmo componente interno do Fluig (o nome vem na mensagem, ex.: wdk/Folder ao salvar anexos), e uma delas esperou mais que o limite (ex.: 15 s) pelo bloqueio e falhou. Costuma aparecer quando uma operação demorada segura o componente enquanto outras chegam.",
+    kbQuery: "lentidão na plataforma",
+    checks: [
+      "Veja o componente citado (wdk/Folder, wdk/Workflow...) e o horário; compare com as Operações lentas do mesmo período.",
+      "Procure a operação que segurava o componente: dataset ou integração demorada, ou muitas solicitações salvando anexos na mesma pasta ao mesmo tempo.",
+    ],
+  },
+  {
     id: "pdf-invalid-structure",
     title: "PDF com estrutura interna inválida",
     severity: "baixa",
-    pattern: /Can't find the object \d+ \d+ \(origin offset \d+\)/i,
+    pattern: /Can't find the object \d+ \d+ \(origin offset \d+\)|PDFParseException: Expected 'xref' at start of table/i,
     hint: "O leitor de PDF encontrou, num arquivo enviado ao Fluig, uma referência interna a um objeto que não existe. Ele tenta contornar; se a visualização ou a cópia controlada falhar, o problema está no arquivo.",
     kbQuery: "visualizador interno pdf",
     checks: ["Identifique o documento (Ver contexto) e abra o PDF num leitor local; se falhar também, gere o PDF de novo na origem."],
