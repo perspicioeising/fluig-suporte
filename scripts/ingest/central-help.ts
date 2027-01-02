@@ -79,6 +79,34 @@ export function includedSectionIds(sections: Section[], names: string[] = INCLUD
   return ids;
 }
 
+/**
+ * Artigos oficiais da Central FORA da categoria "TOTVS Fluig" que importam para o suporte do Fluig.
+ * Nenhum filtro automático os pega sem trazer milhares de artigos de outros produtos (título "CST -
+ * ...", sem "Fluig" no texto), então entram pelo número, com o motivo. Só públicos e publicados: a
+ * API anônima não devolve artigo restrito, e rascunho é ignorado. Artigo que sumir gera aviso.
+ */
+export const EXTRA_ARTICLES: readonly { id: string; reason: string }[] = [
+  {
+    id: "56835637558547",
+    reason: "CST - GSEN – Como Distribuir Licenças: distribuição de licenças no Portal do Cliente TOTVS, usada para liberar as licenças do Fluig (pedido do time de suporte).",
+  },
+];
+
+/** Busca os artigos adicionais pelo número. Falha de um artigo vira aviso, não derruba a importação. */
+async function fetchExtraArticles(warnings: string[]): Promise<ZendeskArticle[]> {
+  const out: ZendeskArticle[] = [];
+  for (const { id } of EXTRA_ARTICLES) {
+    const res = await fetch(`${BASE}/articles/${id}.json`, { headers: { Accept: "application/json" } });
+    if (!res.ok) {
+      warnings.push(`Artigo adicional ${id}: HTTP ${res.status} (removido, despublicado ou restrito na Central).`);
+      continue;
+    }
+    const data = (await res.json()) as { article?: ZendeskArticle };
+    if (data.article) out.push(data.article);
+  }
+  return out;
+}
+
 async function fetchArticles(limit?: number): Promise<ZendeskArticle[]> {
   const sections: Section[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -200,6 +228,13 @@ export async function ingestCentralHelp(limit?: number): Promise<ParseResult> {
 
   const articles = await fetchArticles(limit);
   console.log(`  ${articles.length} artigos públicos do Fluig listados na Central.`);
+  // Adicionais (fora da categoria do Fluig): entram junto, inclusive para a remoção de sumidos não apagá-los.
+  if (!limit) {
+    const listed = new Set(articles.map((a) => a.id));
+    const extras = (await fetchExtraArticles(warnings)).filter((a) => !listed.has(a.id));
+    articles.push(...extras);
+    console.log(`  ${extras.length} de ${EXTRA_ARTICLES.length} artigo(s) adicional(is) fora da categoria do Fluig.`);
+  }
 
   for (const a of articles) {
     if (a.draft || !a.body) {
