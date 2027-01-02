@@ -40,8 +40,9 @@ test("login SAML recusado: as três formas da mensagem", () => {
   const acc = createIssueAccumulator();
   for (const e of parseLog(log).events) acc.feed(e);
   assert.deepEqual(acc.result().map((f) => [f.issue.id, f.count]), [["identity-saml-login-failed", 3]]);
-  // "UT010031: Login failed" sozinho é genérico (senha errada também gera): não entra.
-  assert.deepEqual(idsOf(line("ERROR", "com.totvs.technology.ecm.dm.ws.CardService", "Falha de login. UT010031: Login failed: javax.servlet.ServletException: Falha de login. UT010031: Login failed")), []);
+  // "UT010031: Login failed" sozinho não é SAML (senha errada também gera): cai na regra genérica de
+  // login recusado nos Web Services, não na do Identity.
+  assert.deepEqual(idsOf(line("ERROR", "com.totvs.technology.ecm.dm.ws.CardService", "Falha de login. UT010031: Login failed: javax.servlet.ServletException: Falha de login. UT010031: Login failed")), ["soap-ws-login-failed"]);
 });
 
 test("personificação negada continua na regra própria, não na de recurso da API", () => {

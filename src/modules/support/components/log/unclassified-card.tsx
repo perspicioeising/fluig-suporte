@@ -1,7 +1,7 @@
 import { HelpCircle } from "lucide-react";
 import { CollapsiblePanel } from "@/components/ui/collapsible-panel";
 import { cn } from "@/lib/utils";
-import { isSlowMonitorLine, issueMatches, KNOWN_ISSUES } from "../../known-issues";
+import { groupText, isSlowMonitorLine, issueMatches, KNOWN_ISSUES } from "../../known-issues";
 import type { ErrorGroup } from "../../log-analysis";
 import { LEVEL_STYLE } from "./log-styles";
 
@@ -24,7 +24,7 @@ export function UnclassifiedCard({
 }) {
   const errors = groups.filter((g) => g.level !== "WARN" && !isSlowMonitorLine(g.category));
   const total = errors.reduce((a, g) => a + g.count, 0);
-  const unclassified = errors.filter((g) => !exclude?.has(g.signature) && !KNOWN_ISSUES.some((k) => issueMatches(k, g.sample)));
+  const unclassified = errors.filter((g) => !exclude?.has(g.signature) && !KNOWN_ISSUES.some((k) => issueMatches(k, groupText(g))));
   if (unclassified.length === 0) return null;
   const uncoveredCount = unclassified.reduce((a, g) => a + g.count, 0);
 

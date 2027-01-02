@@ -42,7 +42,7 @@ function splitBody(body: string): { heading: string | null; text: string }[] {
 /** Transforma o guia de uso do app (src/modules/help/content.ts) em documentos para o RAG. */
 export function ingestHelp(): ParseResult {
   const documents: ParsedDocument[] = HELP_SECTIONS.map((section) => {
-    const title = `Ajuda do Studio › ${section.title}`;
+    const title = `Ajuda do Fluig Hubble › ${section.title}`;
     const chunks = splitBody(section.body).map(({ heading, text }) => ({
       headingPath: heading ? [section.title, heading] : [section.title],
       content: `${title}${heading ? ` › ${heading}` : ""}\n\n${text}`,

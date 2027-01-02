@@ -1,6 +1,6 @@
 import { ArrowRight, Building2, CircleCheck, Clock, HelpCircle, OctagonAlert, Power, Search, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isSlowMonitorLine, issueMatches, KNOWN_ISSUES, type Severity } from "../../known-issues";
+import { groupText, isSlowMonitorLine, issueMatches, KNOWN_ISSUES, type Severity } from "../../known-issues";
 import type { AnalysisResult } from "../../stream-reader";
 import { formatLogTime } from "../../format";
 import { partnerDatasetsInAnalysis, partnerLabel, partnerNote } from "../../partners";
@@ -87,7 +87,7 @@ export function OverviewSummary({
   }
 
   const errors = summary.errorGroups.filter((g) => g.level !== "WARN" && !isSlowMonitorLine(g.category));
-  const unclassified = errors.filter((g) => !KNOWN_ISSUES.some((k) => issueMatches(k, g.sample)));
+  const unclassified = errors.filter((g) => !KNOWN_ISSUES.some((k) => issueMatches(k, groupText(g))));
   const topUnknown = unclassified[0];
   if (topUnknown) {
     const term = topUnknown.exception ?? topUnknown.sample.slice(0, 60);

@@ -7,6 +7,7 @@
 import type { LogLevel } from "./log-parser";
 import type { ErrorGroup } from "./log-analysis";
 import { matchGroupsToCitations, type CitationDoc, type CitedInfoGroup, type LogCitation } from "./log-citations";
+import { groupText } from "./known-issues";
 
 export type DocumentedMessage = {
   key: string;
@@ -43,7 +44,8 @@ export function documentedMessages(
   const matches = matchGroupsToCitations(groups, citations);
   for (const g of groups) {
     const hits = matches.get(g.signature);
-    if (!hits || covered(g.sample)) continue;
+    // Com as linhas "Caused by:": um problema conhecido reconhecido pela causa também cobre o padrão.
+    if (!hits || covered(groupText(g))) continue;
     list.push({
       key: g.signature,
       level: g.level,

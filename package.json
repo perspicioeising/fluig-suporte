@@ -13,6 +13,7 @@
     "ingest": "node --use-system-ca --env-file=.env --import tsx scripts/ingest/index.ts",
     "avaliar": "node --use-system-ca --env-file=.env --import tsx scripts/eval/avaliar-casos.ts",
     "casos": "node --use-system-ca --env-file=.env --import tsx scripts/cases/index.ts",
+    "regras": "node --use-system-ca --env-file=.env --max-old-space-size=12288 --import tsx scripts/regras/mapear.ts",
     "build:fluig-widget": "node scripts/build-fluig-widget.mjs",
     "build:fluig-widgets": "node scripts/build-fluig-widgets.mjs",
     "build:log-worker": "node scripts/build-log-worker.mjs"
