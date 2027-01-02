@@ -29,6 +29,20 @@ export function buildSignalIndex(cases: readonly CaseSummary[]): SignalIndexEntr
   return [...map].map(([norm, v]) => ({ norm, level: v.level, cases: v.ids.size }));
 }
 
+/**
+ * Assinaturas específicas (em menos de GENERIC_SIGNAL_CASES casos distintos) a partir das linhas de
+ * support_case_signals. Mesmo resultado de buildSignalIndex sobre os casos, filtrado pelo teto.
+ */
+export function specificSignalNorms(rows: readonly { case_id: string; norm: string }[]): string[] {
+  const casesByNorm = new Map<string, Set<string>>();
+  for (const s of rows) {
+    const set = casesByNorm.get(s.norm);
+    if (set) set.add(s.case_id);
+    else casesByNorm.set(s.norm, new Set([s.case_id]));
+  }
+  return [...casesByNorm].filter(([, ids]) => ids.size < GENERIC_SIGNAL_CASES).map(([norm]) => norm);
+}
+
 const freqCache = new WeakMap<readonly CaseSummary[], Map<string, number>>();
 /** Em quantos casos cada assinatura aparece (em cache por lista de casos). */
 export function signalFrequency(cases: readonly CaseSummary[]): Map<string, number> {

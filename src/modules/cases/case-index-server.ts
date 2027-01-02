@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CaseSummary } from "./case-search";
+import { specificSignalNorms } from "./signal-match";
 import type { CaseKind, Grounded } from "./types";
 
 /** Etiqueta do cache: a carga dos casos pode invalidar com revalidateTag. */
@@ -76,6 +77,36 @@ export async function loadSupportCases(): Promise<CaseSummary[]> {
 export async function supportCasesOrEmpty(): Promise<CaseSummary[]> {
   try {
     return await loadSupportCases();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Assinaturas ESPECÍFICAS dos casos (em menos de GENERIC_SIGNAL_CASES casos), para a análise do log
+ * casar no navegador. Lê só support_case_signals (sem o texto dos casos), por isso é bem mais leve que
+ * loadSupportCases. Mesmo resultado de buildSignalIndex(loadSupportCases()) filtrado pelo teto: a
+ * frequência é o número de casos distintos por assinatura. Mesma etiqueta de cache (a carga invalida as duas).
+ */
+export async function loadCaseSignalIndex(): Promise<string[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(SUPPORT_CASES_TAG);
+  const db = createAdminClient();
+  const rows: { case_id: string; norm: string }[] = [];
+  for (let from = 0; from < MAX_CASES * 4; from += PAGE) {
+    const { data, error } = await db.from("support_case_signals").select("case_id, norm").order("case_id").order("norm").range(from, from + PAGE - 1);
+    if (error) throw new Error(`Sinais dos casos indisponíveis (${error.code ?? "erro"}).`);
+    rows.push(...((data ?? []) as { case_id: string; norm: string }[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return specificSignalNorms(rows);
+}
+
+/** Índice sem quebrar quem chama: falha ou tabela ausente, lista vazia (o cartão some). */
+export async function caseSignalIndexOrEmpty(): Promise<string[]> {
+  try {
+    return await loadCaseSignalIndex();
   } catch {
     return [];
   }

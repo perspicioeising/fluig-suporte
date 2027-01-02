@@ -14,6 +14,7 @@ import { LogResults, type SearchRequest } from "./log-results";
 import type { FocusRequest } from "./log/events-explorer";
 import { useEnvironment } from "@/modules/environments/components/environment-context";
 import { downloadServerLog, SERVER_LOG_NOTE, type DownloadProgress } from "../server-log-client";
+import { fetchCaseSignals } from "../similar-cases-client";
 
 type Phase = "idle" | "downloading" | "reading" | "done" | "error";
 
@@ -211,6 +212,9 @@ export function LogAnalyzer({
     const runner = file.size >= PARALLEL_MIN_BYTES ? createWorkerRunner() : null;
     controller.signal.addEventListener("abort", () => runner?.close());
     try {
+      // Índice dos casos resolvidos: pedido já agora (sem esperar), para estar pronto quando a leitura
+      // terminar e o cartão "Casos resolvidos parecidos" não demorar. Falha não afeta a análise.
+      void fetchCaseSignals();
       // Mensagens citadas na documentação oficial: contam as linhas INFO iguais durante a leitura.
       // Sem o índice (falha ou demora), a análise segue normalmente, só sem essa contagem.
       const citationNorms = (await fetchLogCitations()).filter((c) => c.infoOk).map((c) => c.norm);
@@ -257,6 +261,8 @@ export function LogAnalyzer({
     setError(null);
     setDownload({ downloaded: 0, extracted: 0 });
     setPhase("downloading");
+    // O download leva tempo: o índice dos casos já vem junto (sem esperar; falha não afeta o download).
+    void fetchCaseSignals();
     let file: File;
     try {
       file = await downloadServerLog(env.id, setDownload, controller.signal);

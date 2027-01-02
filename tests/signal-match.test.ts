@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CaseSummary } from "../src/modules/cases/case-search";
 import { matchCasesBySignals, normalizedMessages } from "../src/modules/cases/case-search";
-import { buildSignalIndex, createSignalMatcher, GENERIC_SIGNAL_CASES, rankCasesByMatchedSignals } from "../src/modules/cases/signal-match";
+import { buildSignalIndex, createSignalMatcher, GENERIC_SIGNAL_CASES, rankCasesByMatchedSignals, specificSignalNorms } from "../src/modules/cases/signal-match";
 import { createLogAggregator } from "../src/modules/support/log-analysis";
 import { causedByMessages, citationMatches, matchGroupsToCitations, normalizeLogMessage, type LogCitation } from "../src/modules/support/log-citations";
 import type { LogEvent } from "../src/modules/support/log-parser";
@@ -31,6 +31,13 @@ test("rank: assinatura genérica (em muitos casos) não liga caso sozinha; a esp
   assert.equal(withCause[0].case.id, "adm");
   assert.equal(withCause[0].signal, normalizeLogMessage(ADMIN));
   assert.equal(buildSignalIndex(cases).find((e) => e.norm === normalizeLogMessage(HIBERNATE))?.cases, GENERIC_SIGNAL_CASES + 1);
+});
+
+test("specificSignalNorms (só a tabela de sinais) = buildSignalIndex sobre os casos, filtrado pelo teto", () => {
+  const rows = cases.flatMap((c) => c.signals.map((s) => ({ case_id: c.id, norm: s.norm })));
+  const fromCases = buildSignalIndex(cases).filter((e) => e.cases < GENERIC_SIGNAL_CASES).map((e) => e.norm).sort();
+  assert.deepEqual(specificSignalNorms(rows).sort(), fromCases);
+  assert.deepEqual(specificSignalNorms(rows), [normalizeLogMessage(ADMIN)]);
 });
 
 test("rank: o mesmo caso em dois tickets (mesmo título e solução) aparece uma vez", () => {

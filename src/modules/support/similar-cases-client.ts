@@ -27,21 +27,27 @@ export type SimilarCase = {
 
 export type SimilarCasesResult = { cases: SimilarCase[]; total: number };
 
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 20_000;
+/** O índice é pedido no início da análise, em paralelo: pode esperar mais sem atrasar nada. */
+const INDEX_TIMEOUT_MS = 20_000;
 /** Teto de assinaturas enviadas (o servidor aceita até 500). */
 const MAX_MATCHES = 500;
 const EMPTY: SimilarCasesResult = { cases: [], total: 0 };
 
 let indexCache: Promise<string[]> | null = null;
-/** Índice das assinaturas dos casos, buscado uma vez por sessão da página. Falha: vazio, tenta de novo depois. */
-function fetchCaseSignals(): Promise<string[]> {
+/**
+ * Índice das assinaturas dos casos, buscado uma vez por sessão da página. Falha: vazio, tenta de novo
+ * depois. A análise chama no INÍCIO (sem esperar), em paralelo com a leitura do arquivo: quando ela
+ * termina, o índice já chegou e o servidor já carregou os casos.
+ */
+export function fetchCaseSignals(): Promise<string[]> {
   indexCache ??= (async () => {
     try {
       const res = await fetch("/api/support/case-signals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(INDEX_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { norms?: unknown };
@@ -91,7 +97,11 @@ export function useSimilarCases(groups: ErrorGroup[]): SimilarCasesResult {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const matches = matchedCaseSignals(groups, await fetchCaseSignals());
+      // Se a busca antecipada falhou (rede, servidor lento), tenta mais uma vez. Índice vazio de verdade
+      // fica em cache e não gera nova chamada.
+      let norms = await fetchCaseSignals();
+      if (norms.length === 0 && alive) norms = await fetchCaseSignals();
+      const matches = matchedCaseSignals(groups, norms);
       if (!alive || matches.length === 0) return;
       const res = await fetch("/api/support/cases", {
         method: "POST",
