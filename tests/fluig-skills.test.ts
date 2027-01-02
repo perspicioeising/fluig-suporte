@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isKnowledgeFile, parseFrontmatter, splitMarkdown } from "../scripts/ingest/fluig-skills";
-import { KNOWN_ISSUES } from "../src/modules/support/known-issues";
+import { issueMatches, KNOWN_ISSUES } from "../src/modules/support/known-issues";
 
 test("fluig-skills: importa só conhecimento (context e skills), não instruções de agente nem CI", () => {
   assert.equal(isKnowledgeFile("context/architecture.md"), true);
@@ -47,4 +47,27 @@ test("problemas conhecidos: values[i].coluna no servidor e sintaxe ES6 no Rhino"
   assert.ok(rhino.pattern.test("EvaluatorException: syntax error (ds_teste#3)"));
   // Erro de sintaxe de SQL não é Rhino.
   assert.equal(rhino.pattern.test('ERROR: syntax error at or near "FROM"'), false);
+});
+
+test("problemas conhecidos: script que não compila aponta a causa no Caused by, sem supor sintaxe ES6", () => {
+  const compile = find("script-compile-failed");
+  const rhino = find("rhino-es6-syntax");
+  // Log real (200-QA): o compilador disse "Invalid return", não é sintaxe ES6.
+  const invalidReturn = [
+    "Não foi possível compilar os scripts para customização afterTaskCreate.: com.datasul.technology.webdesk.customization.CustomizationException: Não foi possível compilar os scripts para customização afterTaskCreate.",
+    "\tat deployment.fluig-server.ear.ecm-ejb.jar//com.datasul.technology.webdesk.customization.JavascriptRunner.eval(JavascriptRunner.java:120)",
+    "Caused by: org.mozilla.javascript.EvaluatorException: Invalid return (afterTaskCreate#48)",
+    "Caused by: com.datasul.technology.webdesk.customization.CustomizationException: Invalid return (afterTaskCreate#48)",
+  ].join("\n");
+  assert.equal(issueMatches(compile, invalidReturn), true);
+  assert.equal(issueMatches(rhino, invalidReturn), false, "Invalid return não é sintaxe ES6");
+  // A mesma falha com mensagem de sintaxe ES6 fica só com a regra do Rhino (não repete).
+  const es6 = "Não foi possível compilar os scripts para customização beforeTaskSave.\nCaused by: org.mozilla.javascript.EvaluatorException: missing ; before statement (beforeTaskSave#12)";
+  assert.equal(issueMatches(rhino, es6), true);
+  assert.equal(issueMatches(compile, es6), false);
+  // Erro em tempo de execução (EcmaError) não é compilação nem sintaxe.
+  const runtime = "Caused by: org.mozilla.javascript.EcmaError: TypeError: Cannot read property \"value\" from null (workflow.x.beforeStateEntry#23)";
+  assert.equal(issueMatches(rhino, runtime), false);
+  assert.equal(issueMatches(compile, runtime), false);
+  assert.match(compile.reference ?? "", /tdn\.totvs\.com\/display\/fluig\/Eventos\+de\+Processos/);
 });

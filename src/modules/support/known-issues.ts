@@ -53,6 +53,12 @@ export function issueMatches(issue: Pick<KnownIssue, "pattern" | "exclude">, tex
   return issue.pattern.test(text) && !(issue.exclude && issue.exclude.test(text));
 }
 
+/**
+ * Mensagens do compilador Rhino típicas de sintaxe fora do ES5 (const/let, =>, crases, class).
+ * Restrito ao Rhino (EvaluatorException/SyntaxError) para não casar erro de sintaxe de SQL.
+ */
+const RHINO_ES6_MESSAGE = /(?:EvaluatorException|SyntaxError): (?:missing ; before statement|syntax error|invalid property id|missing \) after)/i;
+
 export const KNOWN_ISSUES: KnownIssue[] = [
   {
     id: "indexer-solr-down",
@@ -278,12 +284,32 @@ export const KNOWN_ISSUES: KnownIssue[] = [
     ],
   },
   {
+    id: "script-compile-failed",
+    title: "Script de customização não compilou",
+    severity: "media",
+    // Mensagem do próprio Fluig quando um evento (processo, formulário, global) não compila. O motivo
+    // vem na "Caused by: ...CustomizationException: <mensagem do compilador> (<evento>#<linha>)".
+    // Erro de sintaxe típico de ES6 fica com a regra "rhino-es6-syntax" (exclude), para não repetir.
+    pattern: /N[ãa]o foi poss[íi]vel compilar os scripts para customiza[çc][ãa]o/i,
+    exclude: RHINO_ES6_MESSAGE,
+    hint: "O Fluig não conseguiu compilar um script de customização (evento de processo, de formulário ou global), então o evento não roda. O motivo e o local estão na linha \"Caused by: ...CustomizationException\", no formato mensagem do compilador (evento#linha), por exemplo \"Invalid return (afterTaskCreate#48)\".",
+    reference: "https://tdn.totvs.com/display/fluig/Eventos+de+Processos",
+    referenceTitle: "Eventos de Processos",
+    kbQuery: "eventos de processos",
+    checks: [
+      "Abra o evento no Explorador e leia a linha \"Caused by: ...CustomizationException\": ela traz a mensagem do compilador e o evento#linha.",
+      "Abra o script desse evento no processo (ou formulário) e revise a linha indicada e as linhas logo acima.",
+      "Depois de corrigir, repita em homologação a ação que dispara o evento (ex.: criar a tarefa, no afterTaskCreate) e confira se a mensagem some do log.",
+    ],
+  },
+  {
     id: "rhino-es6-syntax",
     title: "Sintaxe não suportada pelo Rhino em script do servidor",
     severity: "media",
-    // Erros de compilação do motor Rhino (scripts server-side: datasets, eventos de formulário,
-    // de processo e globais). Restrito ao Rhino para não casar erro de sintaxe de SQL.
-    pattern: /org\.mozilla\.javascript\.(?:EvaluatorException|EcmaError)|(?:EvaluatorException|SyntaxError): (?:missing ; before statement|syntax error|invalid property id|missing \) after)/i,
+    // Erros de compilação do motor Rhino com as mensagens típicas de sintaxe fora do ES5 (scripts
+    // server-side: datasets, eventos de formulário, de processo e globais). Só essas mensagens: outro
+    // erro do Rhino (ex.: "Invalid return", EcmaError em tempo de execução) não é sintaxe ES6.
+    pattern: RHINO_ES6_MESSAGE,
     hint: "Um script do servidor não compilou no Rhino. Datasets e eventos de formulário, processo e globais rodam em ES5: const/let, arrow functions (=>), template literals (`...`), classes e desestruturação não são aceitos. Use var e function.",
     reference: "https://github.com/totvs/fluig-agent-skills/blob/main/context/architecture.md",
     kbQuery: "runtime de scripting Rhino ES5 dataset eventos",
