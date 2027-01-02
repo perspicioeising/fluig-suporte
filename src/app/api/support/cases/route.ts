@@ -4,15 +4,29 @@ import { isCrossSiteRequest } from "@/lib/security/same-origin";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { supportCasesOrEmpty } from "@/modules/cases/case-index-server";
-import { rankCasesByMatchedSignals } from "@/modules/cases/signal-match";
+import { mergeSignalMatch, rankCasesByMatchedSignals, type MatchedSignal } from "@/modules/cases/signal-match";
 import { safeZendeskUrl } from "@/modules/cases/zendesk-link";
 
 export const maxDuration = 30;
 const MAX_MATCHES = 500;
 
-/** Assinaturas do índice (/api/support/case-signals) que casaram com o log, e se o casamento foi exato. */
+/**
+ * Assinaturas do índice (/api/support/case-signals) que casaram com o log, se o casamento foi exato e
+ * a POSIÇÃO do trecho em comum dentro da assinatura (start/length). Só posições: o texto do log não vem.
+ * Sem posição (cliente antigo) ou posição inválida, vale a assinatura inteira.
+ */
 const Body = z.object({
-  matches: z.array(z.object({ norm: z.string().min(1).max(2000), equal: z.boolean() })).max(MAX_MATCHES).catch([]),
+  matches: z
+    .array(
+      z.object({
+        norm: z.string().min(1).max(2000),
+        equal: z.boolean(),
+        start: z.number().int().min(0).max(2000).optional(),
+        length: z.number().int().min(1).max(2000).optional(),
+      }),
+    )
+    .max(MAX_MATCHES)
+    .catch([]),
 });
 /** Casos devolvidos (o cartão mostra alguns e abre o resto). */
 const MAX_CASES = 30;
@@ -33,8 +47,10 @@ export async function POST(request: NextRequest) {
   if (!workspace) return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
 
   const parsed = Body.safeParse(await request.json().catch(() => ({})));
-  const matched = new Map<string, boolean>();
-  for (const m of parsed.success ? parsed.data.matches : []) matched.set(m.norm, (matched.get(m.norm) ?? false) || m.equal);
+  const matched = new Map<string, MatchedSignal>();
+  for (const m of parsed.success ? parsed.data.matches : []) {
+    mergeSignalMatch(matched, { norm: m.norm, equal: m.equal, start: m.start ?? 0, length: m.length ?? m.norm.length });
+  }
   const cases = await supportCasesOrEmpty();
   const all = rankCasesByMatchedSignals(cases, matched, Number.POSITIVE_INFINITY);
   const hits = all.slice(0, MAX_CASES);

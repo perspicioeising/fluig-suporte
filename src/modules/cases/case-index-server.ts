@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CaseSummary } from "./case-search";
-import { specificSignalNorms } from "./signal-match";
+import { cleanStoredNorm, distinctSignalNorms } from "./signal-match";
 import type { CaseKind, Grounded } from "./types";
 
 /** Etiqueta do cache: a carga dos casos pode invalidar com revalidateTag. */
@@ -67,7 +67,12 @@ export async function loadSupportCases(): Promise<CaseSummary[]> {
   for (let from = 0; from < MAX_CASES * 4; from += PAGE) {
     const { data, error } = await db.from("support_case_signals").select("case_id, level, norm").order("case_id").order("norm").range(from, from + PAGE - 1);
     if (error) throw new Error(`Sinais dos casos indisponíveis (${error.code ?? "erro"}).`);
-    for (const s of (data ?? []) as { case_id: string; level: string; norm: string }[]) cases.get(s.case_id)?.signals.push({ level: s.level, norm: s.norm });
+    for (const s of (data ?? []) as { case_id: string; level: string; norm: string }[]) {
+      // Sem restos de HTML do ticket (mesma limpeza do índice); duas gravações que ficam iguais contam uma vez.
+      const list = cases.get(s.case_id)?.signals;
+      const norm = cleanStoredNorm(s.norm);
+      if (list && !list.some((x) => x.norm === norm)) list.push({ level: s.level, norm });
+    }
     if (!data || data.length < PAGE) break;
   }
   return [...cases.values()];
@@ -83,7 +88,7 @@ export async function supportCasesOrEmpty(): Promise<CaseSummary[]> {
 }
 
 /**
- * Assinaturas ESPECÍFICAS dos casos (em menos de GENERIC_SIGNAL_CASES casos), para a análise do log
+ * Assinaturas distintas dos casos (limpas de restos de HTML), para a análise do log
  * casar no navegador. Lê só support_case_signals (sem o texto dos casos), por isso é bem mais leve que
  * loadSupportCases. Mesmo resultado de buildSignalIndex(loadSupportCases()) filtrado pelo teto: a
  * frequência é o número de casos distintos por assinatura. Mesma etiqueta de cache (a carga invalida as duas).
@@ -97,10 +102,10 @@ export async function loadCaseSignalIndex(): Promise<string[]> {
   for (let from = 0; from < MAX_CASES * 4; from += PAGE) {
     const { data, error } = await db.from("support_case_signals").select("case_id, norm").order("case_id").order("norm").range(from, from + PAGE - 1);
     if (error) throw new Error(`Sinais dos casos indisponíveis (${error.code ?? "erro"}).`);
-    rows.push(...((data ?? []) as { case_id: string; norm: string }[]));
+    for (const s of (data ?? []) as { case_id: string; norm: string }[]) rows.push({ case_id: s.case_id, norm: cleanStoredNorm(s.norm) });
     if (!data || data.length < PAGE) break;
   }
-  return specificSignalNorms(rows);
+  return distinctSignalNorms(rows);
 }
 
 /** Índice sem quebrar quem chama: falha ou tabela ausente, lista vazia (o cartão some). */

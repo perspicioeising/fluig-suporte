@@ -5,15 +5,30 @@
  *   muitos casos diferentes (aviso do Hibernate, lentidão de dataset...) é genérica: estava colada no
  *   ticket, mas não era a causa. Sozinha, não liga um caso ao log.
  * - Matcher: compara milhares de mensagens do log com milhares de assinaturas sem varrer tudo contra
- *   tudo (palavras-âncora), com a MESMA regra do índice de citações (citationMatches).
- * - Ranking: o caso precisa de ao menos uma assinatura específica; casos repetidos (mesmo título e
- *   mesma solução) contam uma vez.
+ *   tudo (palavras-âncora), com a MESMA regra do índice de citações (citationMatches). Devolve também o
+ *   TRECHO EM COMUM (posição dentro da assinatura): quando a mensagem do log está contida numa linha
+ *   maior do ticket, o que liga os dois é só esse trecho.
+ * - Ranking: o trecho em comum precisa ser específico (raro entre os casos, descritivo e central no
+ *   caso); casos repetidos contam uma vez.
  */
 import { citationMatches, substantiveLetters } from "@/modules/support/log-citations";
 import type { CaseHit, CaseSummary } from "./case-search";
 
-/** A partir de quantos casos diferentes uma assinatura é genérica. */
-export const GENERIC_SIGNAL_CASES = 5;
+/**
+ * Tira restos de HTML das assinaturas gravadas (o texto do ticket às vezes traz "&nbsp;", "&gt;"):
+ * o server.log não tem entidades, e sem isso a mesma mensagem não casa. Idempotente.
+ */
+export function cleanStoredNorm(norm: string): string {
+  return norm
+    .replace(/&nbsp;?/g, " ")
+    .replace(/&gt;?/g, ">")
+    .replace(/&lt;?/g, "<")
+    .replace(/&amp;?/g, "&")
+    .replace(/&#\d+;?/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s.:;,…]+$/, "");
+}
 
 export type SignalIndexEntry = { norm: string; level: string; cases: number };
 
@@ -30,28 +45,57 @@ export function buildSignalIndex(cases: readonly CaseSummary[]): SignalIndexEntr
 }
 
 /**
- * Assinaturas específicas (em menos de GENERIC_SIGNAL_CASES casos distintos) a partir das linhas de
- * support_case_signals. Mesmo resultado de buildSignalIndex sobre os casos, filtrado pelo teto.
+ * Assinaturas distintas a partir das linhas de support_case_signals (já limpas com cleanStoredNorm),
+ * para o navegador casar com o log. Todas entram: quem decide se o trecho em comum é ruído ou problema
+ * recorrente é o ranking (isNoiseTrecho), com o texto dos casos. Mesmo conjunto de buildSignalIndex.
  */
-export function specificSignalNorms(rows: readonly { case_id: string; norm: string }[]): string[] {
-  const casesByNorm = new Map<string, Set<string>>();
-  for (const s of rows) {
-    const set = casesByNorm.get(s.norm);
-    if (set) set.add(s.case_id);
-    else casesByNorm.set(s.norm, new Set([s.case_id]));
-  }
-  return [...casesByNorm].filter(([, ids]) => ids.size < GENERIC_SIGNAL_CASES).map(([norm]) => norm);
+export function distinctSignalNorms(rows: readonly { norm: string }[]): string[] {
+  return [...new Set(rows.map((r) => r.norm))];
 }
 
-const freqCache = new WeakMap<readonly CaseSummary[], Map<string, number>>();
-/** Em quantos casos cada assinatura aparece (em cache por lista de casos). */
-export function signalFrequency(cases: readonly CaseSummary[]): Map<string, number> {
-  let m = freqCache.get(cases);
+/**
+ * Um trecho do log que ligaria este tanto de casos diferentes não distingue nenhum: é sintoma genérico
+ * (a mensagem que a tela mostra para qualquer erro, por exemplo).
+ */
+export const MAX_CASES_PER_TRECHO = 5;
+
+/** A partir de quantos tickets com o trecho vale olhar se eles tratam dele (ruído x problema recorrente). */
+export const MIN_TICKETS_FOR_SHARE = 3;
+/** Fração mínima desses tickets que precisa tratar do trecho para ele não ser ruído. */
+export const MIN_TREATING_SHARE = 0.6;
+
+export type TrechoStats = { containing: number; treating: number };
+const overlapCache = new WeakMap<readonly CaseSummary[], Map<string, TrechoStats>>();
+/**
+ * Em quantos casos o trecho aparece (igual ou DENTRO de alguma assinatura) e quantos deles TRATAM dele
+ * (isCentralSignal). Pega as variações de uma mensagem ("ut010019: response already commited" dentro
+ * de linhas com caminhos diferentes), que a contagem exata não pega. Em cache por lista de casos.
+ */
+export function casesContaining(cases: readonly CaseSummary[], overlap: string): TrechoStats {
+  let m = overlapCache.get(cases);
   if (!m) {
-    m = new Map(buildSignalIndex(cases).map((e) => [e.norm, e.cases]));
-    freqCache.set(cases, m);
+    m = new Map();
+    overlapCache.set(cases, m);
   }
-  return m;
+  const cached = m.get(overlap);
+  if (cached) return cached;
+  const stats: TrechoStats = { containing: 0, treating: 0 };
+  for (const c of cases) {
+    if (!c.signals.some((s) => s.norm.includes(overlap))) continue;
+    stats.containing++;
+    if (isCentralSignal(overlap, c)) stats.treating++;
+  }
+  m.set(overlap, stats);
+  return stats;
+}
+
+/**
+ * Trecho que é RUÍDO: está em vários tickets, mas a maioria não trata dele (estava colado de passagem,
+ * ex.: "response already commited" em 10 tickets, 2 sobre ele). Já "arquivo principal não encontrado",
+ * em 25 tickets com 23 sobre ele, é um problema recorrente e continua ligando.
+ */
+export function isNoiseTrecho(stats: TrechoStats): boolean {
+  return stats.containing >= MIN_TICKETS_FOR_SHARE && stats.treating / stats.containing < MIN_TREATING_SHARE;
 }
 
 /** Palavras (>= 5 letras) cercadas por não-letras DENTRO do texto: continuam palavras inteiras em qualquer texto que o contenha. */
@@ -67,7 +111,27 @@ function interiorWords(norm: string): string[] {
 }
 const longest = (words: string[]) => (words.length ? words.reduce((a, b) => (b.length > a.length ? b : a)) : null);
 
-export type SignalMatch = { norm: string; equal: boolean };
+/**
+ * Assinatura que casou e o trecho em comum com o log (`start`/`length` dentro da assinatura): a
+ * assinatura inteira quando ela está contida na mensagem (ou é igual); a mensagem quando é ela que
+ * está contida na assinatura.
+ */
+export type SignalMatch = { norm: string; equal: boolean; start: number; length: number };
+export type MatchedSignal = { equal: boolean; start: number; length: number };
+
+/** Junta casamentos da mesma assinatura: exato se algum foi; fica o maior trecho em comum. */
+export function mergeSignalMatch(map: Map<string, MatchedSignal>, m: SignalMatch): void {
+  const cur = map.get(m.norm);
+  if (!cur) {
+    map.set(m.norm, { equal: m.equal, start: m.start, length: m.length });
+    return;
+  }
+  cur.equal ||= m.equal;
+  if (m.length > cur.length) {
+    cur.start = m.start;
+    cur.length = m.length;
+  }
+}
 
 /**
  * Matcher sobre as assinaturas. `match(mensagemNormalizada, loose)`:
@@ -101,7 +165,12 @@ export function createSignalMatcher(entries: readonly { norm: string }[]) {
         if (anchor) for (const n of byWord.get(anchor) ?? []) candidates.add(n);
       }
       const out: SignalMatch[] = [];
-      for (const n of candidates) if (citationMatches(message, n, loose)) out.push({ norm: n, equal: n === message });
+      for (const n of candidates) {
+        if (!citationMatches(message, n, loose)) continue;
+        // Assinatura dentro da mensagem (ou igual): o trecho é a assinatura inteira. Senão, a mensagem.
+        const inner = message.includes(n);
+        out.push({ norm: n, equal: n === message, start: inner ? 0 : n.indexOf(message), length: inner ? n.length : message.length });
+      }
       return out;
     },
   };
@@ -134,8 +203,8 @@ export function signalWords(norm: string): string[] {
 
 /**
  * O caso TRATA desta linha? Metade das palavras distintivas da linha (ou pelo menos 3) aparece no
- * título, no problema ou na causa (com as evidências). Linha colada de passagem no ticket (um aviso comum que não
- * era o problema) não passa.
+ * título, no problema ou na causa (com as evidências). Linha colada de passagem no ticket (um aviso
+ * comum que não era o problema) não passa.
  */
 export function isCentralSignal(norm: string, c: CaseSummary): boolean {
   const words = signalWords(norm);
@@ -154,33 +223,52 @@ function similarTitles(a: Set<string>, b: Set<string>): boolean {
   return union > 0 && inter / union >= 0.6;
 }
 
+/** Trecho em comum dentro da assinatura; posição inválida vale a assinatura inteira. */
+function overlapOf(norm: string, m: MatchedSignal): string {
+  const ok = Number.isInteger(m.start) && Number.isInteger(m.length) && m.start >= 0 && m.length > 0 && m.start + m.length <= norm.length;
+  return ok ? norm.slice(m.start, m.start + m.length) : norm;
+}
+
 /**
- * Casos ligados ao log pelas assinaturas que casaram (`matched`: assinatura -> igual?). Uma assinatura
- * só liga o caso se for ESPECÍFICA: em menos de GENERIC_SIGNAL_CASES casos, com texto descritivo
- * (MIN_SIGNAL_LETTERS, não só o nome da exceção) e central no caso (isCentralSignal). Pontuação: a
- * melhor (igual vale mais que contida; longa vale mais que curta) + um pouco por assinatura a mais + a
- * confiança do caso. Casos repetidos (título quase igual ou mesmo título e solução) contam uma vez.
+ * Casos ligados ao log pelas assinaturas que casaram (`matched`: assinatura -> trecho em comum).
+ * O que liga o caso é o TRECHO EM COMUM com o log, e ele precisa ser ESPECÍFICO:
+ *  - descritivo: MIN_SIGNAL_LETTERS letras fora do nome da exceção;
+ *  - central no caso (isCentralSignal): o caso trata dele;
+ *  - não ser ruído (isNoiseTrecho): entre os tickets que contêm o trecho, a maioria trata dele;
+ *  - distinguir: não ligar MAX_CASES_PER_TRECHO casos ou mais (sintoma genérico).
+ * Pontuação: o melhor trecho (exato vale mais que contido; longo vale mais que curto) + um pouco por
+ * trecho a mais + a confiança do caso. Casos repetidos (título quase igual ou mesmo título e solução)
+ * contam uma vez. `signal` é a assinatura do caso que ligou (para exibir).
  */
-export function rankCasesByMatchedSignals(cases: readonly CaseSummary[], matched: ReadonlyMap<string, boolean>, max: number): CaseHit[] {
+export function rankCasesByMatchedSignals(cases: readonly CaseSummary[], matched: ReadonlyMap<string, MatchedSignal>, max: number): CaseHit[] {
   if (matched.size === 0) return [];
-  const freq = signalFrequency(cases);
-  const hits: CaseHit[] = [];
+  // 1ª passada: trechos que passam nos testes, por caso, e quantos casos cada trecho ligaria.
+  type Candidate = { norm: string; overlap: string; score: number };
+  const perCase = new Map<CaseSummary, Candidate[]>();
+  const casesByTrecho = new Map<string, Set<string>>();
   for (const c of cases) {
-    let best = 0;
-    let bestNorm: string | null = null;
-    let extra = 0;
     for (const s of c.signals) {
-      const equal = matched.get(s.norm);
-      if (equal === undefined || (freq.get(s.norm) ?? 0) >= GENERIC_SIGNAL_CASES) continue;
-      if (substantiveLetters(s.norm) < MIN_SIGNAL_LETTERS || !isCentralSignal(s.norm, c)) continue;
-      const score = (equal ? 2 : 1) + Math.min(1, s.norm.length / 200);
-      if (score > best) {
-        if (bestNorm) extra++;
-        best = score;
-        bestNorm = s.norm;
-      } else extra++;
+      const m = matched.get(s.norm);
+      if (!m) continue;
+      const overlap = overlapOf(s.norm, m);
+      // Dos testes mais baratos para o mais caro (a contagem varre os casos).
+      if (substantiveLetters(overlap) < MIN_SIGNAL_LETTERS || !isCentralSignal(overlap, c)) continue;
+      if (isNoiseTrecho(casesContaining(cases, overlap))) continue;
+      const list = perCase.get(c) ?? [];
+      list.push({ norm: s.norm, overlap, score: (m.equal ? 2 : 1) + Math.min(1, overlap.length / 200) });
+      perCase.set(c, list);
+      const ids = casesByTrecho.get(overlap) ?? new Set<string>();
+      ids.add(c.id);
+      casesByTrecho.set(overlap, ids);
     }
-    if (bestNorm) hits.push({ case: c, via: "log", score: best + 0.25 * Math.min(extra, 4) + c.confidence, signal: bestNorm });
+  }
+  // 2ª passada: trecho que ligaria MAX_CASES_PER_TRECHO casos ou mais é sintoma genérico (ex.: "Ops,
+  // algo deu errado!", que a tela mostra para qualquer erro) e não aponta nenhum deles.
+  const hits: CaseHit[] = [];
+  for (const [c, list] of perCase) {
+    const valid = list.filter((x) => (casesByTrecho.get(x.overlap)?.size ?? 0) < MAX_CASES_PER_TRECHO).sort((a, b) => b.score - a.score);
+    if (valid.length === 0) continue;
+    hits.push({ case: c, via: "log", score: valid[0].score + 0.25 * Math.min(valid.length - 1, 4) + c.confidence, signal: valid[0].norm });
   }
   hits.sort((a, b) => b.score - a.score);
   const seen = new Set<string>();

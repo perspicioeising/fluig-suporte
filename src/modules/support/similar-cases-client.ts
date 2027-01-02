@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSignalMatcher } from "@/modules/cases/signal-match";
+import { createSignalMatcher, mergeSignalMatch, type MatchedSignal, type SignalMatch } from "@/modules/cases/signal-match";
 import type { ErrorGroup } from "./log-analysis";
 import { normalizeLogMessage } from "./log-citations";
 
@@ -64,22 +64,23 @@ export function fetchCaseSignals(): Promise<string[]> {
  * Assinaturas do índice que casam com os padrões do log: TODOS os padrões WARN/ERROR/FATAL, pela
  * primeira linha e pelas linhas "Caused by:". Roda no navegador; o log não sai daqui. Puro.
  */
-export function matchedCaseSignals(groups: readonly Pick<ErrorGroup, "sample" | "causes">[], norms: readonly string[]): { norm: string; equal: boolean }[] {
+export function matchedCaseSignals(groups: readonly Pick<ErrorGroup, "sample" | "causes">[], norms: readonly string[]): SignalMatch[] {
   if (norms.length === 0) return [];
   const matcher = createSignalMatcher(norms.map((norm) => ({ norm })));
-  const matched = new Map<string, boolean>();
+  const matched = new Map<string, MatchedSignal>();
   const seen = new Set<string>();
   for (const g of groups)
     for (const text of [g.sample, ...(g.causes ?? [])]) {
       const norm = normalizeLogMessage(text);
       if (norm.length < 20 || seen.has(norm)) continue;
       seen.add(norm);
-      for (const hit of matcher.match(norm, true)) matched.set(hit.norm, (matched.get(hit.norm) ?? false) || hit.equal);
+      for (const hit of matcher.match(norm, true)) mergeSignalMatch(matched, hit);
     }
-  // Acima do teto, ficam os exatos e os mais longos (mais específicos).
+  // Acima do teto, ficam os exatos e os de maior trecho em comum (mais específicos). Só a posição do
+  // trecho vai ao servidor, não o texto do log.
   return [...matched]
-    .map(([norm, equal]) => ({ norm, equal }))
-    .sort((a, b) => Number(b.equal) - Number(a.equal) || b.norm.length - a.norm.length)
+    .map(([norm, m]) => ({ norm, ...m }))
+    .sort((a, b) => Number(b.equal) - Number(a.equal) || b.length - a.length)
     .slice(0, MAX_MATCHES);
 }
 

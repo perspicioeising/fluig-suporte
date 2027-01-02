@@ -11,7 +11,7 @@
  * Casos não são documentação oficial: quem usa deve marcá-los como "(Orientação do time de suporte Fluig.)".
  */
 import { normalizeLogMessage } from "@/modules/support/log-citations";
-import { buildSignalIndex, createSignalMatcher, rankCasesByMatchedSignals } from "./signal-match";
+import { buildSignalIndex, createSignalMatcher, mergeSignalMatch, rankCasesByMatchedSignals, type MatchedSignal } from "./signal-match";
 import type { CaseKind, Grounded } from "./types";
 
 export type CaseSummary = {
@@ -48,8 +48,8 @@ export function matchCasesBySignals(messages: { norm: string; level: string }[],
     matcher = createSignalMatcher(buildSignalIndex(cases));
     matcherCache.set(cases, matcher);
   }
-  const matched = new Map<string, boolean>();
-  for (const m of messages) for (const hit of matcher.match(m.norm, m.level !== "INFO")) matched.set(hit.norm, (matched.get(hit.norm) ?? false) || hit.equal);
+  const matched = new Map<string, MatchedSignal>();
+  for (const m of messages) for (const hit of matcher.match(m.norm, m.level !== "INFO")) mergeSignalMatch(matched, hit);
   return rankCasesByMatchedSignals(cases, matched, max);
 }
 

@@ -5,6 +5,7 @@
  * a mesma assinatura normalizada. Código puro.
  */
 import { extractLogLines, extractQuotedMessages, normalizeLogMessage } from "@/modules/support/log-citations";
+import { cleanStoredNorm } from "./signal-match";
 import type { LogSignal, TicketComment } from "./types";
 
 /** Mínimo de caracteres da mensagem normalizada para valer como assinatura (evita "erro"). */
@@ -20,7 +21,8 @@ export function logSignalsOf(comments: TicketComment[]): LogSignal[] {
     const quoted = extractQuotedMessages(c.body).map((message) => ({ level: "MSG", message }));
     for (const { level, message } of [...lines, ...quoted]) {
       if (level === "INFO") continue;
-      const norm = normalizeLogMessage(message);
+      // Sem restos de HTML do ticket ("&nbsp;"): o server.log não tem entidades.
+      const norm = cleanStoredNorm(normalizeLogMessage(message));
       if (norm.length < MIN_NORM || ONLY_EXCEPTION.test(norm)) continue;
       // Duplicatas que só mudam espaço/pontuação, ou uma contida na outra, contam uma vez.
       const tight = norm
