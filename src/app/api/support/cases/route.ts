@@ -4,6 +4,7 @@ import { isCrossSiteRequest } from "@/lib/security/same-origin";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { supportCasesOrEmpty } from "@/modules/cases/case-index-server";
+import { matchCasesBySignals, normalizedMessages } from "@/modules/cases/case-search";
 import { mergeSignalMatch, rankCasesByMatchedSignals, type MatchedSignal } from "@/modules/cases/signal-match";
 import { safeZendeskUrl } from "@/modules/cases/zendesk-link";
 
@@ -15,18 +16,19 @@ const MAX_MATCHES = 500;
  * a POSIÇÃO do trecho em comum dentro da assinatura (start/length). Só posições: o texto do log não vem.
  * Sem posição (cliente antigo) ou posição inválida, vale a assinatura inteira.
  */
+const Match = z.object({
+  norm: z.string().min(1).max(2000),
+  equal: z.boolean(),
+  start: z.number().int().min(0).max(2000).optional(),
+  length: z.number().int().min(1).max(2000).optional(),
+});
+/**
+ * Item inválido é descartado sozinho (não derruba a lista inteira). `messages` é o formato anterior
+ * (mensagens dos padrões do log): uma aba aberta antes de um deploy ainda o envia e continua funcionando.
+ */
 const Body = z.object({
-  matches: z
-    .array(
-      z.object({
-        norm: z.string().min(1).max(2000),
-        equal: z.boolean(),
-        start: z.number().int().min(0).max(2000).optional(),
-        length: z.number().int().min(1).max(2000).optional(),
-      }),
-    )
-    .max(MAX_MATCHES)
-    .catch([]),
+  matches: z.array(z.unknown()).max(MAX_MATCHES).catch([]).optional(),
+  messages: z.array(z.object({ level: z.string().max(10), message: z.string().max(2000) })).max(80).catch([]).optional(),
 });
 /** Casos devolvidos (o cartão mostra alguns e abre o resto). */
 const MAX_CASES = 30;
@@ -47,12 +49,18 @@ export async function POST(request: NextRequest) {
   if (!workspace) return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
 
   const parsed = Body.safeParse(await request.json().catch(() => ({})));
+  const body = parsed.success ? parsed.data : {};
   const matched = new Map<string, MatchedSignal>();
-  for (const m of parsed.success ? parsed.data.matches : []) {
-    mergeSignalMatch(matched, { norm: m.norm, equal: m.equal, start: m.start ?? 0, length: m.length ?? m.norm.length });
+  for (const raw of body.matches ?? []) {
+    const m = Match.safeParse(raw);
+    if (m.success) mergeSignalMatch(matched, { norm: m.data.norm, equal: m.data.equal, start: m.data.start ?? 0, length: m.data.length ?? m.data.norm.length });
   }
   const cases = await supportCasesOrEmpty();
-  const all = rankCasesByMatchedSignals(cases, matched, Number.POSITIVE_INFINITY);
+  // Formato anterior (aba antiga): casa as mensagens aqui, com as mesmas regras de especificidade.
+  const all =
+    matched.size === 0 && body.messages?.length
+      ? matchCasesBySignals(normalizedMessages(body.messages), cases, Number.POSITIVE_INFINITY)
+      : rankCasesByMatchedSignals(cases, matched, Number.POSITIVE_INFINITY);
   const hits = all.slice(0, MAX_CASES);
   if (hits.length === 0) return NextResponse.json({ cases: [], total: 0 }, { headers: { "Cache-Control": "no-store" } });
 
