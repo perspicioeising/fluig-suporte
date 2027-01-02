@@ -253,8 +253,10 @@ export async function loadZendeskCases(out: string, limit: number, opts: { model
         result = { id: p.ticket.id, at: new Date().toISOString(), status: r.errors.length && !r.case ? "erro" : "fora", motivo: why ?? "?", trace: traceId };
       }
     } catch (e) {
-      if ((e instanceof LynnError && e.kind === "rate-limit" && /budget/i.test(e.message)) || (e instanceof ProxyError && !e.retryable && /budget|gasto|exceed/i.test(e.message))) {
-        console.log("Teto de gasto atingido: parando (o que já foi feito está salvo).");
+      // Só o teto de gasto para a carga ("rate limit exceeded" é limite momentâneo: conta como erro e segue).
+      const budget = /budget|teto de gasto|max_budget/i;
+      if ((e instanceof LynnError && e.kind === "rate-limit" && budget.test(e.message)) || (e instanceof ProxyError && !e.retryable && budget.test(e.message))) {
+        console.log(`Teto de gasto atingido: parando (o que já foi feito está salvo). Resposta: ${(e as Error).message.slice(0, 300)}`);
         break;
       }
       tally.erros++;
