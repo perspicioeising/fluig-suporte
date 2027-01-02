@@ -4,42 +4,48 @@ import { isCrossSiteRequest } from "@/lib/security/same-origin";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { supportCasesOrEmpty } from "@/modules/cases/case-index-server";
-import { matchCasesBySignals, normalizedMessages } from "@/modules/cases/case-search";
+import { rankCasesByMatchedSignals } from "@/modules/cases/signal-match";
 import { safeZendeskUrl } from "@/modules/cases/zendesk-link";
 
 export const maxDuration = 30;
+const MAX_MATCHES = 500;
 
+/** Assinaturas do índice (/api/support/case-signals) que casaram com o log, e se o casamento foi exato. */
 const Body = z.object({
-  messages: z.array(z.object({ level: z.string().max(10), message: z.string().max(2000) })).max(80).catch([]),
+  matches: z.array(z.object({ norm: z.string().min(1).max(2000), equal: z.boolean() })).max(MAX_MATCHES).catch([]),
 });
+/** Casos devolvidos (o cartão mostra alguns e abre o resto). */
+const MAX_CASES = 30;
 
 /**
- * Casos resolvidos do suporte com a MESMA mensagem de erro dos padrões do log analisado. O log não
- * sai do navegador: só as mensagens representativas dos padrões (as mesmas que já viram assinatura).
- * O casamento roda aqui, para a base de casos não ir inteira ao navegador. O número do ticket só volta
- * para quem a RLS de support_case_refs libera (equipe da plataforma e workspaces do tipo time).
+ * Casos resolvidos do suporte ligados ao log analisado. O casamento roda no navegador contra todos os
+ * padrões do log (ver similar-cases-client.ts); aqui chegam só as assinaturas do índice que casaram,
+ * nenhum texto do log. Assinatura que não está no índice é ignorada. O número do ticket só volta para
+ * quem a RLS de support_case_refs libera (equipe da plataforma e workspaces do tipo time).
  */
 export async function POST(request: NextRequest) {
   if (isCrossSiteRequest(request.headers)) return NextResponse.json({ error: "Origem não autorizada." }, { status: 403 });
   if (!request.headers.get("content-type")?.includes("application/json")) {
     return NextResponse.json({ error: "Content-Type deve ser application/json." }, { status: 415 });
   }
-  if (Number(request.headers.get("content-length") ?? 0) > 200_000) return NextResponse.json({ error: "Requisição grande demais." }, { status: 413 });
+  if (Number(request.headers.get("content-length") ?? 0) > 1_100_000) return NextResponse.json({ error: "Requisição grande demais." }, { status: 413 });
   const workspace = await getActiveWorkspace();
   if (!workspace) return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
 
   const parsed = Body.safeParse(await request.json().catch(() => ({})));
-  const messages = parsed.success ? parsed.data.messages : [];
+  const matched = new Map<string, boolean>();
+  for (const m of parsed.success ? parsed.data.matches : []) matched.set(m.norm, (matched.get(m.norm) ?? false) || m.equal);
   const cases = await supportCasesOrEmpty();
-  const hits = matchCasesBySignals(normalizedMessages(messages), cases, 8);
-  if (hits.length === 0) return NextResponse.json({ cases: [] }, { headers: { "Cache-Control": "no-store" } });
+  const all = rankCasesByMatchedSignals(cases, matched, Number.POSITIVE_INFINITY);
+  const hits = all.slice(0, MAX_CASES);
+  if (hits.length === 0) return NextResponse.json({ cases: [], total: 0 }, { headers: { "Cache-Control": "no-store" } });
 
   // Número do ticket com a sessão do usuário: a RLS devolve vazio para quem não pode ver.
   const supabase = await createClient();
   const { data: refs } = await supabase.from("support_case_refs").select("case_id, external_id, url").in("case_id", hits.map((h) => h.case.id));
   const ticketOf = new Map((refs ?? []).map((r) => [r.case_id as string, r.external_id as string]));
   const urlOf = new Map((refs ?? []).map((r) => [r.case_id as string, safeZendeskUrl(r.url as string | null)]));
-  const out = hits.map(({ case: c, score }) => ({
+  const out = hits.map(({ case: c, score, signal }) => ({
     id: c.id,
     kind: c.kind,
     title: c.title,
@@ -51,9 +57,9 @@ export async function POST(request: NextRequest) {
     solvedAt: c.solvedAt,
     confidence: c.confidence,
     score,
-    signal: c.signals[0]?.norm ?? null,
+    signal: signal ?? null,
     ticket: ticketOf.get(c.id) ?? null,
     ticketUrl: urlOf.get(c.id) ?? null,
   }));
-  return NextResponse.json({ cases: out }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ cases: out, total: all.length }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createSignalMatcher } from "@/modules/cases/signal-match";
 import type { ErrorGroup } from "./log-analysis";
+import { normalizeLogMessage } from "./log-citations";
 
-/** Caso resolvido do suporte com a mesma mensagem de um padrão do log (resposta de /api/support/cases). */
+/** Caso resolvido do suporte ligado a um padrão do log (resposta de /api/support/cases). */
 export type SimilarCase = {
   id: string;
   kind: "erro" | "duvida" | "indefinido";
@@ -15,6 +17,7 @@ export type SimilarCase = {
   fluigVersion: string | null;
   solvedAt: string | null;
   confidence: number;
+  /** Assinatura do caso que casou com o log (linha de log normalizada). */
   signal: string | null;
   /** Número do ticket: só para a equipe da plataforma e workspaces do tipo time (RLS). */
   ticket: string | null;
@@ -22,42 +25,88 @@ export type SimilarCase = {
   ticketUrl: string | null;
 };
 
-const MAX_GROUPS = 60;
+export type SimilarCasesResult = { cases: SimilarCase[]; total: number };
+
 const TIMEOUT_MS = 10_000;
+/** Teto de assinaturas enviadas (o servidor aceita até 500). */
+const MAX_MATCHES = 500;
+const EMPTY: SimilarCasesResult = { cases: [], total: 0 };
+
+let indexCache: Promise<string[]> | null = null;
+/** Índice das assinaturas dos casos, buscado uma vez por sessão da página. Falha: vazio, tenta de novo depois. */
+function fetchCaseSignals(): Promise<string[]> {
+  indexCache ??= (async () => {
+    try {
+      const res = await fetch("/api/support/case-signals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as { norms?: unknown };
+      return Array.isArray(data.norms) ? data.norms.filter((n): n is string => typeof n === "string") : [];
+    } catch {
+      indexCache = null;
+      return [];
+    }
+  })();
+  return indexCache;
+}
 
 /**
- * Casos resolvidos ligados aos padrões de erro/aviso do log. Só as mensagens representativas dos
- * padrões saem do navegador (não o log). Falha ou base vazia: lista vazia (o cartão some).
+ * Assinaturas do índice que casam com os padrões do log: TODOS os padrões WARN/ERROR/FATAL, pela
+ * primeira linha e pelas linhas "Caused by:". Roda no navegador; o log não sai daqui. Puro.
  */
-export function useSimilarCases(groups: ErrorGroup[]): SimilarCase[] {
-  const [cases, setCases] = useState<SimilarCase[]>([]);
-  const key = groups
-    .slice(0, MAX_GROUPS)
+export function matchedCaseSignals(groups: readonly Pick<ErrorGroup, "sample" | "causes">[], norms: readonly string[]): { norm: string; equal: boolean }[] {
+  if (norms.length === 0) return [];
+  const matcher = createSignalMatcher(norms.map((norm) => ({ norm })));
+  const matched = new Map<string, boolean>();
+  const seen = new Set<string>();
+  for (const g of groups)
+    for (const text of [g.sample, ...(g.causes ?? [])]) {
+      const norm = normalizeLogMessage(text);
+      if (norm.length < 20 || seen.has(norm)) continue;
+      seen.add(norm);
+      for (const hit of matcher.match(norm, true)) matched.set(hit.norm, (matched.get(hit.norm) ?? false) || hit.equal);
+    }
+  // Acima do teto, ficam os exatos e os mais longos (mais específicos).
+  return [...matched]
+    .map(([norm, equal]) => ({ norm, equal }))
+    .sort((a, b) => Number(b.equal) - Number(a.equal) || b.norm.length - a.norm.length)
+    .slice(0, MAX_MATCHES);
+}
+
+/**
+ * Casos resolvidos ligados aos padrões do log. Só as assinaturas do índice que casaram saem do
+ * navegador (nenhum texto do log). Falha ou base vazia: lista vazia (o cartão some).
+ */
+export function useSimilarCases(groups: ErrorGroup[]): SimilarCasesResult {
+  const [result, setResult] = useState<SimilarCasesResult>(EMPTY);
+  // Resume a análise (quantidade e primeiros padrões): não refaz a busca a cada render da mesma análise.
+  const key = `${groups.length}|${groups
+    .slice(0, 50)
     .map((g) => g.signature)
-    .join("|");
+    .join("|")}`;
   useEffect(() => {
-    const messages = groups
-      .filter((g) => g.level !== "INFO")
-      .slice(0, MAX_GROUPS)
-      .map((g) => ({ level: g.level, message: g.sample.slice(0, 2000) }));
-    if (messages.length === 0) return;
     let alive = true;
-    void fetch("/api/support/cases", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-      .then((r) => (r.ok ? r.json() : { cases: [] }))
-      .then((data: { cases?: SimilarCase[] }) => {
-        if (alive) setCases(Array.isArray(data.cases) ? data.cases : []);
-      })
-      .catch(() => undefined);
+    void (async () => {
+      const matches = matchedCaseSignals(groups, await fetchCaseSignals());
+      if (!alive || matches.length === 0) return;
+      const res = await fetch("/api/support/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matches }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const data = (res.ok ? await res.json() : EMPTY) as { cases?: SimilarCase[]; total?: number };
+      if (alive) setResult({ cases: Array.isArray(data.cases) ? data.cases : [], total: typeof data.total === "number" ? data.total : 0 });
+    })().catch(() => undefined);
     return () => {
       alive = false;
     };
-    // A chave resume os padrões: evita refazer a busca a cada render com a mesma análise.
+    // A chave resume os padrões (groups muda de identidade sem mudar de conteúdo).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return cases;
+  return result;
 }

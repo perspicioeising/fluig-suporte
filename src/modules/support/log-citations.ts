@@ -81,7 +81,7 @@ export function normalizeLogMessage(message: string): string {
  * "null". Evita citação que é só a exceção ("null: java.lang.NullPointerException"), que casaria
  * com qualquer erro do mesmo tipo.
  */
-function substantiveLetters(norm: string): number {
+export function substantiveLetters(norm: string): number {
   return norm
     .replace(/<(?:n|str|hex|uuid)>/g, " ")
     .replace(/[\w.$]*(?:exception|error)\b/g, " ")
@@ -98,6 +98,20 @@ const HEAD_G =
 const CAUSED_G = /Caused by:\s*([\w.$]+(?:Exception|Error)(?::[^\n]*)?)/g;
 // Início de stack trace na mesma linha ("... at com.x.Y.z(Y.java:10)").
 const STACK_TAIL = /\s+at [\w$.]+\([^)]*\)/;
+
+/**
+ * Mensagens das linhas "Caused by:" de um stack trace (exceção + texto, sem o prefixo), na ordem.
+ * As mesmas que extractLogLines devolve como "CAUSED": o log e o artigo/ticket geram a mesma assinatura.
+ */
+export function causedByMessages(text: string): string[] {
+  if (!text.includes("Caused by:")) return [];
+  const out: string[] = [];
+  for (const m of text.matchAll(CAUSED_G)) {
+    const message = m[1].trim();
+    if (message) out.push(message);
+  }
+  return out;
+}
 
 /** Linhas de log citadas num texto: nível e mensagem (sem data, categoria e thread). */
 export function extractLogLines(content: string): { level: string; message: string }[] {
@@ -206,14 +220,15 @@ export function citationMatches(messageNorm: string, citationNorm: string, loose
 
 /** Citações que correspondem a cada padrão de erro/aviso (assinatura -> citações). */
 export function matchGroupsToCitations(
-  groups: { signature: string; sample: string }[],
+  groups: { signature: string; sample: string; causes?: string[] }[],
   citations: LogCitation[],
 ): Map<string, LogCitation[]> {
   const out = new Map<string, LogCitation[]>();
   if (citations.length === 0) return out;
   for (const g of groups) {
-    const norm = normalizeLogMessage(g.sample);
-    const hits = citations.filter((c) => citationMatches(norm, c.norm, true));
+    // A primeira linha e as "Caused by:" do padrão: a causa raiz costuma ser o trecho citado.
+    const norms = [g.sample, ...(g.causes ?? [])].map(normalizeLogMessage);
+    const hits = citations.filter((c) => norms.some((norm) => citationMatches(norm, c.norm, true)));
     if (hits.length > 0) out.set(g.signature, hits);
   }
   return out;

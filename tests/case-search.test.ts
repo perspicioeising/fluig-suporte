@@ -4,10 +4,11 @@ import { caseDocument, matchCasesBySignals, normalizedMessages, searchCasesByTex
 import { normalizeLogMessage } from "../src/modules/support/log-citations";
 
 const g = (value: string) => ({ value, evidence: value, commentId: "c1" });
-const solr = "org.apache.solr.common.SolrException: Error loading class 'solr.extraction.ExtractingRequestHandler'";
+const solr = "Failed to index document(s): Error from server at http://solr:8983/solr: Error loading class 'solr.extraction.ExtractingRequestHandler'";
 const cases: CaseSummary[] = [
   {
-    id: "a", kind: "erro", title: "Solr não indexa: módulo de extração não carregado", problem: g("Documentos não são indexados."),
+    id: "a", kind: "erro", title: "Solr não indexa: módulo de extração não carregado",
+    problem: { value: "Documentos não são indexados.", evidence: `os documentos não indexam e o log mostra ${solr}`, commentId: "c1" },
     cause: g("O módulo de extração do Solr não estava no classpath."), resolution: g("Copie as bibliotecas de extração e reinicie o Solr."), answer: null,
     fluigVersion: "1.8.2", solvedAt: "2026-05-10", group: "Fluig Squad Documentos", confidence: 0.85,
     signals: [{ level: "ERROR", norm: normalizeLogMessage(solr) }],

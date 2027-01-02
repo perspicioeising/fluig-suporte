@@ -204,7 +204,7 @@ export function LogResults({
                 setTab("explorador");
               }}
             />
-            <SimilarCasesCard cases={similarCases} />
+            <SimilarCasesCard result={similarCases} />
             <UnclassifiedCard
               groups={summary.errorGroups}
               exclude={documentedKeys}

@@ -408,7 +408,9 @@ Nomes, e-mails, telefones, CPF, CNPJ, endereços, IPs e números de ambiente sã
 
 ### Onde aparecem
 
-- **Análises › Logs:** o cartão **Casos resolvidos parecidos** lista os tickets com a **mesma mensagem de erro** do log.
+- **Análises › Logs:** o cartão **Casos resolvidos parecidos** lista os tickets com uma linha de erro **específica** igual à do log. Todos os padrões do arquivo são comparados, pela primeira linha do erro e pelas linhas **Caused by:** (a causa raiz). Cada caso mostra a linha que o ligou ao log.
+  - Para não trazer ruído, uma linha só liga um caso quando: não é um aviso comum a muitos tickets (ex.: o aviso HHH000104 do Hibernate), tem texto que descreve o erro (não só o nome da exceção, como NullPointerException) e o caso **trata** dela (a linha aparece no título, no problema ou na causa). Tickets repetidos, como o original e a cópia migrada, aparecem uma vez.
+  - Por isso, muitos logs mostram poucos casos ou nenhum: é melhor do que mostrar um caso que não tem a ver com o problema.
 - **Chat do log e Assistente IA:** os casos entram como fontes do tipo **Caso resolvido**, depois da documentação oficial.
 
 Um caso resolvido **não é documentação oficial**: a resposta o marca como "(Orientação do time de suporte Fluig.)". Quando ele divergir de um artigo oficial, vale o artigo.

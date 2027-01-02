@@ -5,6 +5,7 @@
  */
 
 import { detach } from "./detach";
+import { causedByMessages } from "./log-citations";
 import { LOG_LEVELS, type LogEvent, type LogLevel } from "./log-parser";
 
 /** Propriedades do ambiente que valem a pena destacar (chave no log -> rótulo). */
@@ -36,7 +37,26 @@ export type ErrorGroup = {
   firstEpochMs: number;
   lastEpochMs: number;
   firstLine: number;
+  /**
+   * Mensagens distintas das linhas "Caused by:" das ocorrências (até MAX_GROUP_CAUSES), na ordem em que
+   * apareceram. A causa raiz é o trecho mais específico do erro: é com ela que artigos e casos casam.
+   * Opcional: análises guardadas antes desta versão não têm.
+   */
+  causes?: string[];
 };
+
+/** Causas distintas guardadas por padrão (cada uma com até 300 caracteres). */
+export const MAX_GROUP_CAUSES = 8;
+
+/** Junta as causas novas sem repetir, até o teto. */
+function addCauses(group: ErrorGroup, causes: readonly string[]) {
+  for (const c of causes) {
+    const list = (group.causes ??= []);
+    if (list.length >= MAX_GROUP_CAUSES) return;
+    const short = c.slice(0, 300);
+    if (!list.includes(short)) list.push(detach(short));
+  }
+}
 
 export type TimelineBucket = {
   startEpochMs: number;
@@ -434,6 +454,7 @@ export function createLogAggregator() {
           };
           groups.set(group.signature, group);
         }
+        if (e.detail && (group.causes?.length ?? 0) < MAX_GROUP_CAUSES) addCauses(group, causedByMessages(e.detail));
         let lines = occurrences.get(group.signature);
         if (!lines) {
           lines = [];
@@ -487,8 +508,9 @@ export function createLogAggregator() {
           existing.count += g.count;
           existing.firstEpochMs = Math.min(existing.firstEpochMs, g.firstEpochMs);
           existing.lastEpochMs = Math.max(existing.lastEpochMs, g.lastEpochMs);
+          if (g.causes?.length) addCauses(existing, g.causes);
         } else {
-          groups.set(g.signature, { ...g });
+          groups.set(g.signature, { ...g, ...(g.causes ? { causes: [...g.causes] } : {}) });
         }
       }
       for (const [sig, entries] of p.perGroup) for (const [s, n] of entries) addPerGroup(sig, Math.floor(s / bucketMs) * bucketMs, n);

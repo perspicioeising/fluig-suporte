@@ -10,7 +10,8 @@
  *
  * Casos não são documentação oficial: quem usa deve marcá-los como "(Orientação do time de suporte Fluig.)".
  */
-import { citationMatches, normalizeLogMessage } from "@/modules/support/log-citations";
+import { normalizeLogMessage } from "@/modules/support/log-citations";
+import { buildSignalIndex, createSignalMatcher, rankCasesByMatchedSignals } from "./signal-match";
 import type { CaseKind, Grounded } from "./types";
 
 export type CaseSummary = {
@@ -28,27 +29,28 @@ export type CaseSummary = {
   signals: { level: string; norm: string }[];
 };
 
-export type CaseHit = { case: CaseSummary; via: "log" | "texto"; score: number };
+/** `signal`: a assinatura do caso que ligou ao log (só em via "log"). */
+export type CaseHit = { case: CaseSummary; via: "log" | "texto"; score: number; signal?: string };
 
 /** Marca obrigatória de conteúdo que não vem da documentação oficial (princípio 1). */
 export const SUPPORT_TEAM_MARK = "(Orientação do time de suporte Fluig.)";
 
-/** Casos cujos sinais de log correspondem às mensagens (já normalizadas) do log ou da pergunta. */
+const matcherCache = new WeakMap<readonly CaseSummary[], ReturnType<typeof createSignalMatcher>>();
+
+/**
+ * Casos cujos sinais de log correspondem às mensagens (já normalizadas) do log ou da pergunta.
+ * Assinatura genérica (presente em muitos casos) não liga um caso sozinha; ver signal-match.ts.
+ */
 export function matchCasesBySignals(messages: { norm: string; level: string }[], cases: CaseSummary[], max = 3): CaseHit[] {
   if (messages.length === 0) return [];
-  const hits: CaseHit[] = [];
-  for (const c of cases) {
-    let best = 0;
-    for (const s of c.signals) {
-      for (const m of messages) {
-        if (!citationMatches(m.norm, s.norm, m.level !== "INFO")) continue;
-        // Igual vale mais que "contido"; mensagem longa e específica vale mais que curta.
-        best = Math.max(best, (m.norm === s.norm ? 2 : 1) + Math.min(1, s.norm.length / 200));
-      }
-    }
-    if (best > 0) hits.push({ case: c, via: "log", score: best + c.confidence });
+  let matcher = matcherCache.get(cases);
+  if (!matcher) {
+    matcher = createSignalMatcher(buildSignalIndex(cases));
+    matcherCache.set(cases, matcher);
   }
-  return hits.sort((a, b) => b.score - a.score).slice(0, max);
+  const matched = new Map<string, boolean>();
+  for (const m of messages) for (const hit of matcher.match(m.norm, m.level !== "INFO")) matched.set(hit.norm, (matched.get(hit.norm) ?? false) || hit.equal);
+  return rankCasesByMatchedSignals(cases, matched, max);
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
